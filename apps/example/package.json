@@ -1,0 +1,17 @@
+{
+	"$schema": "https://www.schemastore.org/package.json",
+	"name": "@acdh-oeaw/cms-example",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"imports": {
+		"#/*": "./src/*"
+	},
+	"scripts": {
+		"dev": "bun --watch ./src/index.ts",
+		"start": "bun ./src/index.ts"
+	},
+	"dependencies": {
+		"@acdh-oeaw/cms": "workspace:*"
+	}
+}

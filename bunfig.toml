@@ -1,0 +1,34 @@
+[install]
+exact = true
+
+[run]
+bun = true
+
+[test]
+root = "."
+
+[lint]
+# typeAware = true
+
+[lint.rules]
+"eqeqeq" = ["error", "smart"]
+
+[fmt]
+printWidth = 100
+useTabs = true
+sortPackageJson = true
+
+# `#/` imports are kept as-is in the emitted .d.ts files and do not resolve for consumers,
+# so the published library must use relative imports (tests are not published).
+[[lint.overrides]]
+files = ["packages/cms/src/**/*.ts"]
+rules = { "no-restricted-imports" = [
+	"error",
+	{ patterns = [
+		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the emitted .d.ts files and do not resolve for consumers." },
+	] },
+] }
+
+[[lint.overrides]]
+files = ["packages/cms/src/**/*.test.ts"]
+rules = { "no-restricted-imports" = "off" }
