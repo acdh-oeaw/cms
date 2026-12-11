@@ -20,13 +20,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      # `changeset publish` uses `npm publish`; trusted publishing needs npm >= 11.5.1.
+      # Changesets falls back to `npm publish` for bun; trusted publishing needs npm >= 11.5.1.
       - name: Set up node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -37,11 +37,9 @@ jobs:
         run: bun run validate
 
       - name: Create release pull request or publish to npm
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          version: bun run changeset:version
-          publish: bun run changeset:publish
-          title: "chore: version packages"
-          commit: "chore: version packages"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version-script: bun run changeset:version
+          publish-script: bun run changeset:publish
+          pr-title: "chore: version packages"
+          commit-message: "chore: version packages"
