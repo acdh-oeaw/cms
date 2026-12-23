@@ -33,11 +33,13 @@
 	"devEngines": {
 		"packageManager": {
 			"name": "bun",
-			"version": "^1.5.0"
+			"version": "^1.5.0",
+			"onFail": "warn"
 		},
 		"runtime": {
 			"name": "bun",
-			"version": "^1.5.0"
+			"version": "^1.5.0",
+			"onFail": "warn"
 		}
 	}
 }
