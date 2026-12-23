@@ -13,7 +13,7 @@ See [the package readme](packages/cms/readme.md) for how to use the library.
 
 ### Prerequisites
 
-- [Bun](https://bun.com) 1.5 or later (CI uses the exact version in `devEngines.packageManager` in `package.json`)
+- [Bun](https://bun.com) 1.5 or later (CI uses the version range in `devEngines.packageManager` in `package.json`)
 
 ### Setup
 
