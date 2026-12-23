@@ -1,6 +1,6 @@
 {
 	"$schema": "https://www.schemastore.org/package.json",
-	"name": "@acdh-oeaw/cms-example",
+	"name": "@acdh-oeaw/cms-example-astro",
 	"private": true,
 	"license": "MIT",
 	"type": "module",

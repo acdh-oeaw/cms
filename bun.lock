@@ -10,8 +10,8 @@
         "@types/bun": "^1.5.0",
       },
     },
-    "apps/example": {
-      "name": "@acdh-oeaw/cms-example",
+    "apps/example-astro": {
+      "name": "@acdh-oeaw/cms-example-astro",
       "dependencies": {
         "@acdh-oeaw/cms": "workspace:*",
         "@astrojs/node": "^11.2.1",
@@ -80,7 +80,7 @@
   "packages": {
     "@acdh-oeaw/cms": ["@acdh-oeaw/cms@workspace:packages/cms"],
 
-    "@acdh-oeaw/cms-example": ["@acdh-oeaw/cms-example@workspace:apps/example"],
+    "@acdh-oeaw/cms-example-astro": ["@acdh-oeaw/cms-example-astro@workspace:apps/example-astro"],
 
     "@astrojs/astro2tsx": ["@astrojs/astro2tsx@0.1.6", "", { "dependencies": { "@emnapi/core": "2.0.0-beta.3", "@emnapi/runtime": "2.0.0-beta.3", "@napi-rs/wasm-runtime": "1.2.7" } }, "sha512-dbGUIf6YyX7Rba7pdspLMfixXGz0+0jlcs490FJjeupJHKjACC4kFBpPPSBAUbpCNVuZomr9u1/4F0vNCrHmZQ=="],
 

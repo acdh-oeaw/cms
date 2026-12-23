@@ -5,7 +5,7 @@ Monorepo for the `@acdh-oeaw/cms` package and an example app.
 ## Layout
 
 - `packages/cms` – the `@acdh-oeaw/cms` library
-- `apps/example` – example astro site consuming the built library (`packages/cms/dist`) via `workspace:*`
+- `apps/example-astro` – example astro site consuming the built library (`packages/cms/dist`) via `workspace:*`
 
 See [the package readme](packages/cms/readme.md) for how to use the library.
 
@@ -34,8 +34,8 @@ bun run types:check   # tsc, including .astro files - needs a build of packages/
 bun run validate      # all of the above
 ```
 
-The example app needs no setup: it signs in a local user, and reads and writes `apps/example/content`. To try the other
-adapters, see [`apps/example/.env.example`](apps/example/.env.example). It uses the built library, so run `build` again
+The example app needs no setup: it signs in a local user, and reads and writes `apps/example-astro/content`. To try the other
+adapters, see [`apps/example-astro/.env.example`](apps/example-astro/.env.example). It uses the built library, so run `build` again
 after changing it.
 
 The [validate workflow](.github/workflows/validate.yml) runs `bun run validate` on every pull request.

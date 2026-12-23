@@ -108,7 +108,7 @@ const news = await Astro.locals.content.list("news");
 ---
 ```
 
-See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example) for a complete site.
+See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro) for a complete site.
 
 ## Layers
 
