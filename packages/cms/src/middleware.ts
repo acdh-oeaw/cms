@@ -30,6 +30,22 @@ async function renderFully(response: Response): Promise<Response> {
 	return new Response(await response.arrayBuffer(), response);
 }
 
+/**
+ * Ensures that a response is never cached, whatever the page does: `cache.set()` enables caching again after
+ * `cache.set(false)`, so this needs to have the last word. The page must be fully rendered by then, since its
+ * components could otherwise still call `cache.set()`.
+ */
+async function renderUncached(
+	context: Parameters<MiddlewareHandler>[0],
+	next: Parameters<MiddlewareHandler>[1],
+): Promise<Response> {
+	const response = await renderFully(await next());
+
+	context.cache.set(false);
+
+	return response;
+}
+
 /** Reachable without a session: the sign-in page, and the sign-in flow. */
 const publicAdminPaths = ["/admin/login", "/api/cms/auth"];
 
@@ -43,6 +59,7 @@ async function preview(
 	context: Parameters<MiddlewareHandler>[0],
 	next: Parameters<MiddlewareHandler>[1],
 ): Promise<Response> {
+	/** Discards `routeRules`, also for the redirect. */
 	context.cache.set(false);
 
 	const session = await cms.getAuth().getSession(context);
@@ -62,7 +79,7 @@ async function preview(
 	context.locals.content = cms.createPreviewReader(drafts);
 	context.locals.preview = { drafts: drafts.length, exitUrl: exitUrl.pathname + exitUrl.search };
 
-	const response = await next();
+	const response = await renderUncached(context, next);
 
 	response.headers.set("x-robots-tag", "noindex");
 
@@ -98,10 +115,10 @@ export async function handleRequest(
 		}
 
 		/**
-		 * E.g. search results: they change with any content, rather than with what the page reads, and every query would
-		 * be cached separately. Read uncached, since the cached reader would enable caching again.
+		 * Uploaded files are cached by browsers, or a cdn, see `routes/file.ts` - but a route rule which matches all paths
+		 * would keep whole files in the server's memory too.
 		 */
-		if (cms.uncachedPaths.some((path) => isPathWithin(pathname, path))) {
+		if (isPathWithin(pathname, "/media")) {
 			context.cache.set(false);
 			context.locals.content = cms.createReader();
 
@@ -109,14 +126,21 @@ export async function handleRequest(
 		}
 
 		/** Cheap to create: the content revision is only resolved on the first read. */
-		context.locals.content = cms.createCachedReader(context);
+		context.locals.content = cms.createTaggedReader(context);
 
-		return renderFully(await next());
+		const response = await renderFully(await next());
+
+		/** An error may be gone with the next request, but would otherwise be served for as long as the page is cached. */
+		if (response.status >= 500) {
+			context.cache.set(false);
+		}
+
+		return response;
 	}
 
 	/**
-	 * Responses depend on the session, so they must never be cached. Admin pages read the latest content, untagged -
-	 * tagging would re-enable caching.
+	 * Responses depend on the session, so they must never be cached. Admin pages read the latest content,
+	 * untagged.
 	 */
 	context.cache.set(false);
 	context.locals.content = cms.createReader();
@@ -149,7 +173,7 @@ export async function handleRequest(
 		);
 	}
 
-	const response = await next();
+	const response = await renderUncached(context, next);
 
 	response.headers.set("x-robots-tag", "noindex");
 

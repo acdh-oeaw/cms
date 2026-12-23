@@ -156,5 +156,4 @@ export const cms = createCms({
 	auth: createAuth,
 	search,
 	webhooks,
-	uncachedPaths: ["/search"],
 });

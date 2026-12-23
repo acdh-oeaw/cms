@@ -60,11 +60,24 @@ const sections = {
 };
 
 /** Routes of the app, which take precedence over pages with the same id. */
-const reservedPageIds = new Set(["admin", "api", "media", "news", "search"]);
+const reservedPageIds = new Set(["admin", "api", "events", "media", "news", "search"]);
 
 export const config = defineConfig({
 	collections: {
 		media: createMediaCollection(),
+		events: collection({
+			label: "Events",
+			path: "content/events",
+			slug: { from: "title" },
+			sort: { field: "date", direction: "asc" },
+			fields: {
+				title: fields.text({ label: "Title", validation: [v.minLength(1)] }),
+				date: fields.date({ label: "Date" }),
+			},
+			preview() {
+				return "/events";
+			},
+		}),
 		news: collection({
 			label: "News",
 			path: "content/news",
