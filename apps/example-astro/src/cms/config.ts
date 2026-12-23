@@ -60,7 +60,7 @@ const sections = {
 };
 
 /** Routes of the app, which take precedence over pages with the same id. */
-const reservedPageIds = new Set(["admin", "api", "events", "media", "news", "search"]);
+const reservedPageIds = new Set(["500", "admin", "api", "events", "media", "news", "search"]);
 
 export const config = defineConfig({
 	collections: {
