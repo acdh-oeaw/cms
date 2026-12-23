@@ -2,7 +2,7 @@
 	"$schema": "https://www.schemastore.org/package.json",
 	"name": "@acdh-oeaw/cms",
 	"version": "0.0.0",
-	"description": "A git-based cms for astro sites, with interchangeable content storage, asset storage, and auth.",
+	"description": "A git-based cms for websites, with interchangeable content storage, asset storage, and auth.",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
@@ -24,12 +24,16 @@
 			"default": "./dist/index.js"
 		},
 		"./astro": {
-			"types": "./dist/integration.d.ts",
-			"default": "./dist/integration.js"
+			"types": "./dist/astro/integration.d.ts",
+			"default": "./dist/astro/integration.js"
 		},
-		"./middleware": {
-			"types": "./dist/middleware.d.ts",
-			"default": "./dist/middleware.js"
+		"./astro/middleware": {
+			"types": "./dist/astro/middleware.d.ts",
+			"default": "./dist/astro/middleware.js"
+		},
+		"./astro/cache": {
+			"types": "./dist/astro/cache.d.ts",
+			"default": "./dist/astro/cache.js"
 		},
 		"./schema": {
 			"types": "./dist/schema/public.d.ts",
@@ -87,11 +91,17 @@
 			"types": "./dist/webhooks/github.d.ts",
 			"default": "./dist/webhooks/github.js"
 		},
-		"./components/admin-layout.astro": "./dist/admin/admin-layout.astro",
-		"./components/admin-page-header.astro": "./dist/admin/components/page-header.astro",
-		"./components/admin-stats-table.astro": "./dist/admin/components/stats-table.astro",
-		"./components/cms-image.astro": "./dist/components/cms-image.astro",
-		"./components/rich-text.astro": "./dist/components/rich-text.astro",
+		"./astro/components/admin-layout.astro": "./dist/astro/components/admin-layout.astro",
+		"./astro/components/cms-image.astro": "./dist/astro/components/cms-image.astro",
+		"./astro/components/rich-text.astro": "./dist/astro/components/rich-text.astro",
+		"./admin/components/page-header": {
+			"types": "./dist/admin/components/page-header.d.ts",
+			"default": "./dist/admin/components/page-header.js"
+		},
+		"./admin/components/stats-table": {
+			"types": "./dist/admin/components/stats-table.d.ts",
+			"default": "./dist/admin/components/stats-table.js"
+		},
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
@@ -142,6 +152,12 @@
 		"valibot": "^1.6.0"
 	},
 	"peerDependenciesMeta": {
+		"@astrojs/react": {
+			"optional": true
+		},
+		"astro": {
+			"optional": true
+		},
 		"sharp": {
 			"optional": true
 		}

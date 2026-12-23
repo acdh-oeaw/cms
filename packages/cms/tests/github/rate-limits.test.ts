@@ -136,14 +136,12 @@ describe("rate limits", () => {
 	});
 
 	test("responds with 503 and retry-after", async () => {
-		const route = handleRateLimits(
+		const response = (await handleRateLimits(
 			() => {
 				throw new RateLimitError({ message: "", retryAt: new Date(now + 90_500) });
 			},
 			() => now,
-		);
-
-		const response = await route({} as Parameters<typeof route>[0]);
+		)) as Response;
 
 		expect(response.status).toBe(503);
 		expect(response.headers.get("retry-after")).toBe("91");

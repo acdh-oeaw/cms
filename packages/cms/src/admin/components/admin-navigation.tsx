@@ -25,10 +25,10 @@ import {
 	SidebarSection,
 	SidebarTrigger,
 } from "./ui/sidebar.tsx";
-import type { Brand } from "../../integration.ts";
+import type { Brand } from "../options.ts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.tsx";
 
-/** Icon names, since props passed from astro to an island must be serialisable. */
+/** Icon names, since props passed from the server must be serialisable. */
 const icons = {
 	dashboard: LayoutDashboard,
 	analytics: ChartColumn,

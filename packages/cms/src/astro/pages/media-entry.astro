@@ -1,0 +1,22 @@
+---
+import { cms } from "virtual:acdh-cms/server";
+
+import { loadMediaEntry } from "../../admin/pages.ts";
+import { MediaDetails } from "../../admin/views/media-details.tsx";
+import AdminLayout from "../components/admin-layout.astro";
+import { EntryEditor } from "../components/entry-editor.tsx";
+import { toResponse } from "../page-result.ts";
+
+const result = await loadMediaEntry(cms, Astro.params.id!, Astro.locals.session);
+
+if (result.type !== "ok") {
+	return toResponse(result);
+}
+
+const { title, props } = result;
+---
+
+<AdminLayout title={title}>
+	<MediaDetails {...props.details} />
+	<EntryEditor client:only="react" {...props.editor} />
+</AdminLayout>

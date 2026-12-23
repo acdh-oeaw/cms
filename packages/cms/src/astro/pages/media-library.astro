@@ -1,0 +1,24 @@
+---
+import { cms } from "virtual:acdh-cms/server";
+
+import { MediaUploader } from "../../admin/components/media-uploader.tsx";
+import { PageHeader } from "../../admin/components/page-header.tsx";
+import { loadMediaLibrary } from "../../admin/pages.ts";
+import { MediaGrid } from "../../admin/views/media-grid.tsx";
+import AdminLayout from "../components/admin-layout.astro";
+import { toResponse } from "../page-result.ts";
+
+const result = await loadMediaLibrary(cms);
+
+if (result.type !== "ok") {
+	return toResponse(result);
+}
+
+const { title, props } = result;
+---
+
+<AdminLayout title={title}>
+	<PageHeader title={title} description={props.description} />
+	<MediaUploader client:only="react" />
+	<MediaGrid media={props.media} />
+</AdminLayout>

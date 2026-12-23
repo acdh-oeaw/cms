@@ -1,7 +1,7 @@
-import type { APIContext, AstroCookieSetOptions } from "astro";
 import * as v from "valibot";
 
 import { type UploadToken, UploadTokenSchema } from "../media/service.ts";
+import type { CookieOptions, CookieStore } from "../request.ts";
 import { type SealedCodec, createSealedCodec } from "./sealed.ts";
 import type { AuthProvider, Authorizer, Role } from "./types.ts";
 
@@ -57,46 +57,43 @@ export interface AuthOptions {
 	secret: string;
 }
 
-type CookieContext = Pick<APIContext, "cookies" | "site">;
-
 export interface Auth {
 	readonly provider: AuthProvider;
 	readonly authorizer: Authorizer;
 	/** For uploads through the server, see `MediaService`. */
 	readonly uploadTokens: SealedCodec<UploadToken>;
 	/** The signed-in user, with their current role. Signs out users who have lost access since they signed in. */
-	getSession: (context: CookieContext) => Promise<Session | undefined>;
-	setSession: (context: CookieContext, session: SessionCookie) => Promise<void>;
-	clearSession: (context: CookieContext) => void;
-	setOAuthState: (context: CookieContext, state: OAuthState) => Promise<void>;
+	getSession: (cookies: CookieStore) => Promise<Session | undefined>;
+	setSession: (cookies: CookieStore, session: SessionCookie) => Promise<void>;
+	clearSession: (cookies: CookieStore) => void;
+	setOAuthState: (cookies: CookieStore, state: OAuthState) => Promise<void>;
 	/** Reads and removes the state, which is only valid for one callback. */
-	takeOAuthState: (context: CookieContext) => Promise<OAuthState | undefined>;
+	takeOAuthState: (cookies: CookieStore) => Promise<OAuthState | undefined>;
 }
 
-/** Secure if the site is served over https - not the request url, which depends on the proxy's forwarded headers. */
-function getCookieOptions(
-	context: Pick<APIContext, "site">,
-	maxAge: number,
-	path = "/",
-): AstroCookieSetOptions {
-	return {
-		httpOnly: true,
-		maxAge,
-		path,
-		sameSite: "lax",
-		secure: context.site?.protocol === "https:",
-	};
-}
-
-export function createAuth(options: AuthOptions, params: { isDevelopment: boolean }): Auth {
+export function createAuth(
+	options: AuthOptions,
+	params: {
+		/** The site's public url. */
+		baseUrl: string;
+		isDevelopment: boolean;
+	},
+): Auth {
 	const { provider, authorizer, secret } = options;
+
+	/** Not that of the request, which depends on the proxy's forwarded headers. */
+	const secure = new URL(params.baseUrl).protocol === "https:";
+
+	function getCookieOptions(maxAge: number, path = "/"): CookieOptions {
+		return { httpOnly: true, maxAge, path, sameSite: "lax", secure };
+	}
 
 	if (
 		!params.isDevelopment &&
 		(provider.developmentOnly === true || authorizer.developmentOnly === true)
 	) {
 		throw new Error(
-			"The configured auth provider or authorizer lets anyone in, and is therefore only available in `astro dev`.",
+			"The configured auth provider or authorizer lets anyone in, and is therefore only available in development.",
 		);
 	}
 
@@ -108,8 +105,8 @@ export function createAuth(options: AuthOptions, params: { isDevelopment: boolea
 	});
 	const uploadTokens = createSealedCodec({ secret, purpose: "upload", schema: UploadTokenSchema });
 
-	function clearSession(context: CookieContext): void {
-		context.cookies.delete(sessionCookie, getCookieOptions(context, 0));
+	function clearSession(cookies: CookieStore): void {
+		cookies.delete(sessionCookie, getCookieOptions(0));
 	}
 
 	return {
@@ -117,8 +114,8 @@ export function createAuth(options: AuthOptions, params: { isDevelopment: boolea
 		authorizer,
 		uploadTokens,
 
-		async getSession(context) {
-			const value = context.cookies.get(sessionCookie)?.value;
+		async getSession(cookies) {
+			const value = cookies.get(sessionCookie);
 			const cookie = value != null ? await sessions.unseal(value) : undefined;
 
 			if (cookie == null) {
@@ -128,7 +125,7 @@ export function createAuth(options: AuthOptions, params: { isDevelopment: boolea
 			const role = await authorizer.authorize(cookie.identity);
 
 			if (role == null) {
-				clearSession(context);
+				clearSession(cookies);
 
 				return undefined;
 			}
@@ -136,28 +133,24 @@ export function createAuth(options: AuthOptions, params: { isDevelopment: boolea
 			return { ...cookie, role };
 		},
 
-		async setSession(context, session) {
+		async setSession(cookies, session) {
 			const value = await sessions.seal(session, { maxAge: sessionMaxAge });
 
-			context.cookies.set(sessionCookie, value, getCookieOptions(context, sessionMaxAge));
+			cookies.set(sessionCookie, value, getCookieOptions(sessionMaxAge));
 		},
 
 		clearSession,
 
-		async setOAuthState(context, state) {
+		async setOAuthState(cookies, state) {
 			const value = await oauthStates.seal(state, { maxAge: oauthStateMaxAge });
 
-			context.cookies.set(
-				oauthStateCookie,
-				value,
-				getCookieOptions(context, oauthStateMaxAge, oauthStatePath),
-			);
+			cookies.set(oauthStateCookie, value, getCookieOptions(oauthStateMaxAge, oauthStatePath));
 		},
 
-		async takeOAuthState(context) {
-			const value = context.cookies.get(oauthStateCookie)?.value;
+		async takeOAuthState(cookies) {
+			const value = cookies.get(oauthStateCookie);
 
-			context.cookies.delete(oauthStateCookie, getCookieOptions(context, 0, oauthStatePath));
+			cookies.delete(oauthStateCookie, getCookieOptions(0, oauthStatePath));
 
 			return value != null ? oauthStates.unseal(value) : undefined;
 		},

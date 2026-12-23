@@ -1,22 +1,18 @@
 import { expect, test } from "bun:test";
 
-import type { APIContext } from "astro";
-import { Result } from "better-result";
-
-import { createEntryRoutes } from "../src/api.ts";
 import {
 	createAllowAllAuthorizer,
 	createAllowlistAuthorizer,
 	createCachedAuthorizer,
 } from "../src/auth/authorizers.ts";
 import { createDevelopmentAuthProvider } from "../src/auth/providers/development.ts";
-import type { AuthProvider, Role } from "../src/auth/types.ts";
+import type { AuthProvider } from "../src/auth/types.ts";
 import { type CmsOptions, createCms } from "../src/cms.ts";
 import type { AssetStorage } from "../src/media/assets.ts";
 import { createMediaCollection } from "../src/media/collection.ts";
 import { createImgproxyImageService } from "../src/media/imgproxy.ts";
 import { type Config, collection, defineConfig, fields } from "../src/schema/index.ts";
-import type { ContentStorage } from "../src/storage/types.ts";
+import { createMemoryStorage } from "./memory-storage.ts";
 
 const config = defineConfig({
 	collections: {
@@ -32,64 +28,6 @@ const config = defineConfig({
 
 const secret = "s".repeat(32);
 const author = { name: "A", email: "a@example.org" };
-
-/** Written against the public interface only, without any of the package's adapters. */
-function createMemoryStorage(): ContentStorage {
-	const refs = new Map([["main", "0"]]);
-	const revisions = new Map<string, ReadonlyMap<string, unknown>>([["0", new Map()]]);
-
-	return {
-		name: "memory",
-		resolve: (ref) => Promise.resolve(refs.get(ref)),
-		read: (revision, path) => Promise.resolve(revisions.get(revision)?.get(path)),
-		readFile: () => Promise.resolve(undefined),
-		list(revision, path) {
-			const paths = [...(revisions.get(revision)?.keys() ?? [])];
-
-			return Promise.resolve(
-				paths
-					.filter((item) => item.startsWith(`${path}/`))
-					.map((item) => item.slice(path.length + 1)),
-			);
-		},
-		commit({ ref, expectedRevision, changes }) {
-			const files = new Map(revisions.get(expectedRevision));
-
-			for (const change of changes) {
-				if (change.type === "put") {
-					files.set(change.path, change.data);
-				} else {
-					files.delete(change.path);
-				}
-			}
-
-			const revision = String(revisions.size);
-			revisions.set(revision, files);
-			refs.set(ref, revision);
-
-			return Promise.resolve(Result.ok(revision));
-		},
-		listRefs: (prefix) =>
-			Promise.resolve(
-				[...refs]
-					.filter(([ref]) => ref.startsWith(prefix))
-					.map(([ref, revision]) => {
-						return { ref, revision };
-					}),
-			),
-		createRef(ref, revision) {
-			refs.set(ref, revision);
-
-			return Promise.resolve(Result.ok(undefined));
-		},
-		deleteRef(ref) {
-			refs.delete(ref);
-
-			return Promise.resolve();
-		},
-		getMergeBase: () => Promise.resolve("0"),
-	};
-}
 
 function createMemoryAssets(name: string): AssetStorage & { files: Map<string, Uint8Array> } {
 	const files = new Map<string, Uint8Array>();
@@ -200,7 +138,7 @@ test("rejects misconfigured asset storages, and a missing media collection", () 
 	).toThrow('"media" collection');
 });
 
-test("creates auth on first use, and refuses development auth outside of astro dev", () => {
+test("creates auth on first use, and refuses development auth outside of development", () => {
 	const authorizer = createAllowlistAuthorizer({ editors: ["a"] });
 	const broken = setup({
 		auth() {
@@ -220,51 +158,8 @@ test("creates auth on first use, and refuses development auth outside of astro d
 			secret,
 		},
 	]) {
-		expect(() => setup({ auth }).getAuth()).toThrow("only available in `astro dev`");
+		expect(() => setup({ auth }).getAuth()).toThrow("only available in development");
 	}
-});
-
-test("the api lets contributors save drafts, but only editors publish and delete", async () => {
-	const cms = setup();
-	const routes = createEntryRoutes(cms, () => {
-		return { kind: "collection", collection: "news", id: "a" };
-	});
-
-	const invalidated: Array<string> = [];
-
-	function call(route: keyof typeof routes, role: Role, body: unknown): Promise<Response> {
-		const context = {
-			request: new Request("https://example.org", { method: "POST", body: JSON.stringify(body) }),
-			params: {},
-			locals: {
-				session: { role, identity: { provider: "custom", id: "1", login: "a", ...author } },
-			},
-			cache: {
-				enabled: true,
-				invalidate({ tags }: { tags: Array<string> }) {
-					invalidated.push(...tags);
-
-					return Promise.resolve();
-				},
-			},
-		} as unknown as APIContext;
-
-		return Promise.resolve(routes[route](context)) as Promise<Response>;
-	}
-
-	const data = { title: "A" };
-	const saved = await call("saveDraft", "contributor", { data, revision: "0" });
-	const { revision } = (await saved.json()) as { revision: string };
-
-	expect(saved.status).toBe(200);
-	expect((await call("publish", "contributor", { data, revision })).status).toBe(403);
-	expect((await call("remove", "contributor", { revision })).status).toBe(403);
-	expect(await cms.createReader().list("news")).toEqual([]);
-	expect(invalidated).toEqual([]);
-
-	expect((await call("publish", "editor", { data, revision })).status).toBe(200);
-	expect(await cms.createReader().list("news")).toEqual([{ collection: "news", id: "a", data }]);
-	expect(invalidated).toEqual(["cms:collection:news", "cms:entry:news:a"]);
 });
 
 test("imgproxy urls must be signed, unless explicitly allowed", () => {

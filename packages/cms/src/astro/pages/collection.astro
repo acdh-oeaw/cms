@@ -1,0 +1,20 @@
+---
+import { cms } from "virtual:acdh-cms/server";
+
+import { loadCollection } from "../../admin/pages.ts";
+import { CollectionView } from "../../admin/views/collection.tsx";
+import AdminLayout from "../components/admin-layout.astro";
+import { toResponse } from "../page-result.ts";
+
+const result = await loadCollection(cms, Astro.params.collection!);
+
+if (result.type !== "ok") {
+	return toResponse(result);
+}
+
+const { title, props } = result;
+---
+
+<AdminLayout title={title}>
+	<CollectionView {...props} />
+</AdminLayout>

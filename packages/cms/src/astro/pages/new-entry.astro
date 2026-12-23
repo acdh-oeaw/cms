@@ -1,0 +1,20 @@
+---
+import { cms } from "virtual:acdh-cms/server";
+
+import { loadNewEntry } from "../../admin/pages.ts";
+import AdminLayout from "../components/admin-layout.astro";
+import { EntryEditor } from "../components/entry-editor.tsx";
+import { toResponse } from "../page-result.ts";
+
+const result = await loadNewEntry(cms, Astro.params.collection!, Astro.locals.session);
+
+if (result.type !== "ok") {
+	return toResponse(result);
+}
+
+const { title, props } = result;
+---
+
+<AdminLayout title={title}>
+	<EntryEditor client:only="react" {...props} />
+</AdminLayout>

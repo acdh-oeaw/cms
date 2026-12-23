@@ -101,8 +101,8 @@ Pages read content with `Astro.locals.content`, which is typed by the config. Th
 
 ```astro
 ---
-import CmsImage from "@acdh-oeaw/cms/components/cms-image.astro";
-import RichText from "@acdh-oeaw/cms/components/rich-text.astro";
+import CmsImage from "@acdh-oeaw/cms/astro/components/cms-image.astro";
+import RichText from "@acdh-oeaw/cms/astro/components/rich-text.astro";
 
 const news = await Astro.locals.content.list("news");
 ---
@@ -135,6 +135,18 @@ or your own.
 
 `createS3AssetStorage()` takes a `Bun.S3Client`, or any object with the same few methods.
 
+## Frameworks
+
+The core - `createCms()`, all layers, and the api - does not depend on a framework. What does is in `./astro`: the
+integration, the middleware, and components. An adapter for another framework provides these parts:
+
+- **Api**: `createApiHandler(cms)` returns a function which handles all requests below `apiPaths`, and guards itself. It
+  gets a standard `Request`, and access to cookies and the cache, see `RequestContext`, and returns a `Response`.
+- **Content**: `cms.createReader({ onRead })` calls `onRead` with the tags to add to whatever is cached, and
+  `cms.createPreviewReader(drafts)` reads drafts, whose results must never be cached.
+- **Admin ui**: pages load their data with the functions in `src/admin/pages.ts`, and render it with the react
+  components in `src/admin/views`. These are not exported yet.
+
 ## Caching
 
 With an [astro cache provider](https://docs.astro.build/en/guides/caching/), pages are tagged with the content they
@@ -162,7 +174,7 @@ Pages and components can deviate from this:
 
 - `Astro.cache.set(false)` in a page: never cache it, e.g. search results.
 - `Astro.cache.set({ maxAge, swr })`: replaces the values from `routeRules`. The last call wins.
-- `limitMaxAge(Astro, seconds)`, from `@acdh-oeaw/cms`: for content which changes with time, e.g. a list of upcoming
+- `limitMaxAge(Astro, seconds)`, from `@acdh-oeaw/cms/astro/cache`: for content which changes with time, e.g. a list of upcoming
   events until midnight. The strictest limit wins, so every component can set its own. It includes the time a page is
   served stale, unless this is allowed with `{ swr }`.
 
@@ -177,10 +189,11 @@ events, see `createGitHubWebhook()`.
 
 - `styles` adds stylesheets, e.g. to set `--palette-primary` or `--cms-font-sans` on `:root`.
 - `navigation` adds links, e.g. to a page of your own below `/admin`, which only signed-in users can open. Use
-  `./components/admin-layout.astro` for its layout, with `./components/admin-page-header.astro` and
-  `./components/admin-stats-table.astro`.
-- `middleware: false` leaves out the middleware, for apps which call `onRequest` from `@acdh-oeaw/cms/middleware` in
-  their own, e.g. to skip it for health checks. Without it, the admin ui is not protected.
+  `./astro/components/admin-layout.astro` for its layout, with the react components
+  `./admin/components/page-header` and `./admin/components/stats-table`.
+- `middleware: false` leaves out the middleware, for apps which call `onRequest` from
+  `@acdh-oeaw/cms/astro/middleware` in their own, e.g. to skip it for health checks. Without it, the pages of the admin
+  ui do not work. The api guards itself.
 
 The admin ui is in english. To keep the strings of other languages out of the client bundle, add
 `@react-aria/optimize-locales-plugin` with `locales: ["en"]`.

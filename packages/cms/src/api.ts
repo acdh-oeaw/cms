@@ -1,219 +1,204 @@
-import type { APIContext, APIRoute } from "astro";
-import * as v from "valibot";
-
-import { type Session, canPublish } from "./auth/sessions.ts";
+import { handleCallback, login, logout } from "./auth/api.ts";
+import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
+import { createEntryHandlers } from "./entry-api.ts";
 import { handleRateLimits } from "./http.ts";
-import { mediaCollectionName } from "./media/collection.ts";
-import type { Author } from "./storage/types.ts";
-import type { EntryTarget, WriteError } from "./writer.ts";
+import { completeUpload, createUpload, receiveUpload, serveFile } from "./media-api.ts";
+import { type RequestContext, isPathWithin } from "./request.ts";
+import type { EntryTarget } from "./writer.ts";
 
-export function getAuthor(session: Session | undefined): Author {
-	if (session == null) {
-		/** The middleware only lets signed-in users through. */
-		throw new Error("Not signed in.");
+/** All paths which must be routed to the handler, for adapters. */
+export const apiPaths = ["/api/cms", "/api/webhooks", "/media"] as const;
+
+type Params = Readonly<Record<string, string>>;
+
+type Handler<TArgs extends Array<unknown> = []> = (
+	context: RequestContext,
+	params: Params,
+	...args: TArgs
+) => Promise<Response> | Response;
+
+interface Routes<THandler> {
+	/** By path pattern, and http method. */
+	[pattern: string]: Readonly<Partial<Record<"DELETE" | "GET" | "POST" | "PUT", THandler>>>;
+}
+
+/** Returns `undefined` for a path which does not match, or is not encoded correctly. */
+function matchPath(pattern: string, pathname: string): Params | undefined {
+	const expected = pattern.split("/");
+	const actual = pathname.replace(/\/$/, "").split("/");
+
+	if (expected.length !== actual.length) {
+		return undefined;
 	}
 
-	return { name: session.identity.name, email: session.identity.email };
-}
+	const params: Record<string, string> = {};
 
-/** For contributors, who may not publish - the admin ui does not offer it to them either. */
-function forbidden(): Response {
-	return Response.json(
-		{ message: "Only editors can publish, or delete published entries." },
-		{ status: 403 },
-	);
-}
+	for (const [index, segment] of expected.entries()) {
+		const value = actual[index]!;
 
-/** Parses a json request body, or returns a 400 response. */
-export async function parseBody<TSchema extends v.GenericSchema>(
-	request: Request,
-	schema: TSchema,
-): Promise<{ data: v.InferOutput<TSchema> } | { response: Response }> {
-	const json: unknown = await request.json().catch(() => undefined);
-	const result = v.safeParse(schema, json);
+		if (!segment.startsWith(":")) {
+			if (segment !== value) {
+				return undefined;
+			}
 
-	if (!result.success) {
-		return { response: Response.json({ message: "Invalid request body." }, { status: 400 }) };
-	}
-
-	return { data: result.output };
-}
-
-export function toErrorResponse(error: WriteError): Response {
-	switch (error._tag) {
-		case "EntryValidationError": {
-			return Response.json({ message: error.message, issues: error.issues }, { status: 422 });
+			continue;
 		}
 
-		case "EntryNotFoundError": {
-			return Response.json({ message: error.message }, { status: 404 });
-		}
-
-		case "EntryConflictError":
-		case "EntryExistsError": {
-			return Response.json({ message: error.message }, { status: 409 });
+		try {
+			params[segment.slice(1)] = decodeURIComponent(value);
+		} catch {
+			return undefined;
 		}
 	}
+
+	return params;
 }
 
-const RevisionSchema = v.pipe(v.string(), v.nonEmpty());
+async function dispatch<TArgs extends Array<unknown>>(
+	routes: Routes<Handler<TArgs>>,
+	context: RequestContext,
+	...args: TArgs
+): Promise<Response | undefined> {
+	const { request, url } = context;
 
-const DataBodySchema = v.object({ data: v.unknown(), revision: RevisionSchema });
+	for (const [pattern, handlers] of Object.entries(routes)) {
+		const params = matchPath(pattern, url.pathname);
 
-const RevisionBodySchema = v.object({ revision: RevisionSchema });
+		if (params == null) {
+			continue;
+		}
+
+		const method = request.method === "HEAD" ? "GET" : request.method;
+
+		if (!Object.hasOwn(handlers, method)) {
+			return new Response(null, {
+				status: 405,
+				headers: { allow: Object.keys(handlers).join(", ") },
+			});
+		}
+
+		const response = await handlers[method as keyof typeof handlers]!(context, params, ...args);
+
+		return request.method === "HEAD" ? new Response(null, response) : response;
+	}
+
+	return undefined;
+}
 
 /**
- * Handlers for an entry - of a collection, or a singleton, as determined by `getTarget` from the route parameters. All
- * bodies include the `revision` the editor loaded, for conflict detection.
+ * Handles all requests to the cms api, for webhooks, and for uploaded files, see `apiPaths`. Independent of the
+ * framework, and guards itself: adapters only need to call it, and must not cache its responses.
  */
-export function createEntryRoutes(
-	cms: Cms,
-	getTarget: (params: APIContext["params"]) => EntryTarget,
-): {
-	saveDraft: APIRoute;
-	discardDraft: APIRoute;
-	requestReview: APIRoute;
-	withdrawReview: APIRoute;
-	publish: APIRoute;
-	remove: APIRoute;
-} {
-	const { drafts } = cms;
+export function createApiHandler(cms: Cms): (context: RequestContext) => Promise<Response> {
+	const entries = createEntryHandlers(cms);
 
-	return {
-		saveDraft: handleRateLimits(async (context) => {
-			const body = await parseBody(context.request, DataBodySchema);
+	function createEntryRoutes(
+		path: string,
+		getTarget: (params: Params) => EntryTarget,
+	): Routes<Handler<[Session]>> {
+		const handle =
+			(name: keyof typeof entries): Handler<[Session]> =>
+			(context, params, session) =>
+				entries[name](context, { target: getTarget(params), session });
 
-			if ("response" in body) {
-				return body.response;
-			}
+		return {
+			[`${path}/draft`]: { PUT: handle("saveDraft"), DELETE: handle("discardDraft") },
+			[`${path}/review`]: { POST: handle("requestReview"), DELETE: handle("withdrawReview") },
+			[`${path}/publish`]: { POST: handle("publish") },
+		};
+	}
 
-			const result = await drafts.save({
-				target: getTarget(context.params),
-				data: body.data.data,
-				revision: body.data.revision,
-				author: getAuthor(context.locals.session),
-			});
+	const collectionEntry = "/api/cms/collections/:collection/entries/:id";
+	const getCollectionTarget = (params: Params): EntryTarget => {
+		return { kind: "collection", collection: params.collection!, id: params.id! };
+	};
 
-			/** Drafts are not public, so there is nothing to invalidate. */
-			return result.isOk()
-				? Response.json({ revision: result.value.revision })
-				: toErrorResponse(result.error);
+	const publicRoutes: Routes<Handler> = {
+		"/api/cms/auth/login": { GET: (context) => login(cms, context) },
+		"/api/cms/auth/callback": { GET: (context) => handleCallback(cms, context) },
+		"/api/cms/auth/logout": { POST: (context) => logout(cms, context) },
+		"/media/:id/:file": {
+			GET: (context, params) => serveFile(cms, context, { id: params.id!, file: params.file! }),
+		},
+		/** Webhooks authenticate their requests themselves. */
+		"/api/webhooks/:name": {
+			POST(context, { name }) {
+				const webhook = Object.hasOwn(cms.webhooks, name!) ? cms.webhooks[name!] : undefined;
+
+				if (webhook == null) {
+					return new Response("Webhook is not configured.", { status: 404 });
+				}
+
+				return webhook.handle({
+					request: context.request,
+					config: cms.config,
+					invalidate: context.invalidate,
+					onChange: cms.onChange,
+				});
+			},
+		},
+	};
+
+	const protectedRoutes: Routes<Handler<[Session]>> = {
+		...createEntryRoutes(collectionEntry, getCollectionTarget),
+		...createEntryRoutes("/api/cms/singletons/:singleton", (params) => {
+			return { kind: "singleton", singleton: params.singleton! };
 		}),
+		/** Deletes the published entry, and its draft. */
+		[collectionEntry]: {
+			DELETE: (context, params, session) =>
+				entries.remove(context, { target: getCollectionTarget(params), session }),
+		},
+		"/api/cms/media": {
+			POST: (context, _params, session) => completeUpload(cms, context, { session }),
+		},
+		"/api/cms/media/uploads": { POST: (context) => createUpload(cms, context) },
+		"/api/cms/media/uploads/:token": {
+			PUT: (context, params, session) =>
+				receiveUpload(cms, context, { token: params.token!, session }),
+		},
+	};
 
-		discardDraft: handleRateLimits(async (context) => {
-			const body = await parseBody(context.request, RevisionBodySchema);
+	const siteOrigin = new URL(cms.baseUrl).origin;
 
-			if ("response" in body) {
-				return body.response;
+	async function handleCmsRequest(context: RequestContext): Promise<Response | undefined> {
+		const { request, url } = context;
+
+		/**
+		 * Defense in depth: json requests from other origins are already blocked by cors, and all by the `sameSite` session
+		 * cookie. The configured site is accepted too, since behind a tls-terminating proxy the request url may be `http:`.
+		 */
+		if (request.method !== "GET" && request.method !== "HEAD") {
+			const origin = request.headers.get("origin");
+
+			if (origin == null || (origin !== url.origin && origin !== siteOrigin)) {
+				return new Response("Cross-origin requests are not allowed.", { status: 403 });
 			}
+		}
 
-			const result = await drafts.discard({
-				target: getTarget(context.params),
-				revision: body.data.revision,
-			});
+		if (isPathWithin(url.pathname, "/api/cms/auth")) {
+			return dispatch(publicRoutes, context);
+		}
 
-			return result.isOk() ? Response.json({}) : toErrorResponse(result.error);
-		}),
+		const session = await cms.getAuth().getSession(context.cookies);
 
-		/** Anyone may ask for a review, e.g. contributors, who cannot publish themselves. */
-		requestReview: handleRateLimits(async (context) => {
-			const body = await parseBody(context.request, RevisionBodySchema);
+		if (session == null) {
+			return Response.json({ message: "Not signed in." }, { status: 401 });
+		}
 
-			if ("response" in body) {
-				return body.response;
-			}
+		return handleRateLimits(async () => dispatch(protectedRoutes, context, session));
+	}
 
-			const result = await drafts.requestReview({
-				target: getTarget(context.params),
-				revision: body.data.revision,
-				author: getAuthor(context.locals.session),
-			});
+	return async function handleApiRequest(context) {
+		if (!isPathWithin(context.url.pathname, "/api/cms")) {
+			return (await dispatch(publicRoutes, context)) ?? new Response(null, { status: 404 });
+		}
 
-			return result.isOk()
-				? Response.json({ revision: result.value })
-				: toErrorResponse(result.error);
-		}),
+		const response = (await handleCmsRequest(context)) ?? new Response(null, { status: 404 });
 
-		withdrawReview: handleRateLimits(async (context) => {
-			const body = await parseBody(context.request, RevisionBodySchema);
+		response.headers.set("x-robots-tag", "noindex");
 
-			if ("response" in body) {
-				return body.response;
-			}
-
-			const result = await drafts.withdrawReview({
-				target: getTarget(context.params),
-				revision: body.data.revision,
-				author: getAuthor(context.locals.session),
-			});
-
-			return result.isOk()
-				? Response.json({ revision: result.value })
-				: toErrorResponse(result.error);
-		}),
-
-		publish: handleRateLimits(async (context) => {
-			if (!canPublish(context.locals.session)) {
-				return forbidden();
-			}
-
-			const body = await parseBody(context.request, DataBodySchema);
-
-			if ("response" in body) {
-				return body.response;
-			}
-
-			const result = await drafts.publish({
-				target: getTarget(context.params),
-				data: body.data.data,
-				revision: body.data.revision,
-				author: getAuthor(context.locals.session),
-			});
-
-			if (result.isErr()) {
-				return toErrorResponse(result.error);
-			}
-
-			await cms.invalidate(context, result.value.paths);
-
-			return Response.json({ revision: result.value.revision });
-		}),
-
-		remove: handleRateLimits(async (context) => {
-			if (!canPublish(context.locals.session)) {
-				return forbidden();
-			}
-
-			const body = await parseBody(context.request, RevisionBodySchema);
-
-			if ("response" in body) {
-				return body.response;
-			}
-
-			const target = getTarget(context.params);
-			const author = getAuthor(context.locals.session);
-
-			/** Media is checked for usages, and its file deleted too. */
-			const result =
-				target.kind === "collection" && target.collection === mediaCollectionName
-					? await cms.getMedia().remove({ id: target.id, revision: body.data.revision, author })
-					: await drafts.remove({ target, revision: body.data.revision, author });
-
-			if (result.isErr()) {
-				return result.error._tag === "MediaInUseError"
-					? Response.json(
-							{ message: result.error.message, usages: result.error.usages },
-							{ status: 409 },
-						)
-					: toErrorResponse(result.error);
-			}
-
-			if (result.value != null) {
-				await cms.invalidate(context, result.value.paths);
-			}
-
-			return Response.json({});
-		}),
+		return response;
 	};
 }
