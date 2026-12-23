@@ -20,10 +20,20 @@ printWidth = 100
 useTabs = true
 sortPackageJson = true
 
-# `#/` imports are kept as-is in the published files and do not resolve for consumers,
-# so the published library must use relative imports.
+# `#/` imports are kept as-is in the published files and do not resolve for consumers, so the published library must use
+# relative imports. And only the adapter for a framework may import it, so that the core works without.
 [[lint.overrides]]
 files = ["packages/cms/src/**/*.{ts,tsx}"]
+rules = { "no-restricted-imports" = [
+	"error",
+	{ patterns = [
+		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
+		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
+	] },
+] }
+
+[[lint.overrides]]
+files = ["packages/cms/src/astro/**/*.{ts,tsx}"]
 rules = { "no-restricted-imports" = [
 	"error",
 	{ patterns = [

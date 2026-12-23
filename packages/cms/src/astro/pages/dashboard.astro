@@ -1,0 +1,20 @@
+---
+import { cms } from "virtual:acdh-cms/server";
+
+import { loadDashboard } from "../../admin/pages.ts";
+import { DashboardView } from "../../admin/views/dashboard.tsx";
+import AdminLayout from "../components/admin-layout.astro";
+import { toResponse } from "../page-result.ts";
+
+const result = await loadDashboard(cms);
+
+if (result.type !== "ok") {
+	return toResponse(result);
+}
+
+const { title, props } = result;
+---
+
+<AdminLayout title={title}>
+	<DashboardView {...props} />
+</AdminLayout>

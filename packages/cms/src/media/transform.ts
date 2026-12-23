@@ -309,7 +309,7 @@ export function createImageTransformer(params: {
 	};
 }
 
-/** The sizes which the admin ui, and the defaults of `cms-image.astro`, request. */
+/** The sizes which the admin ui, and the defaults of the image component, request. */
 const builtInSizes = [320, 640, 960, 1280, 1920];
 
 /** Resizes and converts images in the site's own `/media/` route, with `sharp` - which must be installed. */

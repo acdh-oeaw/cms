@@ -1,0 +1,176 @@
+import * as v from "valibot";
+
+import { getMediaOption } from "./admin/server.ts";
+import type { Session } from "./auth/sessions.ts";
+import type { Cms } from "./cms.ts";
+import { getAuthor, parseBody, toErrorResponse } from "./entry-api.ts";
+import { type MediaEntryData, isRasterImage, mediaCollectionName } from "./media/collection.ts";
+import { type ImageVariantOptions, parseImageRequest } from "./media/transform.ts";
+import type { RequestContext } from "./request.ts";
+import { EntryIdSchema } from "./schema/index.ts";
+import { publishedRef } from "./storage/types.ts";
+
+const CreateUploadBodySchema = v.object({
+	filename: v.string(),
+	contentType: v.string(),
+	size: v.number(),
+});
+
+/** Starts an upload: responds with where to `PUT` the file - directly to s3, or to `receiveUpload()`. */
+export async function createUpload(cms: Cms, context: RequestContext): Promise<Response> {
+	const body = await parseBody(context.request, CreateUploadBodySchema);
+
+	if ("response" in body) {
+		return body.response;
+	}
+
+	const result = await cms.getMedia().createUpload(body.data);
+
+	return result.isOk()
+		? Response.json(result.value)
+		: Response.json({ message: result.error.message }, { status: 422 });
+}
+
+/** Receives the file of an upload through the server, for asset storages without direct uploads. */
+export async function receiveUpload(
+	cms: Cms,
+	context: RequestContext,
+	params: { token: string; session: Session },
+): Promise<Response> {
+	const length = Number(context.request.headers.get("content-length") ?? Number.NaN);
+
+	/** Checked before reading the body, which would otherwise be buffered in full. */
+	if (!Number.isInteger(length) || length > cms.maxUploadSize) {
+		return Response.json({ message: "The file is too large." }, { status: 413 });
+	}
+
+	const result = await cms.getMedia().receiveUpload({
+		token: params.token,
+		content: new Uint8Array(await context.request.arrayBuffer()),
+		author: getAuthor(params.session),
+	});
+
+	return result.isOk()
+		? new Response(null, { status: 204 })
+		: Response.json({ message: result.error.message }, { status: 422 });
+}
+
+const CompleteUploadBodySchema = v.object({
+	id: v.string(),
+	key: v.string(),
+	filename: v.pipe(v.string(), v.maxLength(200)),
+	contentType: v.string(),
+	width: v.optional(v.pipe(v.number(), v.minValue(1))),
+	height: v.optional(v.pipe(v.number(), v.minValue(1))),
+});
+
+/** Completes an upload: creates the media entry for the uploaded file. Responds with the new media option. */
+export async function completeUpload(
+	cms: Cms,
+	context: RequestContext,
+	params: { session: Session },
+): Promise<Response> {
+	const body = await parseBody(context.request, CompleteUploadBodySchema);
+
+	if ("response" in body) {
+		return body.response;
+	}
+
+	const result = await cms.getMedia().complete({ ...body.data, author: getAuthor(params.session) });
+
+	if (result.isErr()) {
+		return result.error._tag === "MediaUploadError"
+			? Response.json({ message: result.error.message }, { status: 422 })
+			: toErrorResponse(result.error);
+	}
+
+	await cms.invalidate(context.invalidate, result.value.paths);
+
+	return Response.json(await getMediaOption(cms, body.data.id, result.value.revision), {
+		status: 201,
+	});
+}
+
+/**
+ * Serves uploaded files - and resized and converted variants of raster images, requested with query parameters, see
+ * `createTransformLoader()`. Ids are never reused, and files never replaced, so responses can be cached forever - by
+ * browsers, a cdn, and imgproxy. Originals are not cached by the server itself, which would keep whole files in memory,
+ * variants are, see `createImageTransformer()`.
+ */
+export async function serveFile(
+	cms: Cms,
+	context: RequestContext,
+	params: { id: string; file: string },
+): Promise<Response> {
+	const { id, file } = params;
+
+	if (!v.is(EntryIdSchema, id)) {
+		return new Response(null, { status: 404 });
+	}
+
+	const { transform } = cms.images;
+	let variantOptions: ImageVariantOptions | undefined;
+
+	if (transform != null) {
+		const request = parseImageRequest(context.url.searchParams, transform.config);
+
+		if (request.isErr()) {
+			return Response.json({ message: request.error.message }, { status: 400 });
+		}
+
+		variantOptions = request.value;
+	}
+
+	const revision = await cms.storage.resolve(publishedRef);
+	const data = (await cms.storage.read(
+		revision!,
+		`${cms.config.collections[mediaCollectionName]!.path}/${id}`,
+	)) as MediaEntryData | undefined;
+
+	if (data == null || data.key.slice(data.key.lastIndexOf("/") + 1) !== file) {
+		return new Response(null, { status: 404 });
+	}
+
+	const asset = cms.assets[data.storage];
+	const headers = {
+		"cache-control": "public, max-age=31536000, immutable",
+		"x-content-type-options": "nosniff",
+	};
+
+	if (transform != null && variantOptions != null) {
+		if (!isRasterImage(data.contentType)) {
+			return Response.json({ message: "This file has no variants." }, { status: 400 });
+		}
+
+		const variant = await transform.transformer.get(`${id}/${file}`, variantOptions, async () => {
+			const blob = await asset?.get(data.key);
+
+			return blob != null ? new Uint8Array(await blob.arrayBuffer()) : undefined;
+		});
+
+		if (variant == null) {
+			return new Response(null, { status: 404 });
+		}
+
+		return new Response(variant.body, {
+			headers: { ...headers, "content-type": variant.contentType },
+		});
+	}
+
+	const blob = await asset?.get(data.key);
+
+	if (blob == null) {
+		return new Response(null, { status: 404 });
+	}
+
+	return new Response(blob, {
+		headers: {
+			...headers,
+			"content-type": data.contentType,
+			/** Svgs can contain scripts, which must not run with the site's origin. */
+			...(data.contentType === "image/svg+xml"
+				? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" }
+				: {}),
+		},
+	});
+}

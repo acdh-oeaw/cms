@@ -1,0 +1,25 @@
+---
+import { brand } from "virtual:acdh-cms/options";
+import { cms } from "virtual:acdh-cms/server";
+
+import { loadLogin } from "../../admin/pages.ts";
+import { LoginView } from "../../admin/views/login.tsx";
+import AdminLayout from "../components/admin-layout.astro";
+import { toResponse } from "../page-result.ts";
+
+const result = loadLogin(cms, {
+	brand,
+	searchParams: Astro.url.searchParams,
+	session: Astro.locals.session,
+});
+
+if (result.type !== "ok") {
+	return toResponse(result);
+}
+
+const { title, props } = result;
+---
+
+<AdminLayout title={title}>
+	<LoginView {...props} />
+</AdminLayout>

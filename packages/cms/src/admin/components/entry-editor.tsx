@@ -19,7 +19,6 @@ import {
 import { Form } from "react-aria-components/Form";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 
-import { config } from "virtual:acdh-cms/config";
 import { groupIssues, validate } from "./data.ts";
 import { FieldsControl, FormContext } from "./field-control.tsx";
 import { FieldLabel } from "./field-label.tsx";
@@ -51,6 +50,8 @@ export type EditorTarget =
 	| { kind: "singleton"; singleton: string };
 
 export interface EntryEditorProps {
+	/** Not serialisable, so it must be imported in the browser, instead of being passed from the server. */
+	config: Config;
 	target: EditorTarget;
 	/** The revision `initialData` was read at - of the draft, if there is one. Saves fail if it changed since. */
 	revision: string;
@@ -81,12 +82,10 @@ interface ErrorBody {
 	issues?: Array<{ path: string; message: string }>;
 }
 
-const { collections, singletons }: Config = config;
-
-function getDescriptor(target: EditorTarget): AnyCollection | AnySingleton {
+function getDescriptor(config: Config, target: EditorTarget): AnyCollection | AnySingleton {
 	return target.kind === "collection"
-		? collections[target.collection]!
-		: singletons[target.singleton]!;
+		? config.collections[target.collection]!
+		: config.singletons[target.singleton]!;
 }
 
 async function send(
@@ -115,8 +114,8 @@ function formatTime(date: Date): string {
 }
 
 export function EntryEditor(props: EntryEditorProps): ReactNode {
-	const { target, referenceOptions, canPublish } = props;
-	const descriptor = getDescriptor(target);
+	const { config, target, referenceOptions, canPublish } = props;
+	const descriptor = getDescriptor(config, target);
 	const isNew = target.kind === "collection" && target.id == null;
 
 	const [data, setData] = useState(props.initialData);

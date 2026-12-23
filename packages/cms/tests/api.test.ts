@@ -1,0 +1,233 @@
+import { expect, test } from "bun:test";
+
+import { createApiHandler } from "../src/api.ts";
+import { createAllowlistAuthorizer } from "../src/auth/authorizers.ts";
+import type { AuthProvider } from "../src/auth/types.ts";
+import { createCms } from "../src/cms.ts";
+import { createMediaCollection } from "../src/media/collection.ts";
+import type { CookieOptions } from "../src/request.ts";
+import { collection, defineConfig, fields } from "../src/schema/index.ts";
+import { createMemoryStorage } from "./memory-storage.ts";
+
+const origin = "https://example.org";
+
+const config = defineConfig({
+	collections: {
+		media: createMediaCollection(),
+		news: collection({
+			label: "News",
+			path: "content/news",
+			slug: { from: "title" },
+			fields: { title: fields.text({ label: "Title" }) },
+		}),
+	},
+});
+
+function setup() {
+	/** Whoever is named in the callback's `code` signs in. */
+	const provider: AuthProvider = {
+		id: "custom",
+		label: "Custom",
+		createAuthorizationUrl({ state, redirectUri }) {
+			return Promise.resolve(
+				new URL(`https://id.example.org/?${String(new URLSearchParams({ state, redirectUri }))}`),
+			);
+		},
+		handleCallback({ url }) {
+			const login = url.searchParams.get("code")!;
+
+			return login === "broken"
+				? Promise.reject(new Error("broken"))
+				: Promise.resolve({ provider: "custom", id: login, login, name: login, email: login });
+		},
+	};
+
+	const cms = createCms({
+		config,
+		baseUrl: origin,
+		storage: createMemoryStorage(),
+		auth: {
+			provider,
+			authorizer: createAllowlistAuthorizer({ editors: ["ed"], contributors: ["con"] }),
+			secret: "s".repeat(32),
+		},
+		webhooks: {
+			custom: {
+				async handle({ invalidate }) {
+					await invalidate(["webhook"]);
+
+					return new Response("ok");
+				},
+			},
+		},
+	});
+
+	const handle = createApiHandler(cms);
+	const invalidated: Array<string> = [];
+	const errors: Array<string> = [];
+
+	/** A browser, with its own cookies. */
+	function createBrowser() {
+		const cookies = new Map<string, { value: string; options: CookieOptions }>();
+
+		async function send(
+			method: string,
+			path: string,
+			body?: unknown,
+			headers: Record<string, string> = { origin },
+		): Promise<Response> {
+			const url = new URL(path, origin);
+
+			return handle({
+				request: new Request(url, {
+					method,
+					headers,
+					body: body != null ? JSON.stringify(body) : undefined,
+				}),
+				url,
+				cookies: {
+					get: (name) => cookies.get(name)?.value,
+					set(name, value, options) {
+						cookies.set(name, { value, options });
+					},
+					delete(name) {
+						cookies.delete(name);
+					},
+				},
+				invalidate(tags) {
+					invalidated.push(...tags);
+
+					return Promise.resolve();
+				},
+				logError(message) {
+					errors.push(message);
+				},
+			});
+		}
+
+		async function signIn(code: string, query = ""): Promise<Response> {
+			const started = await send("GET", "/api/cms/auth/login?returnTo=/admin/media");
+			const state = new URL(started.headers.get("location")!).searchParams.get("state")!;
+
+			return send("GET", `/api/cms/auth/callback?code=${code}&state=${state}${query}`);
+		}
+
+		return { cookies, send, signIn };
+	}
+
+	return { cms, createBrowser, errors, invalidated };
+}
+
+const entry = "/api/cms/collections/news/entries/a";
+
+test("lets contributors save drafts, but only editors publish and delete", async () => {
+	const { cms, createBrowser, invalidated } = setup();
+	const contributor = createBrowser();
+	const editor = createBrowser();
+
+	await contributor.signIn("con");
+	await editor.signIn("ed");
+
+	const data = { title: "A" };
+	const saved = await contributor.send("PUT", `${entry}/draft`, { data, revision: "0" });
+	const { revision } = (await saved.json()) as { revision: string };
+
+	expect(saved.status).toBe(200);
+	expect(saved.headers.get("x-robots-tag")).toBe("noindex");
+
+	const publish = [`${entry}/publish`, { data, revision }] as const;
+
+	expect((await contributor.send("POST", ...publish)).status).toBe(403);
+	expect((await contributor.send("DELETE", entry, { revision })).status).toBe(403);
+	expect(await cms.createReader().list("news")).toEqual([]);
+	expect(invalidated).toEqual([]);
+
+	expect((await editor.send("POST", ...publish)).status).toBe(200);
+	expect(await cms.createReader().list("news")).toEqual([{ collection: "news", id: "a", data }]);
+	expect(invalidated).toEqual(["cms:collection:news", "cms:entry:news:a"]);
+});
+
+test("signs in and out", async () => {
+	const { createBrowser } = setup();
+	const { cookies, send, signIn } = createBrowser();
+
+	const response = await signIn("ed");
+
+	expect(response.status).toBe(302);
+	expect(response.headers.get("location")).toBe("/admin/media");
+	expect(cookies.get("cms_session")?.options).toEqual({
+		httpOnly: true,
+		maxAge: 43_200,
+		path: "/",
+		sameSite: "lax",
+		secure: true,
+	});
+	/** The state is only valid for one callback. */
+	expect(cookies.has("cms_oauth_state")).toBe(false);
+
+	const signedOut = await send("POST", "/api/cms/auth/logout");
+
+	expect(signedOut.headers.get("location")).toBe("/admin/login");
+	expect(cookies.size).toBe(0);
+});
+
+test("refuses to sign in with a forged state, without access, or when the provider fails", async () => {
+	const { createBrowser, errors } = setup();
+	const { cookies, send, signIn } = createBrowser();
+	const getError = (response: Response) => response.headers.get("location");
+
+	expect(getError(await send("GET", "/api/cms/auth/callback?code=ed&state=forged"))).toBe(
+		"/admin/login?error=failed",
+	);
+	expect(getError(await signIn("nobody"))).toBe("/admin/login?error=forbidden");
+	expect(getError(await signIn("ed", "&error=access_denied"))).toBe("/admin/login?error=denied");
+	expect(getError(await signIn("broken"))).toBe("/admin/login?error=failed");
+	expect(errors).toEqual(["Sign-in failed: Error: broken"]);
+	expect(cookies.size).toBe(0);
+});
+
+test("requires a session, and the site's origin", async () => {
+	const { createBrowser } = setup();
+	const { send, signIn } = createBrowser();
+	const draft = [`${entry}/draft`, { data: { title: "A" }, revision: "0" }] as const;
+
+	for (const [method, path] of [
+		["PUT", `${entry}/draft`],
+		["POST", "/api/cms/media/uploads"],
+		["GET", "/api/cms/unknown"],
+	] as const) {
+		// oxlint-disable-next-line no-await-in-loop
+		expect((await send(method, path)).status).toBe(401);
+	}
+
+	await signIn("ed");
+
+	const evil = { origin: "https://evil.example" };
+
+	expect((await send("PUT", ...draft, evil)).status).toBe(403);
+	expect((await send("PUT", ...draft, {})).status).toBe(403);
+	expect((await send("POST", "/api/cms/auth/logout", undefined, evil)).status).toBe(403);
+	expect((await send("PUT", ...draft)).status).toBe(200);
+});
+
+test("matches paths and methods", async () => {
+	const { createBrowser, invalidated } = setup();
+	const { send, signIn } = createBrowser();
+
+	/** Called by other servers, so there is neither an origin, nor a session. */
+	expect((await send("POST", "/api/webhooks/custom", {}, {})).status).toBe(200);
+	expect(invalidated).toEqual(["webhook"]);
+	expect((await send("POST", "/api/webhooks/constructor", {}, {})).status).toBe(404);
+
+	expect((await send("GET", "/media/unknown/a.png")).status).toBe(404);
+	expect((await send("GET", "/media/%/a.png")).status).toBe(404);
+	expect((await send("HEAD", "/media/unknown/a.png")).status).toBe(404);
+
+	await signIn("ed");
+
+	const wrongMethod = await send("GET", `${entry}/draft`);
+
+	expect(wrongMethod.status).toBe(405);
+	expect(wrongMethod.headers.get("allow")).toBe("PUT, DELETE");
+	expect((await send("GET", "/api/cms/unknown")).status).toBe(404);
+});

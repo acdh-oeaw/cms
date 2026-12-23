@@ -1,6 +1,6 @@
-/** The server-side api. Adapters have entry points of their own, so that apps only load the ones they use. */
+/** The server-side api. Layers, and frameworks, have entry points of their own, so that apps only load the ones they use. */
 
-export { limitMaxAge } from "./astro.ts";
+export { apiPaths, createApiHandler } from "./api.ts";
 export type { Auth, AuthOptions, Session } from "./auth/sessions.ts";
 export { canPublish } from "./auth/sessions.ts";
 export type { AuthProvider, Authorizer, Identity, Role } from "./auth/types.ts";
@@ -11,7 +11,6 @@ export type { AssetStorage } from "./media/assets.ts";
 export { type MediaEntryData, isRasterImage, mediaCollectionName } from "./media/collection.ts";
 export type { ImageLoader, ImageOptions, ImageService, ImageSource } from "./media/images.ts";
 export type { MediaService, MediaUsage } from "./media/service.ts";
-export type { Preview } from "./middleware.ts";
 export { getContentPaths } from "./paths.ts";
 export {
 	type CollectionEntry,
@@ -22,6 +21,7 @@ export {
 	type SingletonData,
 	createReader,
 } from "./reader.ts";
+export type { CookieOptions, CookieStore, InvalidateTags, RequestContext } from "./request.ts";
 export {
 	type Author,
 	type Change,

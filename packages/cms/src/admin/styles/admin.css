@@ -2,7 +2,8 @@
 @import "tw-animate-css";
 
 /** Compiled when building the package, so that apps need no tailwind setup of their own. */
-@source "../**/*.{astro,ts,tsx}";
+@source "../**/*.{ts,tsx}";
+@source "../../astro/**/*.{astro,tsx}";
 
 /** In the theme layer, next to tailwind's own theme variables. */
 @import "./palette.css" layer(theme);

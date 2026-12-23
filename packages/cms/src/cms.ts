@@ -1,8 +1,5 @@
-import type { APIContext } from "astro";
-
-import { createTaggedReader } from "./astro.ts";
 import { type Auth, type AuthOptions, createAuth } from "./auth/sessions.ts";
-import { getInvalidationTags, invalidateWithRepeat } from "./cache.ts";
+import { cacheTags, getInvalidationTags, invalidateWithRepeat } from "./cache.ts";
 import { type Draft, type Drafts, createDrafts } from "./drafts.ts";
 import type { AssetStorage } from "./media/assets.ts";
 import { type MediaEntryData, isRasterImage, mediaCollectionName } from "./media/collection.ts";
@@ -11,6 +8,7 @@ import { createRepositoryAssetStorage } from "./media/repository.ts";
 import { type MediaService, createMediaService } from "./media/service.ts";
 import { createSharpImageService } from "./media/transform.ts";
 import { type Reader, createReader } from "./reader.ts";
+import type { InvalidateTags } from "./request.ts";
 import type { Config } from "./schema/config.ts";
 import type { SearchIndex } from "./search/index.ts";
 import type { ContentStorage } from "./storage/types.ts";
@@ -50,6 +48,7 @@ type MediaReference = Pick<MediaEntryData, "contentType" | "key" | "storage" | "
 
 export interface Cms<TConfig extends Config = Config> {
 	readonly config: TConfig;
+	readonly baseUrl: string;
 	readonly storage: ContentStorage;
 	readonly drafts: Drafts;
 	/** By name. */
@@ -59,13 +58,11 @@ export interface Cms<TConfig extends Config = Config> {
 	readonly maxUploadSize: number;
 	getAuth: () => Auth;
 	getMedia: () => MediaService;
-	/** Reads published content, without any caching - e.g. for search indexes, or in scripts. */
-	createReader: () => Reader<TConfig>;
 	/**
-	 * Tags the response with everything it reads. The middleware exposes one per request as `Astro.locals.content`, which
-	 * pins the content revision.
+	 * Reads published content, from a single revision. Whatever is cached must be tagged with the tags passed to
+	 * `onRead`, which are invalidated when the content changes.
 	 */
-	createTaggedReader: (context: Pick<APIContext, "cache">) => Reader<TConfig>;
+	createReader: (options?: { onRead?: (tags: Array<string>) => void }) => Reader<TConfig>;
 	/** Reads drafts instead of the published versions of their entries. Must never be cached. */
 	createPreviewReader: (drafts: ReadonlyArray<Draft>) => Reader<TConfig>;
 	/** The url of the file as uploaded, served by `/media/[id]/[file]`. */
@@ -84,8 +81,8 @@ export interface Cms<TConfig extends Config = Config> {
 	) => string | undefined;
 	/** After content was changed elsewhere: brings the search index up to date, in the background. */
 	onChange: () => void;
-	/** After the files at `paths` were changed: invalidates the cached pages which read them, and calls `onChange()`. */
-	invalidate: (context: Pick<APIContext, "cache">, paths: ReadonlyArray<string>) => Promise<void>;
+	/** After the files at `paths` were changed: invalidates what was cached from them, and calls `onChange()`. */
+	invalidate: (invalidate: InvalidateTags, paths: ReadonlyArray<string>) => Promise<void>;
 }
 
 /**
@@ -141,9 +138,10 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 
 	function getAuth(): Auth {
 		auth ??= createAuth(typeof options.auth === "function" ? options.auth() : options.auth, {
+			baseUrl,
 			/**
-			 * Set by the integration, in `astro dev` only. Not `import.meta.env.DEV`, which bun sets by itself when code does
-			 * not go through vite - this must be false whenever in doubt.
+			 * Set by the adapter for the framework, in its development server only. Not `import.meta.env.DEV`, which bun sets
+			 * by itself - this must be false whenever in doubt.
 			 */
 			isDevelopment: typeof __ACDH_CMS_DEV__ !== "undefined" && __ACDH_CMS_DEV__,
 		});
@@ -186,6 +184,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 
 	return {
 		config,
+		baseUrl,
 		storage,
 		drafts,
 		assets,
@@ -210,12 +209,17 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 			return media;
 		},
 
-		createReader() {
-			return createReader({ config, storage });
-		},
-
-		createTaggedReader(context) {
-			return createTaggedReader({ config, storage, context });
+		createReader({ onRead } = {}) {
+			return createReader({
+				config,
+				storage,
+				onRead:
+					onRead != null
+						? (tags) => {
+								onRead([cacheTags.all, ...tags]);
+							}
+						: undefined,
+			});
 		},
 
 		createPreviewReader(items) {
@@ -267,18 +271,10 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		 * Right away: with github storage, the push webhook would do so too, but only after a round trip through github -
 		 * and filesystem storage has no webhook at all.
 		 */
-		async invalidate(context, paths) {
+		async invalidate(invalidate, paths) {
 			onChange();
 
-			/** Caching is disabled in development, where `invalidate()` would throw. */
-			if (!context.cache.enabled) {
-				return;
-			}
-
-			await invalidateWithRepeat({
-				invalidate: (tags) => context.cache.invalidate({ tags }),
-				tags: getInvalidationTags(config, paths),
-			});
+			await invalidateWithRepeat({ invalidate, tags: getInvalidationTags(config, paths) });
 		},
 	};
 }

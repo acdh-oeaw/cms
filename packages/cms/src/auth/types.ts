@@ -20,7 +20,7 @@ export interface AuthProvider {
 	readonly id: string;
 	/** Shown on the sign-in button, e.g. "GitHub". */
 	readonly label: string;
-	/** Refused outside of `astro dev`, e.g. because it signs in anyone. */
+	/** Refused outside of development, e.g. because it signs in anyone. */
 	readonly developmentOnly?: boolean;
 	createAuthorizationUrl: (params: {
 		state: string;
@@ -39,7 +39,7 @@ export interface AuthProvider {
  * request, not only at sign-in, so that a changed role - or revoked access - takes effect without signing out.
  */
 export interface Authorizer {
-	/** Refused outside of `astro dev`, e.g. because it lets anyone in. */
+	/** Refused outside of development, e.g. because it lets anyone in. */
 	readonly developmentOnly?: boolean;
 	authorize: (identity: Identity) => Promise<Role | null>;
 }
