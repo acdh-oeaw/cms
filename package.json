@@ -9,7 +9,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "bun run --filter \"@acdh-oeaw/cms\" build",
-		"dev": "bun run build && bun run --filter \"@acdh-oeaw/cms-example\" dev",
+		"dev": "bun run build && bun run --filter \"@acdh-oeaw/cms-example-astro\" dev",
 		"test": "bun test",
 		"lint:check": "bun lint",
 		"lint:fix": "bun lint --fix",
@@ -21,7 +21,7 @@
 		"changeset:status": "changeset status",
 		"changeset:version": "changeset version && bun install && bun run format:fix",
 		"changeset:publish": "bun run build && changeset publish",
-		"build:example": "bun run --filter \"@acdh-oeaw/cms-example\" build"
+		"build:example": "bun run --filter \"@acdh-oeaw/cms-example-astro\" build"
 	},
 	"devDependencies": {
 		"@changesets/changelog-github": "2.0.1",

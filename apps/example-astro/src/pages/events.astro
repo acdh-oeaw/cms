@@ -1,0 +1,26 @@
+---
+import { limitMaxAge } from "@acdh-oeaw/cms";
+
+import Layout from "../layouts/layout.astro";
+
+const day = 24 * 60 * 60 * 1000;
+const now = Date.now();
+const today = new Date(now).toISOString().slice(0, 10);
+
+const events = await Astro.locals.content.list("events");
+const upcoming = events.filter((event) => event.data.date >= today);
+
+/** The list changes at midnight (utc), without any change to the content. */
+limitMaxAge(Astro, Math.ceil((day - (now % day)) / 1000));
+---
+
+<Layout title="Upcoming events">
+	<h1>Upcoming events</h1>
+	<ul>
+		{upcoming.map((event) => (
+			<li>
+				{event.data.title} ({event.data.date})
+			</li>
+		))}
+	</ul>
+</Layout>

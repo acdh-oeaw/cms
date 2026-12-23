@@ -1,6 +1,6 @@
 import type { APIContext } from "astro";
 
-import { createCachedReader } from "./astro.ts";
+import { createTaggedReader } from "./astro.ts";
 import { type Auth, type AuthOptions, createAuth } from "./auth/sessions.ts";
 import { getInvalidationTags, invalidateWithRepeat } from "./cache.ts";
 import { type Draft, type Drafts, createDrafts } from "./drafts.ts";
@@ -44,11 +44,6 @@ export interface CmsOptions<TConfig extends Config> {
 	webhooks?: Readonly<Record<string, ContentWebhook>>;
 	/** In bytes, 20mb by default. The server's limit for request bodies must not be lower. */
 	maxUploadSize?: number;
-	/**
-	 * Public paths, including everything below them, whose responses are never cached, e.g. `/search` - which would
-	 * otherwise be cached separately for every query.
-	 */
-	uncachedPaths?: ReadonlyArray<string>;
 }
 
 type MediaReference = Pick<MediaEntryData, "contentType" | "key" | "storage" | "width">;
@@ -62,7 +57,6 @@ export interface Cms<TConfig extends Config = Config> {
 	readonly images: ImageService;
 	readonly webhooks: Readonly<Record<string, ContentWebhook>>;
 	readonly maxUploadSize: number;
-	readonly uncachedPaths: ReadonlyArray<string>;
 	getAuth: () => Auth;
 	getMedia: () => MediaService;
 	/** Reads published content, without any caching - e.g. for search indexes, or in scripts. */
@@ -71,7 +65,7 @@ export interface Cms<TConfig extends Config = Config> {
 	 * Tags the response with everything it reads. The middleware exposes one per request as `Astro.locals.content`, which
 	 * pins the content revision.
 	 */
-	createCachedReader: (context: Pick<APIContext, "cache">) => Reader<TConfig>;
+	createTaggedReader: (context: Pick<APIContext, "cache">) => Reader<TConfig>;
 	/** Reads drafts instead of the published versions of their entries. Must never be cached. */
 	createPreviewReader: (drafts: ReadonlyArray<Draft>) => Reader<TConfig>;
 	/** The url of the file as uploaded, served by `/media/[id]/[file]`. */
@@ -110,7 +104,6 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		search,
 		webhooks = {},
 		maxUploadSize = 20 * 1024 * 1024,
-		uncachedPaths = [],
 	} = options;
 
 	const mediaCollection = config.collections[mediaCollectionName];
@@ -199,7 +192,6 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		images,
 		webhooks,
 		maxUploadSize,
-		uncachedPaths,
 		getAuth,
 
 		/** Created on first use, since upload tokens need the auth secret. */
@@ -222,8 +214,8 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 			return createReader({ config, storage });
 		},
 
-		createCachedReader(context) {
-			return createCachedReader({ config, storage, context });
+		createTaggedReader(context) {
+			return createTaggedReader({ config, storage, context });
 		},
 
 		createPreviewReader(items) {

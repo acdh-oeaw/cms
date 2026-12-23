@@ -1,0 +1,13 @@
+---
+import Layout from "../layouts/layout.astro";
+
+/**
+ * Shown when a page throws. Without this, astro would find `[id].astro` as the page for `/500`, which responds with
+ * a 404. It must not read content, which may be what failed.
+ */
+---
+
+<Layout title="Something went wrong">
+	<h1>Something went wrong</h1>
+	<p>This page could not be loaded. Please try again later.</p>
+</Layout>

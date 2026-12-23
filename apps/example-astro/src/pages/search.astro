@@ -2,6 +2,9 @@
 import { search } from "../cms/server.ts";
 import Layout from "../layouts/layout.astro";
 
+/** Every query is a separate page, and changes with any content, not only with what the page reads. */
+Astro.cache.set(false);
+
 const query = Astro.url.searchParams.get("q")?.trim() ?? "";
 const results = query !== "" ? await search.search({ query, page: 1, perPage: 10 }) : undefined;
 ---

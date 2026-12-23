@@ -108,7 +108,7 @@ const news = await Astro.locals.content.list("news");
 ---
 ```
 
-See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example) for a complete site.
+See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro) for a complete site.
 
 ## Layers
 
@@ -137,15 +137,38 @@ or your own.
 
 ## Caching
 
-With an astro cache provider, pages are tagged with the content they read, and invalidated when it changes. If the
-provider only includes certain query parameters in cache keys, these must include the ones the cms reads - `?preview`
-would otherwise be served the cached public page:
+With an [astro cache provider](https://docs.astro.build/en/guides/caching/), pages are tagged with the content they
+read, and removed from the cache when it changes. How long they are cached is up to the app - without a `maxAge`, pages
+are not cached at all:
 
 ```ts
-import { cacheKeyQueryParams } from "@acdh-oeaw/cms/astro";
+// astro.config.ts
+import { cacheKeyQueryParams, cms } from "@acdh-oeaw/cms/astro";
+import { defineConfig, memoryCache } from "astro/config";
 
-memoryCache({ query: { include: [...cacheKeyQueryParams, "page"] } });
+const day = 24 * 60 * 60;
+
+export default defineConfig({
+	cache: { provider: memoryCache({ query: { include: [...cacheKeyQueryParams, "page"] } }) },
+	routeRules: { "/[...path]": { maxAge: day, swr: 7 * day } },
+	// ...
+});
 ```
+
+If the provider only includes certain query parameters in cache keys, as above, these must include
+`cacheKeyQueryParams` - `?preview` would otherwise show the cached public page.
+
+Pages and components can deviate from this:
+
+- `Astro.cache.set(false)` in a page: never cache it, e.g. search results.
+- `Astro.cache.set({ maxAge, swr })`: replaces the values from `routeRules`. The last call wins.
+- `limitMaxAge(Astro, seconds)`, from `@acdh-oeaw/cms`: for content which changes with time, e.g. a list of upcoming
+  events until midnight. The strictest limit wins, so every component can set its own. It includes the time a page is
+  served stale, unless this is allowed with `{ swr }`.
+
+Previews, the admin ui, files below `/media`, and responses with a 5xx status are never cached by the provider,
+whatever a page or `routeRules` say. To also apply what components set, the middleware renders pages completely before
+they are sent, instead of streaming them, see [astro#18499](https://github.com/withastro/astro/issues/18499).
 
 With github storage, changes which are pushed to the repository are only noticed right away with a webhook for push
 events, see `createGitHubWebhook()`.
