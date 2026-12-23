@@ -1,0 +1,15 @@
+---
+import Sections from "../components/sections.astro";
+import Layout from "../layouts/layout.astro";
+
+const page = await Astro.locals.content.entry("pages", Astro.params.id!);
+
+if (page == null) {
+	return new Response(null, { status: 404 });
+}
+---
+
+<Layout title={page.data.title}>
+	<h1>{page.data.title}</h1>
+	<Sections sections={page.data.sections} />
+</Layout>

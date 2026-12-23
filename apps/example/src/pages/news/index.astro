@@ -1,0 +1,16 @@
+---
+import Layout from "../../layouts/layout.astro";
+
+const news = await Astro.locals.content.list("news");
+---
+
+<Layout title="News">
+	<h1>News</h1>
+	<ul>
+		{news.map((entry) => (
+			<li>
+				<a href={`/news/${entry.id}`}>{entry.data.title}</a> ({entry.data.publicationDate})
+			</li>
+		))}
+	</ul>
+</Layout>

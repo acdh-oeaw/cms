@@ -1,0 +1,4 @@
+/** Overrides tokens of the admin ui. */
+:root {
+	--palette-primary: #0f766e;
+}

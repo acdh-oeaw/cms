@@ -1,0 +1,16 @@
+---
+import Sections from "../components/sections.astro";
+import Layout from "../layouts/layout.astro";
+
+const home = await Astro.locals.content.singleton("home");
+
+if (home == null) {
+	return new Response(null, { status: 404 });
+}
+---
+
+<Layout title={home.title}>
+	<h1>{home.title}</h1>
+	<p>{home.lead}</p>
+	<Sections sections={home.sections} />
+</Layout>

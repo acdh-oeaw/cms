@@ -1,0 +1,10 @@
+---
+interface Props {
+	tone: "info" | "warning";
+	text: string;
+}
+
+const { tone, text } = Astro.props;
+---
+
+<aside><strong>{tone === "warning" ? "Important" : "Note"}:</strong> {text}</aside>

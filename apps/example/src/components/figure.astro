@@ -1,0 +1,11 @@
+---
+import CmsImage from "@acdh-oeaw/cms/components/cms-image.astro";
+
+interface Props {
+	image: string;
+}
+
+const { image } = Astro.props;
+---
+
+<figure><CmsImage id={image} sizes="45rem" /></figure>

@@ -1,4 +1,0 @@
-{
-	"files": [],
-	"references": [{ "path": "./packages/cms" }, { "path": "./apps/example" }]
-}

@@ -1,0 +1,17 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"declaration": true,
+		"jsx": "react-jsx",
+		"module": "ESNext",
+		"outDir": "dist",
+		"rewriteRelativeImportExtensions": true,
+		"rootDir": "src",
+		"sourceMap": true,
+		/** The sources themselves are not published. */
+		"inlineSources": true
+	},
+	"contentMappers": [],
+	"include": ["src/**/*.ts", "src/**/*.tsx"]
+}

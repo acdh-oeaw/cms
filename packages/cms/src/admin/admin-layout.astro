@@ -1,0 +1,91 @@
+---
+import { brand, navigation as links } from "virtual:acdh-cms/options";
+import { cms } from "virtual:acdh-cms/server";
+import "./styles/admin.css";
+import "virtual:acdh-cms/styles";
+
+import { AdminNavigation, type NavigationSection } from "./components/admin-navigation.tsx";
+import { mediaCollectionName } from "../media/collection.ts";
+
+/** The shell of all admin pages. Apps can use it for pages of their own below `/admin`, see the `navigation` option. */
+export interface Props {
+	title: string;
+}
+
+const { title } = Astro.props;
+
+const { session } = Astro.locals;
+const { pathname } = Astro.url;
+
+const singletons = Object.entries(cms.config.singletons);
+
+const sections: Array<NavigationSection> = [
+	{
+		id: "home",
+		items: [
+			{ href: "/admin", label: "Dashboard", icon: "dashboard" },
+			...links.map((link) => {
+				return { href: link.href, label: link.label, icon: link.icon ?? ("link" as const) };
+			}),
+		],
+	},
+	{
+		id: "content",
+		title: "Content",
+		items: Object.entries(cms.config.collections)
+			.filter(([name]) => name !== mediaCollectionName)
+			.map(([name, collection]) => {
+				return { href: `/admin/collections/${name}`, label: collection.label, icon: "collection" };
+			}),
+	},
+	{ id: "media", title: "Assets", items: [{ href: "/admin/media", label: "Media library", icon: "media" }] },
+	...(singletons.length > 0
+		? [
+				{
+					id: "site",
+					title: "Site",
+					items: singletons.map(([name, singleton]) => {
+						return { href: `/admin/singletons/${name}`, label: singleton.label, icon: "singleton" as const };
+					}),
+				},
+			]
+		: []),
+];
+
+/** The deepest navigation item containing the current page - e.g. the collection for one of its entries. */
+const currentRoute =
+	sections
+		.flatMap((section) => section.items.map((item) => item.href))
+		.filter((href) => pathname === href || pathname.startsWith(`${href}/`))
+		.toSorted((a, b) => b.length - a.length)[0] ?? null;
+
+const navigation = { brand, sections, currentRoute, userName: session?.identity.name };
+---
+
+<!doctype html>
+<html lang="en-GB">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="robots" content="noindex, nofollow" />
+		{brand.icon != null && <link rel="icon" href={brand.icon} />}
+		<meta name="color-scheme" content="light" />
+		<title>{`${title} | ${brand.name}`}</title>
+	</head>
+	<body>
+		{session == null ? (
+			<main class="min-h-dvh w-full bg-muted px-4 py-8 sm:px-6">
+				<slot />
+			</main>
+		) : (
+			<div class="flex min-h-dvh flex-col md:flex-row">
+				<AdminNavigation client:load {...navigation} />
+				<main class="w-full min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10">
+					<div class="mx-auto max-w-5xl">
+						<slot />
+					</div>
+				</main>
+			</div>
+		)}
+	</body>
+</html>

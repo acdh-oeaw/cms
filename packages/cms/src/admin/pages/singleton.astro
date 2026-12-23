@@ -1,0 +1,32 @@
+---
+import { cms } from "virtual:acdh-cms/server";
+import { EntryEditor } from "../components/entry-editor.tsx";
+import AdminLayout from "../admin-layout.astro";
+import { getSingleton, loadReferenceOptions } from "../server.ts";
+import { canPublish } from "../../auth/sessions.ts";
+
+const name = Astro.params.singleton!;
+const singleton = getSingleton(cms, name);
+
+if (singleton == null) {
+	return new Response(null, { status: 404 });
+}
+
+const target = { kind: "singleton", singleton: name } as const;
+const { published, draft } = await cms.drafts.load(target);
+const referenceOptions = await loadReferenceOptions(cms, singleton.fields, published.revision);
+---
+
+<AdminLayout title={singleton.label}>
+	<EntryEditor
+		client:only="react"
+		target={target}
+		revision={draft?.revision ?? published.revision}
+		initialData={draft?.data ?? published.data ?? singleton.defaultValue()}
+		hasDraft={draft != null}
+		isPublished={published.data !== undefined}
+		canPublish={canPublish(Astro.locals.session)}
+		isReviewRequested={draft?.reviewRequest != null}
+		referenceOptions={referenceOptions}
+	/>
+</AdminLayout>
