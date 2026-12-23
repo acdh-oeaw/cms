@@ -1,15 +1,15 @@
-# cms
+# CMS
 
 Monorepo for the `@acdh-oeaw/cms` package, and example apps.
 
 ## Layout
 
 - `packages/cms` – the `@acdh-oeaw/cms` library
-- `apps/example-astro` – example astro site consuming the built library (`packages/cms/dist`) via `workspace:*`
-- `apps/example-next` – the same site with next.js
+- `apps/example-astro` – example Astro site consuming the built library (`packages/cms/dist`) via `workspace:*`
+- `apps/example-next` – the same site with Next.js
 
 See [the package readme](packages/cms/readme.md) for how to use the library. Its documentation, in `packages/cms/docs` and `packages/cms/agents.md`, is published with
-the package, so keep it up to date with changes to the public api.
+the package, so keep it up to date with changes to the public API.
 
 ## Development
 
@@ -26,9 +26,9 @@ bun install
 ### Scripts
 
 ```sh
-bun run dev           # build packages/cms, then run the astro example at http://localhost:4321
-bun run dev:next      # the same with the next.js example, at http://localhost:3000
-bun run build         # build packages/cms to dist (js, d.ts, astro components, and css)
+bun run dev           # build packages/cms, then run the Astro example at http://localhost:4321
+bun run dev:next      # the same with the Next.js example, at http://localhost:3000
+bun run build         # build packages/cms to dist (JS, d.ts, Astro components, and CSS)
 bun run build:examples # build the example apps
 bun run test          # bun test
 bun run lint:check    # bun lint (lint:fix to apply fixes)
@@ -40,7 +40,7 @@ bun run validate      # all of the above
 The example apps need no setup: they sign in a local user, and read and write their `content` directory. To try the other
 adapters, see `.env.example` in each of them. They use the built library, so run `build` again after changing it.
 
-The [validate workflow](.github/workflows/validate.yml) runs `bun run validate` on every pull request.
+The [validate workflow](.github/workflows/validate.yaml) runs `bun run validate` on every pull request.
 
 ## Releases
 
@@ -57,6 +57,6 @@ bun run changeset:version   # apply changesets: bump versions, write CHANGELOG.m
 bun run changeset:publish   # build and publish to npm (uses npm publish under the hood)
 ```
 
-On every push to `main`, the [release workflow](.github/workflows/release.yml) either opens/updates
+On every push to `main`, the [release workflow](.github/workflows/release.yaml) either opens/updates
 a "version packages" pull request (when there are pending changesets), or – once that pull request
 is merged – publishes to npm via trusted publishing and creates GitHub releases.
