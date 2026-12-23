@@ -50,6 +50,9 @@ Only `@acdh-oeaw/cms` is released; the private example apps are not versioned.
 Changelog entries link to the GitHub commit, PR and author, so `changeset:version` needs a
 `GITHUB_TOKEN` (with `read:user` and `repo:status` scopes), either in the environment or in `.env`.
 
+Changesets publishes with npm, which refuses to run unless `devEngines` allows it. This is why npm and Node.js are listed
+there, use Bun for everything else.
+
 ```sh
 bun run changeset:add       # describe a change (pick packages + bump type)
 bun run changeset:status    # list pending changesets
