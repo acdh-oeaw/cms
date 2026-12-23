@@ -15,6 +15,11 @@ declare module "virtual:acdh-cms/options" {
 	export const navigation: ReadonlyArray<import("../admin/options.ts").NavigationLink>;
 }
 
+declare module "virtual:acdh-cms/head" {
+	/** The app's component for the `<head>` of admin pages, see the `head` option. */
+	export const Head: ((props: Record<string, never>) => any) | undefined;
+}
+
 declare module "virtual:acdh-cms/styles" {}
 
 declare module "*.css" {}

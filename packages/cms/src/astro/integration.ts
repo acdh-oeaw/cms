@@ -20,6 +20,11 @@ export interface CmsIntegrationOptions {
 	/** Stylesheets for the admin ui, relative to the project root, e.g. to set `--palette-primary`. */
 	styles?: ReadonlyArray<string>;
 	/**
+	 * An astro component which is rendered at the end of the `<head>` of all admin pages, relative to the project root,
+	 * e.g. for astro's `<Font>` component.
+	 */
+	head?: string;
+	/**
 	 * Whether to add the middleware, which guards the pages of the admin ui, and provides `Astro.locals.content`. Disable
 	 * it only to call `onRequest` from `@acdh-oeaw/cms/astro/middleware` in the app's own middleware.
 	 */
@@ -93,6 +98,12 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 						"virtual:acdh-cms/options",
 						`export const brand = ${JSON.stringify(brand)};\nexport const navigation = ${JSON.stringify(navigation)};`,
 					],
+					[
+						"virtual:acdh-cms/head",
+						options.head != null
+							? `export { default as Head } from ${resolve(options.head)};`
+							: "export const Head = undefined;",
+					],
 					["virtual:acdh-cms/styles", styles.map((file) => `import ${resolve(file)};`).join("\n")],
 				]);
 
@@ -155,6 +166,10 @@ declare module "virtual:acdh-cms/server" {
 declare module "virtual:acdh-cms/options" {
 	export const brand: import("${packageName}/astro").Brand;
 	export const navigation: ReadonlyArray<import("${packageName}/astro").NavigationLink>;
+}
+
+declare module "virtual:acdh-cms/head" {
+	export const Head: ((props: Record<string, never>) => any) | undefined;
 }
 
 declare module "virtual:acdh-cms/styles" {}
