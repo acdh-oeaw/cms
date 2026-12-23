@@ -9,19 +9,21 @@
 	"type": "module",
 	"scripts": {
 		"build": "bun run --filter \"@acdh-oeaw/cms\" build",
-		"dev": "bun run build && bun run --filter \"@acdh-oeaw/cms-example-astro\" dev",
+		"dev": "bun run dev:astro",
+		"dev:astro": "bun run build && bun run --filter \"@acdh-oeaw/cms-example-astro\" dev",
+		"dev:next": "bun run build && bun run --filter \"@acdh-oeaw/cms-example-next\" dev",
 		"test": "bun test",
 		"lint:check": "bun lint",
 		"lint:fix": "bun lint --fix",
 		"format:check": "bun fmt --check",
 		"format:fix": "bun fmt",
 		"types:check": "bun run --filter \"*\" types:check",
-		"validate": "bun run format:check && bun run lint:check && bun run build && bun run types:check && bun run test && bun run build:example",
+		"validate": "bun run format:check && bun run lint:check && bun run build && bun run types:check && bun run test && bun run build:examples",
 		"changeset:add": "changeset",
 		"changeset:status": "changeset status",
 		"changeset:version": "changeset version && bun install && bun run format:fix",
 		"changeset:publish": "bun run build && changeset publish",
-		"build:example": "bun run --filter \"@acdh-oeaw/cms-example-astro\" build"
+		"build:examples": "bun run --filter \"@acdh-oeaw/cms-example-*\" build"
 	},
 	"devDependencies": {
 		"@changesets/changelog-github": "2.0.1",

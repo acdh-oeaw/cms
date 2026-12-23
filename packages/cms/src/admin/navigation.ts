@@ -1,20 +1,18 @@
 import type { Cms } from "../cms.ts";
 import { mediaCollectionName } from "../media/collection.ts";
-import { isPathWithin } from "../request.ts";
 import type { AdminNavigationProps, NavigationSection } from "./components/admin-navigation.tsx";
 import type { Brand, NavigationLink } from "./options.ts";
 
-/** Props for `AdminNavigation`, which are serialisable. */
+/** Props for `AdminNavigation`, which are serialisable. For the `currentRoute`, see `getCurrentRoute()`. */
 export function getNavigation(
 	cms: Cms,
 	params: {
 		brand: Brand;
 		links: ReadonlyArray<NavigationLink>;
-		pathname: string;
 		userName?: string;
 	},
-): AdminNavigationProps {
-	const { brand, links, pathname, userName } = params;
+): Omit<AdminNavigationProps, "currentRoute"> {
+	const { brand, links, userName } = params;
 
 	const singletons = Object.entries(cms.config.singletons);
 
@@ -58,12 +56,5 @@ export function getNavigation(
 		});
 	}
 
-	/** The deepest navigation item containing the current page - e.g. the collection for one of its entries. */
-	const currentRoute =
-		sections
-			.flatMap((section) => section.items.map((item) => item.href))
-			.filter((href) => isPathWithin(pathname, href))
-			.toSorted((a, b) => b.length - a.length)[0] ?? null;
-
-	return { brand, sections, currentRoute, userName };
+	return { brand, sections, userName };
 }

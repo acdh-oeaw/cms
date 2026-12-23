@@ -1,0 +1,51 @@
+# Using `@acdh-oeaw/cms`
+
+For coding agents, and anyone in a hurry: what to know before changing an app which uses this package. A git-based cms:
+content is json, validated by a typed schema, and edited in an admin ui at `/admin`.
+
+Read what you need from `node_modules/@acdh-oeaw/cms/`, which matches the installed version:
+
+- [`docs/content.md`](docs/content.md): define collections and fields, read content, the format of content files
+- [`docs/astro.md`](docs/astro.md): setup, caching, previews, and customising the admin ui in astro
+- [`docs/next.md`](docs/next.md): the same for next.js
+- [`docs/layers.md`](docs/layers.md): storage, assets, auth, images, search, and webhooks, and how to write your own
+
+Apps usually keep the schema in `src/cms/config.ts`, and the server setup in `src/cms/server.ts`. Everything is typed by
+the config, so run the type checker after every change to it. Do not import from `dist/`: only the entry points in
+`exports` of `package.json` are public.
+
+## Rules
+
+1. **Never import server-only code in the config module.** It is loaded in the browser too. Secrets belong in the server
+   module.
+2. **Do not cache drafts.** Read content through the framework's helpers - `Astro.locals.content` in astro,
+   `getContent()` in next.js - which return drafts in previews, and take care of cache tags.
+   - Never store what they return in a module-level variable, or a cache of your own.
+   - `cms.createReader()` always reads published content, but adds no cache tags: whatever you cache with it is
+     **not** updated when someone publishes.
+3. **Changing the schema does not change existing content.** Content which does not match throws a
+   `ContentValidationError` when it is read, and takes the page down. See
+   [changing the schema](docs/content.md#changing-the-schema).
+4. **Use `media` as the name of the media collection**, created with `createMediaCollection()`. It is required.
+5. **`/admin`, `/api/cms`, `/api/webhooks`, and `/media` belong to the cms.** Do not add pages or rewrites there, except
+   for admin pages of your own. If a collection's entries have urls at the root, e.g. `/[id]`, reserve these ids, and
+   those of other routes, with `id.validation`.
+6. **Render images and rich text with the components of this package.** Do not build `/media` urls by hand, use
+   `cms.getImageUrl()`. Pass a component for every custom block of a rich text field, a missing one throws.
+7. **Do not weaken auth.** The api and the admin ui check sessions themselves. Pages and api routes you add elsewhere do
+   not: check the session with `getSession(cms)` in next.js, or `cms.getAuth().getSession(cookies)`. The development
+   provider signs in anyone, and is refused outside of the dev server on purpose - do not work around this.
+8. **Everything returned by a query may be missing.** `entry()` and `singleton()` return `undefined`, `entries()`
+   leaves out ids without an entry, and a referenced entry may have been deleted.
+
+## If something does not work
+
+| Symptom                                                         | Likely cause                                                                                                                                   |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Published changes do not show up                                | Content was cached without tags, see rule 2. If it was pushed to github instead of published in the admin ui: there is no webhook              |
+| `ContentValidationError`                                        | The schema changed, or a file was edited by hand. The message names the file, and the field                                                    |
+| "The configured auth provider or authorizer lets anyone in ..." | The development provider is used in a production build. In next.js also: `withCms()` is missing in `next.config.ts`                            |
+| 403 when saving                                                 | The request's origin is not the site's own, e.g. behind a proxy which changes the host. Or the user is a contributor, who cannot publish       |
+| Uploads fail with larger files                                  | The body size limit of the server, or of a proxy in front of it, is lower than `maxUploadSize`, 20mb by default                                |
+| Sign-in fails, or does not last                                 | `baseUrl` is not the public url: the callback url, and whether cookies are `secure`, depend on it. Or the secret is different in each instance |
+| Bundling fails with node or bun modules in the browser          | The config module imports server-only code, see rule 1                                                                                         |

@@ -1,0 +1,171 @@
+# Next.js
+
+Needs next.js 16.5 or later, with the app router and cache components.
+
+## Setup
+
+```sh
+bun add @acdh-oeaw/cms next react react-dom sharp valibot
+```
+
+`sharp` is only needed to resize images in the site itself, i.e. not with imgproxy. Describe the
+[content](content.md) in `src/cms/config.ts`, and add these files:
+
+```ts
+// next.config.ts
+import { withCms } from "@acdh-oeaw/cms/next/config";
+
+export default withCms({ partialPrefetching: true });
+```
+
+```ts
+// src/cms/server.ts - see layers.md for the options
+import { createCms } from "@acdh-oeaw/cms";
+import { createSingleton } from "@acdh-oeaw/cms/next";
+
+import { config } from "./config.ts";
+
+export const cms = createSingleton("cms", () => createCms({ config /* ... */ }));
+```
+
+```ts
+// src/cms/content.ts
+import { createCmsImage, createGetContent } from "@acdh-oeaw/cms/next";
+
+import { cms } from "./server.ts";
+
+export const getContent = createGetContent(cms);
+export const CmsImage = createCmsImage(cms, getContent);
+```
+
+```ts
+// src/cms/route-handlers.ts
+import { createRouteHandlers } from "@acdh-oeaw/cms/next";
+
+import { cms } from "./server.ts";
+
+export const { DELETE, GET, HEAD, POST, PUT } = createRouteHandlers(cms);
+```
+
+```ts
+// src/app/api/cms/[...path]/route.ts
+// src/app/api/webhooks/[...path]/route.ts
+// src/app/media/[...path]/route.ts
+export { DELETE, GET, HEAD, POST, PUT } from "<path to>/cms/route-handlers.ts";
+```
+
+```ts
+// src/proxy.ts
+import { createProxy } from "@acdh-oeaw/cms/next/proxy";
+
+import { cms } from "./cms/server.ts";
+
+export const proxy = createProxy(cms);
+
+/** All pages, but neither api routes, nor files. */
+export const config = { matcher: ["/((?!api/|media/|_next/|.*\\..*).*)"] };
+```
+
+The admin ui has a root layout of its own, so that its styles do not mix with the site's. Move the site's pages and
+layout to a route group, e.g. `src/app/(site)`, and do not keep an `src/app/layout.tsx`.
+
+```ts
+// src/cms/entry-editor.ts - the config is not serialisable, so the browser needs to import it
+"use client";
+
+import { createEntryEditor } from "@acdh-oeaw/cms/next/entry-editor";
+
+import { config } from "./config.ts";
+
+export const EntryEditor = createEntryEditor(config);
+```
+
+```tsx
+// src/app/(admin)/admin/layout.tsx
+import { createAdminLayout } from "@acdh-oeaw/cms/next/admin";
+
+import { cms } from "../../../cms/server.ts";
+
+export default createAdminLayout(cms, { brand: { name: "My site", logo: "/logo.svg" } });
+```
+
+```tsx
+// src/app/(admin)/admin/[[...path]]/page.tsx
+import { createAdminPage } from "@acdh-oeaw/cms/next/admin";
+
+import { EntryEditor } from "../../../../cms/entry-editor.ts";
+import { cms } from "../../../../cms/server.ts";
+
+export default createAdminPage(cms, { brand: { name: "My site" }, EntryEditor });
+```
+
+See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next) for a complete site.
+
+## Reading content, and caching
+
+Call `getContent()` in a function or component with `"use cache"`. It adds cache tags for everything which is read, and
+publishing invalidates them right away, so content can be cached for long:
+
+```tsx
+export default async function NewsPage() {
+	"use cache";
+
+	cacheLife("max");
+
+	const content = await getContent();
+	const news = await content.list("news");
+
+	return news.map((entry) => <h2 key={entry.id}>{entry.data.title}</h2>);
+}
+```
+
+Render rich text with `RichText` from `@acdh-oeaw/cms/components/rich-text`. Custom blocks are passed as `blocks`, by
+name, and get the block's fields as props: `<RichText value={data.content} blocks={{ callout: Callout }} />`.
+
+- **`getContent()` fails without `"use cache"`**, since tags cannot be added to anything. Read content which should not be
+  cached with `cms.createReader()`, which ignores drafts.
+- **`CmsImage` reads content too**, so it must be rendered by a component with `"use cache"`, also when it is a block of
+  a rich text field.
+- **Do not add `generateStaticParams()` to pages which show content.** Because of a bug in next.js, they would show the
+  content from build time once more after every change. See
+  [next.js#101927](https://github.com/vercel/next.js/pull/101927). The content is cached nevertheless, but `params` are
+  then only known at request time, which next.js refuses to build, unless you either:
+  - set `export const instant = false`, which confirms that visitors wait for the page. It only turns off this check, and
+    does not change how the page is rendered.
+  - or read `params` below a `<Suspense>`, whose fallback is shown until the content arrives.
+- For content which changes with time, e.g. upcoming events, limit the lifetime with `cacheLife()`.
+- `notFound()` in a page with `params` shows the not-found page, with `noindex`, but the status is 200. This is
+  [how next.js works](https://nextjs.org/docs/app/api-reference/file-conventions/loading#status-codes) with cache
+  components.
+
+## Previews
+
+Links to previews in the admin ui end in `?preview`. The proxy turns them into next.js' draft mode, in which
+`getContent()` returns drafts, and nothing is cached. It applies to the whole site, until it is ended with a link to
+`/api/cms/preview/exit`. Add a note with that link to the site's layout, for when `(await draftMode()).isEnabled`. Use
+`<a>`, not `<Link>`, which could be prefetched, and end the preview.
+
+**Do not remove the proxy, or exclude pages from its `matcher`.** Next.js does not know about the cms' sessions, so only
+the proxy ends draft mode for someone who has signed out, or lost access. Components cannot check this, because cached
+ones cannot read cookies. If the app has a proxy already, call `createProxy(cms)` in it.
+
+Keep `/api` out of the `matcher`: next.js limits the size of request bodies which pass through the proxy, and larger
+uploads would fail.
+
+## Customising the admin ui
+
+- Import a stylesheet in the admin layout, e.g. to set `--palette-primary` or `--cms-font-sans` on `:root`.
+- `navigation` in the options adds links, e.g. to a page of your own below `/admin`, which gets the same layout. Check the
+  session there too, with `getSession(cms)` from `@acdh-oeaw/cms/next`, instead of relying on the proxy alone. There are
+  components for its header and tables, `@acdh-oeaw/cms/admin/components/page-header` and `.../stats-table`.
+
+## Look out for
+
+- `createSingleton()` is required. Next.js loads the server module separately for pages, route handlers, and the proxy,
+  and with a cms in each, pages could be cached with content from before a change.
+- `withCms()` is required, also in development: it turns on cache components, and allows the development sign-in in
+  `next dev` only.
+- Secrets for auth are not needed for `next build`, if `auth` is a function. The content is, since pages are prerendered.
+- With more than one instance, configure a shared [cache handler](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheHandlers),
+  otherwise only the instance which handled a change shows it.
+- `basePath` is not supported.

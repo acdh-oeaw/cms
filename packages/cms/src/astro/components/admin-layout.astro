@@ -5,6 +5,7 @@ import "../../admin/styles/admin.css";
 import "virtual:acdh-cms/styles";
 
 import { AdminNavigation } from "../../admin/components/admin-navigation.tsx";
+import { getCurrentRoute } from "../../admin/current-route.ts";
 import { getNavigation } from "../../admin/navigation.ts";
 
 /** The shell of all admin pages. Apps can use it for pages of their own below `/admin`, see the `navigation` option. */
@@ -18,9 +19,9 @@ const { session } = Astro.locals;
 const navigation = getNavigation(cms, {
 	brand,
 	links,
-	pathname: Astro.url.pathname,
 	userName: session?.identity.name,
 });
+const currentRoute = getCurrentRoute(navigation.sections, Astro.url.pathname);
 ---
 
 <!doctype html>
@@ -40,7 +41,7 @@ const navigation = getNavigation(cms, {
 			</main>
 		) : (
 			<div class="flex min-h-dvh flex-col md:flex-row">
-				<AdminNavigation client:load {...navigation} />
+				<AdminNavigation client:load {...navigation} currentRoute={currentRoute} />
 				<main class="w-full min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10">
 					<div class="mx-auto max-w-5xl">
 						<slot />

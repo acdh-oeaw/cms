@@ -29,6 +29,7 @@ rules = { "no-restricted-imports" = [
 	{ patterns = [
 		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
+		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
 	] },
 ] }
 
@@ -38,5 +39,16 @@ rules = { "no-restricted-imports" = [
 	"error",
 	{ patterns = [
 		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
+		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
+	] },
+] }
+
+[[lint.overrides]]
+files = ["packages/cms/src/next/**/*.{ts,tsx}"]
+rules = { "no-restricted-imports" = [
+	"error",
+	{ patterns = [
+		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
+		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
 	] },
 ] }

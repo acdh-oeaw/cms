@@ -1,0 +1,27 @@
+{
+	"$schema": "https://www.schemastore.org/package.json",
+	"name": "@acdh-oeaw/cms-example-next",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"scripts": {
+		"build": "bun run --bun next build",
+		"dev": "bun run --bun next dev",
+		"start": "bun run --bun next start",
+		"types:check": "bun run --bun next typegen && bun run --bun tsc --noEmit"
+	},
+	"dependencies": {
+		"@acdh-oeaw/cms": "workspace:*",
+		"next": "^16.5.3",
+		"react": "^19.3.0",
+		"react-dom": "^19.3.0",
+		"sharp": "^0.35.6",
+		"valibot": "^1.6.0"
+	},
+	"devDependencies": {
+		"@types/node": "^24",
+		"@types/react": "^19.3.4",
+		"@types/react-dom": "^19.3.0",
+		"typescript": "^7.1.2"
+	}
+}

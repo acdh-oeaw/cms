@@ -1,0 +1,12 @@
+body {
+	max-inline-size: 45rem;
+	margin-inline: auto;
+	padding: 1rem;
+	font-family: system-ui, sans-serif;
+	line-height: 1.6;
+}
+
+img {
+	max-inline-size: 100%;
+	block-size: auto;
+}

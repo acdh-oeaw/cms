@@ -38,3 +38,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # drafts of the cms, with filesystem storage
 .cms
+
+# next.js
+.next
+next-env.d.ts

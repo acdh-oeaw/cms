@@ -38,6 +38,11 @@ export type EditorProps = Omit<EntryEditorProps, "config">;
 type NotFound = Extract<PageResult<never>, { type: "not-found" }>;
 type Redirect = Extract<PageResult<never>, { type: "redirect" }>;
 
+/** On the server, since the browser may be in another time zone, and render something else when hydrating. */
+function formatDate(value: string): string {
+	return new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+}
+
 const notFound: NotFound = { type: "not-found" };
 
 function redirect(location: string): Redirect {
@@ -132,7 +137,26 @@ export async function loadDashboard(cms: Cms): Promise<PageResult<DashboardViewP
 		)
 	).toSorted((a, b) => Number(b.reviewRequest != null) - Number(a.reviewRequest != null));
 
-	return { type: "ok", title: "Dashboard", props: { collections, singletons, drafts } };
+	return {
+		type: "ok",
+		title: "Dashboard",
+		props: {
+			collections,
+			singletons,
+			drafts: drafts.map(({ reviewRequest, ...draft }) => {
+				return {
+					...draft,
+					review:
+						reviewRequest != null
+							? {
+									requestedBy: reviewRequest.requestedBy.name,
+									requestedAt: formatDate(reviewRequest.requestedAt),
+								}
+							: undefined,
+				};
+			}),
+		},
+	};
 }
 
 export async function loadCollection(

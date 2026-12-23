@@ -4,6 +4,7 @@
 /** Compiled when building the package, so that apps need no tailwind setup of their own. */
 @source "../**/*.{ts,tsx}";
 @source "../../astro/**/*.{astro,tsx}";
+@source "../../next/**/*.tsx";
 
 /** In the theme layer, next to tailwind's own theme variables. */
 @import "./palette.css" layer(theme);

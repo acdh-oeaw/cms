@@ -15,18 +15,15 @@ export interface DashboardViewProps {
 		href: string;
 		label: string;
 		section: string;
-		reviewRequest?: { requestedBy: { name: string }; requestedAt: string };
+		/** Set when the draft is ready for review. */
+		review?: { requestedBy: string; requestedAt: string };
 	}>;
-}
-
-function formatDate(value: string): string {
-	return new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function DashboardView(props: DashboardViewProps): ReactNode {
 	const { collections, singletons, drafts } = props;
 
-	const reviewCount = drafts.filter((link) => link.reviewRequest != null).length;
+	const reviewCount = drafts.filter((link) => link.review != null).length;
 
 	return (
 		<>
@@ -112,16 +109,14 @@ export function DashboardView(props: DashboardViewProps): ReactNode {
 										>
 											<span className="flex min-w-0 flex-col">
 												<span className="truncate text-sm/6 font-medium text-fg">{link.label}</span>
-												{link.reviewRequest != null && (
+												{link.review != null && (
 													<span className="truncate text-sm/6 text-muted-fg">
-														{`Review requested by ${link.reviewRequest.requestedBy.name}, ${formatDate(link.reviewRequest.requestedAt)}`}
+														{`Review requested by ${link.review.requestedBy}, ${link.review.requestedAt}`}
 													</span>
 												)}
 											</span>
 											<span className="flex shrink-0 items-center gap-2">
-												{link.reviewRequest != null && (
-													<Badge intent="info">Ready for review</Badge>
-												)}
+												{link.review != null && <Badge intent="info">Ready for review</Badge>}
 												<Badge intent="secondary">{link.section}</Badge>
 												<ChevronRight aria-hidden="true" className="size-4 text-muted-fg" />
 											</span>
