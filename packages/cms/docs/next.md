@@ -1,6 +1,6 @@
 # Next.js
 
-Needs next.js 16.5 or later, with the app router and cache components.
+Needs Next.js 16.5 or later, with the App Router and Cache Components.
 
 ## Setup
 
@@ -62,11 +62,11 @@ import { cms } from "./cms/server.ts";
 
 export const proxy = createProxy(cms);
 
-/** All pages, but neither api routes, nor files. */
+/** All pages, but neither API routes, nor files. */
 export const config = { matcher: ["/((?!api/|media/|_next/|.*\\..*).*)"] };
 ```
 
-The admin ui has a root layout of its own, so that its styles do not mix with the site's. Move the site's pages and
+The admin UI has a root layout of its own, so that its styles do not mix with the site's. Move the site's pages and
 layout to a route group, e.g. `src/app/(site)`, and do not keep an `src/app/layout.tsx`.
 
 ```ts
@@ -126,35 +126,35 @@ name, and get the block's fields as props: `<RichText value={data.content} block
   cached with `cms.createReader()`, which ignores drafts.
 - **`CmsImage` reads content too**, so it must be rendered by a component with `"use cache"`, also when it is a block of
   a rich text field.
-- **`generateStaticParams()` is a trade-off**, because of a bug in next.js 16.5.3, see
+- **`generateStaticParams()` is a trade-off**, because of a bug in Next.js 16.5.3, see
   [next.js#101927](https://github.com/vercel/next.js/pull/101927). Only dynamic routes, e.g. `/news/[id]`, are affected:
-  - With it, pages are prerendered, and served as finished html. But after every change, the first request to a changed
+  - With it, pages are prerendered, and served as finished HTML. But after every change, the first request to a changed
     page shows its content from build time, which looks as if publishing had failed. Later requests are correct. Read the
-    ids with `cms.createReader()`, since `getContent()` does not work at build time.
+    IDs with `cms.createReader()`, since `getContent()` does not work at build time.
   - Without it, as in the example app, changes show right away, but pages are rendered for every request, from cached
-    content. `params` are then only known at request time, which next.js refuses to build, unless you either set
+    content. `params` are then only known at request time, which Next.js refuses to build, unless you either set
     `export const instant = false`, which confirms that visitors wait for the page, and does not change how it is rendered,
     or read `params` below a `<Suspense>`, whose fallback is shown until the content arrives.
 - For content which changes with time, e.g. upcoming events, limit the lifetime with `cacheLife()`.
 - `notFound()` in a page with `params` shows the not-found page, with `noindex`, but the status is 200. This is
-  [how next.js works](https://nextjs.org/docs/app/api-reference/file-conventions/loading#status-codes) with cache
-  components.
+  [how Next.js works](https://nextjs.org/docs/app/api-reference/file-conventions/loading#status-codes) with Cache
+  Components.
 
 ## Previews
 
-Links to previews in the admin ui end in `?preview`. The proxy turns them into next.js' draft mode, in which
+Links to previews in the admin UI end in `?preview`. The proxy turns them into Next.js' Draft Mode, in which
 `getContent()` returns drafts, and nothing is cached. It applies to the whole site, until it is ended with a link to
 `/api/cms/preview/exit`. Add a note with that link to the site's layout, for when `(await draftMode()).isEnabled`. Use
 `<a>`, not `<Link>`, which could be prefetched, and end the preview.
 
-**Do not remove the proxy, or exclude pages from its `matcher`.** Next.js does not know about the cms' sessions, so only
-the proxy ends draft mode for someone who has signed out, or lost access. Components cannot check this, because cached
+**Do not remove the proxy, or exclude pages from its `matcher`.** Next.js does not know about the CMS' sessions, so only
+the proxy ends Draft Mode for someone who has signed out, or lost access. Components cannot check this, because cached
 ones cannot read cookies. If the app has a proxy already, call `createProxy(cms)` in it.
 
-Keep `/api` out of the `matcher`: next.js limits the size of request bodies which pass through the proxy, and larger
+Keep `/api` out of the `matcher`: Next.js limits the size of request bodies which pass through the proxy, and larger
 uploads would fail.
 
-## Customising the admin ui
+## Customising the admin UI
 
 - Import a stylesheet in the admin layout, e.g. to set `--palette-primary` or `--cms-font-sans` on `:root`.
 - `navigation` in the options adds links, e.g. to a page of your own below `/admin`, which gets the same layout. Check the
@@ -164,8 +164,8 @@ uploads would fail.
 ## Look out for
 
 - `createSingleton()` is required. Next.js loads the server module separately for pages, route handlers, and the proxy,
-  and with a cms in each, pages could be cached with content from before a change.
-- `withCms()` is required, also in development: it turns on cache components, and allows the development sign-in in
+  and with a CMS in each, pages could be cached with content from before a change.
+- `withCms()` is required, also in development: it turns on Cache Components, and allows the development sign-in in
   `next dev` only.
 - Secrets for auth are not needed for `next build`, if `auth` is a function. The content is, since pages are prerendered.
 - With more than one instance, configure a shared [cache handler](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheHandlers),

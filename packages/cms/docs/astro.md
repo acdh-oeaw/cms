@@ -7,7 +7,7 @@ bun add @acdh-oeaw/cms @astrojs/react react react-dom sharp valibot
 ```
 
 `sharp` is only needed to resize images in the site itself, i.e. not with imgproxy. The site needs `output: "server"`,
-and an adapter whose limit for request bodies admits uploads, 20mb by default.
+and an adapter whose limit for request bodies admits uploads, 20 MB by default.
 
 ```ts
 // astro.config.ts
@@ -53,12 +53,12 @@ See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-as
 
 ## Previews
 
-Add `?preview` to the url of a page to render it with all drafts, for signed-in users. This needs nothing else, as long as
+Add `?preview` to the URL of a page to render it with all drafts, for signed-in users. This needs nothing else, as long as
 the page reads content with `Astro.locals.content`.
 
 ## Caching
 
-With an [astro cache provider](https://docs.astro.build/en/guides/caching/), pages are tagged with the content they
+With an [Astro cache provider](https://docs.astro.build/en/guides/caching/), pages are tagged with the content they
 read, and removed from the cache when it changes. How long they are cached is up to the app - without a `maxAge`, pages
 are not cached at all:
 
@@ -87,28 +87,28 @@ Pages and components can deviate from this:
   events until midnight. The strictest limit wins, so every component can set its own. It includes the time a page is
   served stale, unless this is allowed with `{ swr }`.
 
-Previews, the admin ui, files below `/media`, and responses with a 5xx status are never cached by the provider,
+Previews, the admin UI, files below `/media`, and responses with a 5xx status are never cached by the provider,
 whatever a page or `routeRules` say. To also apply what components set, the middleware renders pages completely before
 they are sent, instead of streaming them, see [astro#18499](https://github.com/withastro/astro/issues/18499).
 
-## Customising the admin ui
+## Customising the admin UI
 
 - `styles` adds stylesheets, e.g. to set `--palette-primary` or `--cms-font-sans` on `:root`.
 - `navigation` adds links, e.g. to a page of your own below `/admin`, which only signed-in users can open. Use
-  `@acdh-oeaw/cms/astro/components/admin-layout.astro` for its layout, with the react components
+  `@acdh-oeaw/cms/astro/components/admin-layout.astro` for its layout, with the React components
   `@acdh-oeaw/cms/admin/components/page-header` and `.../stats-table`.
 - `middleware: false` leaves out the middleware, for apps which call `onRequest` from
   `@acdh-oeaw/cms/astro/middleware` in their own, e.g. to skip it for health checks. Without it, the pages of the admin
-  ui do not work. The api guards itself.
+  UI do not work. The API guards itself.
 
-The admin ui is in english. To keep the strings of other languages out of the client bundle, add
+The admin UI is in English. To keep the strings of other languages out of the client bundle, add
 `@react-aria/optimize-locales-plugin` with `locales: ["en"]`.
 
 ## Look out for
 
-- `site` in `astro.config.ts` is not used by the cms, set `baseUrl` in `createCms()`.
+- `site` in `astro.config.ts` is not used by the CMS, set `baseUrl` in `createCms()`.
 - Pages which read content must not be prerendered: do not add `export const prerender = true`.
 - Calling `Astro.cache.set({ maxAge })` after `Astro.cache.set(false)`, e.g. in a component, enables caching again.
-- If the root of the site has a dynamic route, e.g. `/[id]`, add a `500.astro`, and reserve the id `500`: the dynamic
+- If the root of the site has a dynamic route, e.g. `/[id]`, add a `500.astro`, and reserve the ID `500`: the dynamic
   route would otherwise be rendered for errors.
 - The `base` option is not supported.

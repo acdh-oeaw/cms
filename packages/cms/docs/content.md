@@ -64,10 +64,10 @@ export const config = defineConfig({
 
 - A **collection** has many entries, a **singleton** is a single document, e.g. for the home page.
 - `path` must be below `content/`, and unique.
-- `slug.from` is the field the id of a new entry is derived from. Ids are part of urls and paths, consist of lowercase
-  letters, digits, and single hyphens, and do not change when the field does. `id.validation` adds rules for new ids,
+- `slug.from` is the field the ID of a new entry is derived from. IDs are part of URLs and paths, consist of lowercase
+  letters, digits, and single hyphens, and do not change when the field does. `id.validation` adds rules for new IDs,
   e.g. to reserve some.
-- `preview` returns the public url of an entry. Without it, the admin ui has no links to the site, and
+- `preview` returns the public URL of an entry. Without it, the admin UI has no links to the site, and
   `getContentPaths()`, e.g. for sitemaps, leaves the entries out.
 
 ### Fields
@@ -79,21 +79,21 @@ export const config = defineConfig({
 | `number`                | `number`                      | `integer: true` for whole numbers                                                              |
 | `boolean`               | `boolean`                     |                                                                                                |
 | `date`                  | `string`, e.g. `2026-12-01`   | Not a `Date`. Can be compared as a string                                                      |
-| `datetime`              | `string`, an iso timestamp    |                                                                                                |
+| `datetime`              | `string`, an ISO timestamp    |                                                                                                |
 | `select`, `multiSelect` | one, or an array of `options` | `select` needs a `defaultValue`                                                                |
-| `reference`             | `string`, the entry's id      | Resolve it with `entry()`, or `entries()` for an array                                         |
-| `image`                 | `string`, a media entry's id  | Render it with the `CmsImage` component                                                        |
+| `reference`             | `string`, the entry's ID      | Resolve it with `entry()`, or `entries()` for an array                                         |
+| `image`                 | `string`, a media entry's ID  | Render it with the `CmsImage` component                                                        |
 | `object`                | an object                     | Takes `fields`                                                                                 |
 | `array(item, params)`   | an array                      | The first argument is the field for items                                                      |
 | `blocks`                | `Array<{ type, data }>`       | A list of different `block()`s, e.g. page sections. Switch on `type`                           |
-| `richText`              | a tiptap document             | Only allows the `marks`, `nodes`, and `blocks` listed. The level 1 heading is the page's title |
+| `richText`              | a Tiptap document             | Only allows the `marks`, `nodes`, and `blocks` listed. The level 1 heading is the page's title |
 
 Fields are required, unless wrapped in `optional()`, and then `undefined` when empty. `readOnly()` shows a field without
 letting editors change it. All fields take a `label`, and a `description`. `validation` takes additional
-[valibot](https://valibot.dev) actions, applied after the field's own.
+[Valibot](https://valibot.dev) actions, applied after the field's own.
 
 For links which editors enter, add `v.check(isSafeHref)`, with `isSafeHref` from `@acdh-oeaw/cms/schema`, to a `text`
-field: it allows relative urls, but not `javascript:`.
+field: it allows relative URLs, but not `javascript:`.
 
 Use `InferEntry` for the types of props:
 
@@ -105,12 +105,12 @@ type News = InferEntry<(typeof config)["collections"]["news"]>;
 
 ## Reading content
 
-In astro, `content` is `Astro.locals.content`. In next.js, it is `await getContent()`.
+In Astro, `content` is `Astro.locals.content`. In Next.js, it is `await getContent()`.
 
 ```ts
-const news = await content.list("news"); // sorted by `sort`, or by id
+const news = await content.list("news"); // sorted by `sort`, or by ID
 const entry = await content.entry("news", id); // `undefined` if there is none
-const authors = await content.entries("people", entry.data.authors); // in the order of the ids
+const authors = await content.entries("people", entry.data.authors); // in the order of the IDs
 const home = await content.singleton("home"); // the data itself, or `undefined`
 ```
 
@@ -122,8 +122,8 @@ All reads of a reader are from the same revision, so create one per request, or 
 ## Files
 
 Each entry is a directory with an `index.json`: `content/news/hello-world/index.json`, or `content/home/index.json` for a
-singleton. Files of media entries are stored next to it, unless they are in an object storage. The json is the value of
-the fields, without the id:
+singleton. Files of media entries are stored next to it, unless they are in an object storage. The JSON is the value of
+the fields, without the ID:
 
 ```json
 {
@@ -141,10 +141,10 @@ the fields, without the id:
 ```
 
 It is fine to create or change these files by hand, or with a script. Leave out empty optional fields, instead of setting
-them to `null`. Add images in the admin ui, since their entries record details of the file.
+them to `null`. Add images in the admin UI, since their entries record details of the file.
 
-Published content is on the `main` branch. With github storage, drafts are on branches of their own: do not merge or
-delete these by hand. With filesystem storage, drafts are in `.cms/`, which should be ignored by git.
+Published content is on the `main` branch. With GitHub storage, drafts are on branches of their own: do not merge or
+delete these by hand. With filesystem storage, drafts are in `.cms/`, which should be ignored by Git.
 
 ## Changing the schema
 
@@ -158,4 +158,4 @@ Existing content is validated with the new schema, so every entry must match it 
   to `reference` fields, and code.
 
 Existing drafts need the same changes, so publish or discard them before. To check all content, read it once with the new
-schema, e.g. with `list()` for every collection, or by opening the collections in the admin ui.
+schema, e.g. with `list()` for every collection, or by opening the collections in the admin UI.
