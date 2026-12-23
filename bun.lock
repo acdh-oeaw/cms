@@ -48,7 +48,7 @@
     },
     "packages/cms": {
       "name": "@acdh-oeaw/cms",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@internationalized/date": "^3.12.4",
         "@tiptap/core": "^3.35.2",
