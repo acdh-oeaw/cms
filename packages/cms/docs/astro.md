@@ -94,12 +94,41 @@ they are sent, instead of streaming them, see [astro#18499](https://github.com/w
 ## Customising the admin UI
 
 - `styles` adds stylesheets, e.g. to set `--palette-primary` or `--cms-font-sans` on `:root`.
+- `head` is the path of an Astro component, which is rendered in the `<head>` of all admin pages, e.g. to use a
+  [font](https://docs.astro.build/en/guides/fonts/) of the site, see below.
 - `navigation` adds links, e.g. to a page of your own below `/admin`, which only signed-in users can open. Use
   `@acdh-oeaw/cms/astro/components/admin-layout.astro` for its layout, with the React components
   `@acdh-oeaw/cms/admin/components/page-header` and `.../stats-table`.
 - `middleware: false` leaves out the middleware, for apps which call `onRequest` from
   `@acdh-oeaw/cms/astro/middleware` in their own, e.g. to skip it for health checks. Without it, the pages of the admin
   UI do not work. The API guards itself.
+
+To use a font which is configured with `fonts` in `astro.config.ts`, render it in the `head` component, and set
+`--cms-font-sans` in a stylesheet:
+
+```ts
+cms({
+	// ...
+	head: "./src/cms/admin-head.astro",
+	styles: ["./src/styles/admin.css"],
+});
+```
+
+```astro
+---
+// src/cms/admin-head.astro
+import { Font } from "astro:assets";
+---
+
+<Font cssVariable="--font-roboto" />
+```
+
+```css
+/* src/styles/admin.css */
+:root {
+	--cms-font-sans: var(--font-roboto);
+}
+```
 
 The admin UI is in English. To keep the strings of other languages out of the client bundle, add
 `@react-aria/optimize-locales-plugin` with `locales: ["en"]`.

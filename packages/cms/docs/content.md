@@ -119,6 +119,10 @@ Entries are `{ collection, id, data }`. There are no filters or pagination: `lis
 
 All reads of a reader are from the same revision, so create one per request, or per cached function, and never keep it.
 
+To check in a test that all references resolve, `collectReferences(fields, data)`, from `@acdh-oeaw/cms/schema`, finds
+them in the data of an entry, including those in nested fields, and rich text. It returns the `collection` and `id` of
+each, and the `path` of the field. Images are references to the `media` collection.
+
 ## Files
 
 Each entry is a directory with an `index.json`: `content/news/hello-world/index.json`, or `content/home/index.json` for a

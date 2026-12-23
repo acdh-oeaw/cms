@@ -69,6 +69,12 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
   than one, use Typesense, and a shared cache.
 - Search is updated when content is published, but querying it is up to the site. Do not cache pages with results.
 
+## Redirects
+
+If an endpoint of your own redirects to a path from the request, e.g. back to the page with the form, pass it through
+`getSafeReturnTo(value, fallback)` from `@acdh-oeaw/cms/auth`. It returns the fallback, `/admin` by default, for
+anything but a local path, so that the endpoint is not an open redirect.
+
 ## Frameworks
 
 The core - `createCms()`, all layers, and the API - does not depend on a framework. Unlike a layer, a framework adapter is

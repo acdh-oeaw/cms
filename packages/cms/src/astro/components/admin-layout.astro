@@ -1,4 +1,5 @@
 ---
+import { Head } from "virtual:acdh-cms/head";
 import { brand, navigation as links } from "virtual:acdh-cms/options";
 import { cms } from "virtual:acdh-cms/server";
 import "../../admin/styles/admin.css";
@@ -33,6 +34,7 @@ const currentRoute = getCurrentRoute(navigation.sections, Astro.url.pathname);
 		{brand.icon != null && <link rel="icon" href={brand.icon} />}
 		<meta name="color-scheme" content="light" />
 		<title>{`${title} | ${brand.name}`}</title>
+		{Head != null && <Head />}
 	</head>
 	<body>
 		{session == null ? (
