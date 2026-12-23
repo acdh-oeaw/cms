@@ -126,13 +126,15 @@ name, and get the block's fields as props: `<RichText value={data.content} block
   cached with `cms.createReader()`, which ignores drafts.
 - **`CmsImage` reads content too**, so it must be rendered by a component with `"use cache"`, also when it is a block of
   a rich text field.
-- **Do not add `generateStaticParams()` to pages which show content.** Because of a bug in next.js, they would show the
-  content from build time once more after every change. See
-  [next.js#101927](https://github.com/vercel/next.js/pull/101927). The content is cached nevertheless, but `params` are
-  then only known at request time, which next.js refuses to build, unless you either:
-  - set `export const instant = false`, which confirms that visitors wait for the page. It only turns off this check, and
-    does not change how the page is rendered.
-  - or read `params` below a `<Suspense>`, whose fallback is shown until the content arrives.
+- **`generateStaticParams()` is a trade-off**, because of a bug in next.js 16.5.3, see
+  [next.js#101927](https://github.com/vercel/next.js/pull/101927). Only dynamic routes, e.g. `/news/[id]`, are affected:
+  - With it, pages are prerendered, and served as finished html. But after every change, the first request to a changed
+    page shows its content from build time, which looks as if publishing had failed. Later requests are correct. Read the
+    ids with `cms.createReader()`, since `getContent()` does not work at build time.
+  - Without it, as in the example app, changes show right away, but pages are rendered for every request, from cached
+    content. `params` are then only known at request time, which next.js refuses to build, unless you either set
+    `export const instant = false`, which confirms that visitors wait for the page, and does not change how it is rendered,
+    or read `params` below a `<Suspense>`, whose fallback is shown until the content arrives.
 - For content which changes with time, e.g. upcoming events, limit the lifetime with `cacheLife()`.
 - `notFound()` in a page with `params` shows the not-found page, with `noindex`, but the status is 200. This is
   [how next.js works](https://nextjs.org/docs/app/api-reference/file-conventions/loading#status-codes) with cache
