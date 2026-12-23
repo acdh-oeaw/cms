@@ -1,0 +1,214 @@
+import { notFound, redirect } from "next/navigation.js";
+import { type ComponentType, type ReactNode, Suspense } from "react";
+
+import "../admin/styles/admin.css";
+import { getNavigation } from "../admin/navigation.ts";
+import type { Brand, NavigationLink } from "../admin/options.ts";
+import {
+	type EditorProps,
+	type PageResult,
+	loadCollection,
+	loadDashboard,
+	loadEntry,
+	loadLogin,
+	loadMediaEntry,
+	loadMediaLibrary,
+	loadNewEntry,
+	loadSingleton,
+} from "../admin/pages.ts";
+import type { Session } from "../auth/sessions.ts";
+import type { Cms } from "../cms.ts";
+import {
+	AdminNavigation,
+	CollectionView,
+	DashboardView,
+	LoginView,
+	MediaDetails,
+	MediaGrid,
+	MediaUploader,
+	PageHeader,
+	PageLoader,
+} from "./admin-components.tsx";
+import { getSession } from "./session.ts";
+
+export type { Brand, NavigationLink } from "../admin/options.ts";
+
+export interface AdminOptions {
+	brand?: Brand;
+	/** Further links for the navigation of the admin ui. */
+	navigation?: ReadonlyArray<NavigationLink>;
+}
+
+const defaultBrand: Brand = { name: "CMS" };
+
+export interface AdminLayoutProps {
+	children: ReactNode;
+}
+
+/**
+ * Creates the root layout for `/admin`, which also is the shell for pages of the app itself. The site needs a root layout
+ * of its own, in another route group, since their styles must not mix.
+ */
+export function createAdminLayout(
+	cms: Cms,
+	options: AdminOptions = {},
+): (props: AdminLayoutProps) => ReactNode {
+	const { brand = defaultBrand, navigation: links = [] } = options;
+
+	async function AdminShell(props: AdminLayoutProps): Promise<ReactNode> {
+		const { children } = props;
+
+		const session = await getSession(cms);
+
+		if (session == null) {
+			return <main className="min-h-dvh w-full bg-muted px-4 py-8 sm:px-6">{children}</main>;
+		}
+
+		return (
+			<div className="flex min-h-dvh flex-col md:flex-row">
+				<AdminNavigation
+					{...getNavigation(cms, { brand, links, userName: session.identity.name })}
+				/>
+				<main className="w-full min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10">
+					<div className="mx-auto max-w-5xl">{children}</div>
+				</main>
+			</div>
+		);
+	}
+
+	return function AdminLayout(props) {
+		return (
+			<html lang="en-GB">
+				<head>
+					<meta name="robots" content="noindex, nofollow" />
+					<meta name="color-scheme" content="light" />
+					{brand.icon != null && <link rel="icon" href={brand.icon} />}
+				</head>
+				<body>
+					{/* Pages depend on the session, so nothing but the document can be prerendered. */}
+					<Suspense>
+						<AdminShell>{props.children}</AdminShell>
+					</Suspense>
+				</body>
+			</html>
+		);
+	};
+}
+
+export interface AdminPageProps {
+	params: Promise<{ path?: Array<string> }>;
+	searchParams: Promise<Record<string, Array<string> | string | undefined>>;
+}
+
+/** Creates the page `app/(admin)/admin/[[...path]]/page.tsx`, which renders all pages of the admin ui. */
+export function createAdminPage(
+	cms: Cms,
+	options: AdminOptions & {
+		/** Created with `createEntryEditor()`, in a module with `"use client"`. */
+		EntryEditor: ComponentType<EditorProps>;
+	},
+): (props: AdminPageProps) => ReactNode {
+	const { brand = defaultBrand, EntryEditor } = options;
+
+	async function render<TProps>(
+		result: PageResult<TProps> | Promise<PageResult<TProps>>,
+		view: (props: TProps, title: string) => ReactNode,
+	): Promise<ReactNode> {
+		const page = await result;
+
+		if (page.type === "not-found") {
+			notFound();
+		}
+
+		if (page.type === "redirect") {
+			redirect(page.location);
+		}
+
+		return (
+			<>
+				<title>{`${page.title} | ${brand.name}`}</title>
+				{view(page.props, page.title)}
+			</>
+		);
+	}
+
+	async function renderPage(path: ReadonlyArray<string>, session: Session): Promise<ReactNode> {
+		const [section, name, ...rest] = path;
+		const editor = (props: EditorProps): ReactNode => <EntryEditor {...props} />;
+
+		if (section == null) {
+			return render(loadDashboard(cms), (props) => <DashboardView {...props} />);
+		}
+
+		if (section === "media" && rest.length === 0) {
+			return name == null
+				? render(loadMediaLibrary(cms), (props, title) => (
+						<>
+							<PageHeader title={title} description={props.description} />
+							<MediaUploader />
+							<MediaGrid media={props.media} />
+						</>
+					))
+				: render(loadMediaEntry(cms, name, session), (props) => (
+						<>
+							<MediaDetails {...props.details} />
+							<EntryEditor {...props.editor} />
+						</>
+					));
+		}
+
+		if (section === "singletons" && name != null && rest.length === 0) {
+			return render(loadSingleton(cms, name, session), editor);
+		}
+
+		if (section === "collections" && name != null) {
+			if (rest.length === 0) {
+				return render(loadCollection(cms, name), (props) => <CollectionView {...props} />);
+			}
+
+			if (rest.length === 1 && rest[0] === "new") {
+				return render(loadNewEntry(cms, name, session), editor);
+			}
+
+			if (rest.length === 2 && rest[0] === "entries") {
+				return render(loadEntry(cms, { collection: name, id: rest[1]! }, session), editor);
+			}
+		}
+
+		notFound();
+	}
+
+	async function AdminPageContent(props: AdminPageProps): Promise<ReactNode> {
+		const path = ((await props.params).path ?? []).map(decodeURIComponent);
+		const session = await getSession(cms);
+
+		if (path.length === 1 && path[0] === "login") {
+			const searchParams = new URLSearchParams();
+
+			for (const [key, value] of Object.entries(await props.searchParams)) {
+				if (typeof value === "string") {
+					searchParams.set(key, value);
+				}
+			}
+
+			return render(loadLogin(cms, { brand, searchParams, session }), (view) => (
+				<LoginView {...view} />
+			));
+		}
+
+		/** Checked here too, in case the proxy does not run. */
+		if (session == null) {
+			redirect(`/admin/login?returnTo=${encodeURIComponent(`/admin/${path.join("/")}`)}`);
+		}
+
+		return renderPage(path, session);
+	}
+
+	return function AdminPage(props) {
+		return (
+			<Suspense fallback={<PageLoader />}>
+				<AdminPageContent {...props} />
+			</Suspense>
+		);
+	};
+}

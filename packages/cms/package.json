@@ -10,7 +10,9 @@
 		"directory": "packages/cms"
 	},
 	"files": [
+		"agents.md",
 		"dist",
+		"docs",
 		"license",
 		"readme.md"
 	],
@@ -94,6 +96,30 @@
 		"./astro/components/admin-layout.astro": "./dist/astro/components/admin-layout.astro",
 		"./astro/components/cms-image.astro": "./dist/astro/components/cms-image.astro",
 		"./astro/components/rich-text.astro": "./dist/astro/components/rich-text.astro",
+		"./next": {
+			"types": "./dist/next/index.d.ts",
+			"default": "./dist/next/index.js"
+		},
+		"./next/admin": {
+			"types": "./dist/next/admin.d.ts",
+			"default": "./dist/next/admin.js"
+		},
+		"./next/config": {
+			"types": "./dist/next/config.d.ts",
+			"default": "./dist/next/config.js"
+		},
+		"./next/entry-editor": {
+			"types": "./dist/next/admin-components.d.ts",
+			"default": "./dist/next/admin-components.js"
+		},
+		"./next/proxy": {
+			"types": "./dist/next/proxy.d.ts",
+			"default": "./dist/next/proxy.js"
+		},
+		"./components/rich-text": {
+			"types": "./dist/components/rich-text.d.ts",
+			"default": "./dist/components/rich-text.js"
+		},
 		"./admin/components/page-header": {
 			"types": "./dist/admin/components/page-header.d.ts",
 			"default": "./dist/admin/components/page-header.js"
@@ -134,6 +160,7 @@
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"astro": "^7.5.2",
+		"next": "^16.5.3",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
 		"sharp": "^0.35.6",
@@ -146,6 +173,7 @@
 	"peerDependencies": {
 		"@astrojs/react": "^7.1.10",
 		"astro": "^7.5.2",
+		"next": "^16.5.3",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
 		"sharp": "^0.35.6",
@@ -156,6 +184,9 @@
 			"optional": true
 		},
 		"astro": {
+			"optional": true
+		},
+		"next": {
 			"optional": true
 		},
 		"sharp": {

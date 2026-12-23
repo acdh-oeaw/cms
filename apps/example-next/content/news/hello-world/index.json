@@ -1,0 +1,27 @@
+{
+	"title": "Hello world",
+	"summary": "The first post.",
+	"publicationDate": "2026-12-01",
+	"authors": ["jane-doe"],
+	"content": {
+		"type": "doc",
+		"content": [
+			{
+				"type": "paragraph",
+				"content": [
+					{
+						"type": "text",
+						"text": "Welcome to the example site."
+					}
+				]
+			},
+			{
+				"type": "callout",
+				"attrs": {
+					"tone": "info",
+					"text": "This is a custom block."
+				}
+			}
+		]
+	}
+}

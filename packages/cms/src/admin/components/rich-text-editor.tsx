@@ -476,6 +476,8 @@ export function RichTextEditor(props: {
 	const errorId = useId();
 
 	const editor = useEditor({
+		/** Editors are only rendered in the browser, but tiptap assumes otherwise when it detects next.js. */
+		immediatelyRender: true,
 		extensions: useMemo(() => createExtensions(field), [field]),
 		/** Read once: the editor owns the document afterwards, and reports changes via `onUpdate`. */
 		content: value as JSONContent,

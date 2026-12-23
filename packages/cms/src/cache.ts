@@ -56,6 +56,9 @@ export function getInvalidationTags(config: Config, paths: Iterable<string>): Ar
 	return [...tags].toSorted();
 }
 
+/** In milliseconds. */
+export const defaultRepeatAfter = 10_000;
+
 /**
  * Invalidates now, and again after `repeatAfter` milliseconds: a page which started rendering before a change, and
  * finishes after the first invalidation, would otherwise be cached with stale content. The delay only needs to be
@@ -66,7 +69,7 @@ export async function invalidateWithRepeat(params: {
 	tags: Array<string>;
 	repeatAfter?: number;
 }): Promise<void> {
-	const { invalidate, tags, repeatAfter = 10_000 } = params;
+	const { invalidate, tags, repeatAfter = defaultRepeatAfter } = params;
 
 	if (tags.length === 0) {
 		return;

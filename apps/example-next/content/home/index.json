@@ -1,0 +1,17 @@
+{
+	"title": "Example site",
+	"lead": "A site for trying out the cms.",
+	"sections": [
+		{
+			"type": "links",
+			"data": {
+				"links": [
+					{
+						"label": "Read the news",
+						"href": "/news"
+					}
+				]
+			}
+		}
+	]
+}

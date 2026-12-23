@@ -1,0 +1,82 @@
+# Layers
+
+`createCms()` takes an implementation for each layer. All interfaces are exported from `@acdh-oeaw/cms`.
+
+```ts
+// src/cms/server.ts
+import { createCms } from "@acdh-oeaw/cms";
+import { createAllowlistAuthorizer } from "@acdh-oeaw/cms/auth";
+import { createGitHubAuthProvider } from "@acdh-oeaw/cms/auth/github";
+import {
+	createGitHubClient,
+	createGitHubStorage,
+	createStaticTokenProvider,
+} from "@acdh-oeaw/cms/storage/github";
+
+import { config } from "./config.ts";
+
+const client = createGitHubClient({
+	repository: "owner/repo",
+	auth: createStaticTokenProvider(process.env.GITHUB_TOKEN!),
+});
+
+export const cms = createCms({
+	config,
+	/** The public url. The callback for github is `<baseUrl>/api/cms/auth/callback`. */
+	baseUrl: "https://www.example.org",
+	storage: createGitHubStorage({ client }),
+	/** A function, so that a mistake here breaks the admin ui, but not the public site. */
+	auth: () => ({
+		provider: createGitHubAuthProvider({
+			clientId: process.env.GITHUB_CLIENT_ID!,
+			clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+		}),
+		authorizer: createAllowlistAuthorizer({ editors: ["octocat"] }),
+		/** At least 32 characters. Changing it signs everyone out. */
+		secret: process.env.SESSION_SECRET!,
+	}),
+});
+```
+
+In next.js, wrap this in `createSingleton()`, see [next.js](next.md#setup).
+
+| Layer           | Option     | Interface                    | Included                                                                       |
+| --------------- | ---------- | ---------------------------- | ------------------------------------------------------------------------------ |
+| Content storage | `storage`  | `ContentStorage`             | `./storage/github`, `./storage/filesystem` (for development)                   |
+| Asset storage   | `assets`   | `AssetStorage`               | `./assets/repository` (default: next to the content), `./assets/s3`            |
+| Auth            | `auth`     | `AuthProvider`, `Authorizer` | `./auth/github`, `./auth/development`, and authorizers in `./auth`             |
+| Images          | `images`   | `ImageService`               | `./images/sharp` (default), `./images/imgproxy`                                |
+| Site search     | `search`   | `SearchBackend`              | `./search/memory`, `./search/typesense`, to be used with `createSearchIndex()` |
+| Webhooks        | `webhooks` | `ContentWebhook`             | `./webhooks/github`, served at `/api/webhooks/<name>`                          |
+
+- **Content storage** versions json documents and files: named refs point to immutable revisions, and commits detect
+  conflicts. Throw a `RateLimitError` when the backend asks to slow down, so that editors are told when to try again.
+- **Asset storage**: media entries record the name of the storage which holds their file. To switch, add the new storage,
+  set `uploadTo`, and keep the old one in `storages`, so that existing files are still served.
+  `createS3AssetStorage()` takes a `Bun.S3Client`, or any object with the same few methods.
+- **Auth** is split in two: a provider establishes who someone is, with a redirect flow, and an authorizer decides on
+  every request whether they are a `contributor`, who can save drafts, upload media, and request reviews, or an
+  `editor`, who can also publish and delete. Mark your own with `developmentOnly` if they let anyone in: these are refused
+  outside of the dev server.
+- **Webhooks** announce changes which were not made in the admin ui. With github storage, add `createGitHubWebhook()` for
+  push events. Otherwise, pages stay outdated after a push, until their cache expires.
+
+## Look out for
+
+- The filesystem storage has no versions, and writes to the working directory. Use it for development only, or with a
+  persistent disk and a single instance.
+- The memory search backend, and the caches of astro and next.js by default, are separate for each instance: with more
+  than one, use typesense, and a shared cache.
+- Search is updated when content is published, but querying it is up to the site. Do not cache pages with results.
+
+## Frameworks
+
+The core - `createCms()`, all layers, and the api - does not depend on a framework. Unlike a layer, a framework adapter is
+not passed to `createCms()`, but calls it. One for another framework provides these parts:
+
+- **Api**: `createApiHandler(cms)` returns a function which handles all requests below `apiPaths`, and guards itself. It
+  gets a standard `Request`, and access to cookies and the cache, see `RequestContext`, and returns a `Response`.
+- **Content**: `cms.createReader({ onRead })` calls `onRead` with the tags to add to whatever is cached, and
+  `cms.createPreviewReader(drafts)` reads drafts, whose results must never be cached.
+- **Admin ui**: pages load their data with the functions in `src/admin/pages.ts`, and render it with the react components
+  in `src/admin/views`. These are internal, so an adapter has to be part of this package, like `src/astro` and `src/next`.
