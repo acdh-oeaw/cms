@@ -5,13 +5,15 @@ Monorepo for the `@acdh-oeaw/cms` package and an example app.
 ## Layout
 
 - `packages/cms` – the `@acdh-oeaw/cms` library
-- `apps/example` – example app consuming the built library (`packages/cms/dist`) via `workspace:*`
+- `apps/example` – example astro site consuming the built library (`packages/cms/dist`) via `workspace:*`
+
+See [the package readme](packages/cms/readme.md) for how to use the library.
 
 ## Development
 
 ### Prerequisites
 
-- [Bun](https://bun.com) 1.4 or later (CI uses the exact version in `devEngines.packageManager` in `package.json`)
+- [Bun](https://bun.com) 1.5 or later (CI uses the version range in `devEngines.packageManager` in `package.json`)
 
 ### Setup
 
@@ -22,14 +24,19 @@ bun install
 ### Scripts
 
 ```sh
-bun run dev           # build packages/cms, then run the example app in watch mode
-bun run build         # build packages/cms to dist (js + d.ts)
+bun run dev           # build packages/cms, then run the example app at http://localhost:4321
+bun run build         # build packages/cms to dist (js, d.ts, astro components, and css)
+bun run build:example # build the example app
 bun run test          # bun test
 bun run lint:check    # bun lint (lint:fix to apply fixes)
 bun run format:check  # bun fmt --check (format:fix to write)
-bun run types:check   # bun check --build
-bun run validate      # format:check + lint:check + build + types:check + test
+bun run types:check   # tsc, including .astro files - needs a build of packages/cms
+bun run validate      # all of the above
 ```
+
+The example app needs no setup: it signs in a local user, and reads and writes `apps/example/content`. To try the other
+adapters, see [`apps/example/.env.example`](apps/example/.env.example). It uses the built library, so run `build` again
+after changing it.
 
 The [validate workflow](.github/workflows/validate.yml) runs `bun run validate` on every pull request.
 

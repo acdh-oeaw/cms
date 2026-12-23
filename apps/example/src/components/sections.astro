@@ -1,0 +1,37 @@
+---
+import type { InferEntry } from "@acdh-oeaw/cms/schema";
+
+import type { config } from "../cms/config.ts";
+import Content from "./content.astro";
+
+interface Props {
+	sections: InferEntry<(typeof config)["collections"]["pages"]>["sections"];
+}
+
+const { sections } = Astro.props;
+---
+
+{sections.map((section) => {
+	switch (section.type) {
+		case "text": {
+			return (
+				<section>
+					{section.data.title != null && <h2>{section.data.title}</h2>}
+					<Content value={section.data.content} />
+				</section>
+			);
+		}
+
+		case "links": {
+			return (
+				<ul>
+					{section.data.links.map((link) => (
+						<li>
+							<a href={link.href}>{link.label}</a>
+						</li>
+					))}
+				</ul>
+			);
+		}
+	}
+})}

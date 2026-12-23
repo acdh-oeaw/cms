@@ -1,0 +1,15 @@
+---
+import RichText from "@acdh-oeaw/cms/components/rich-text.astro";
+import type { RichTextDocument } from "@acdh-oeaw/cms/schema";
+
+import Callout from "./callout.astro";
+import Figure from "./figure.astro";
+
+interface Props {
+	value: RichTextDocument;
+}
+
+const { value } = Astro.props;
+---
+
+<RichText value={value} blocks={{ callout: Callout, figure: Figure }} />

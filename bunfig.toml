@@ -12,23 +12,21 @@ root = "."
 
 [lint.rules]
 "eqeqeq" = ["error", "smart"]
+# Named props interfaces are fine, even if they add nothing yet.
+"@typescript-eslint/no-empty-object-type" = ["error", { allowInterfaces = "always" }]
 
 [fmt]
 printWidth = 100
 useTabs = true
 sortPackageJson = true
 
-# `#/` imports are kept as-is in the emitted .d.ts files and do not resolve for consumers,
-# so the published library must use relative imports (tests are not published).
+# `#/` imports are kept as-is in the published files and do not resolve for consumers,
+# so the published library must use relative imports.
 [[lint.overrides]]
-files = ["packages/cms/src/**/*.ts"]
+files = ["packages/cms/src/**/*.{ts,tsx}"]
 rules = { "no-restricted-imports" = [
 	"error",
 	{ patterns = [
-		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the emitted .d.ts files and do not resolve for consumers." },
+		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
 	] },
 ] }
-
-[[lint.overrides]]
-files = ["packages/cms/src/**/*.test.ts"]
-rules = { "no-restricted-imports" = "off" }

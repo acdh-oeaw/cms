@@ -4,14 +4,26 @@
 	"private": true,
 	"license": "MIT",
 	"type": "module",
-	"imports": {
-		"#/*": "./src/*"
-	},
 	"scripts": {
-		"dev": "bun --watch ./src/index.ts",
-		"start": "bun ./src/index.ts"
+		"build": "bun run --bun astro build",
+		"dev": "bun run --bun astro dev",
+		"start": "bun run --bun astro preview",
+		"types:check": "bun run --bun astro sync && bun run --bun tsc --noEmit --runExternalCode"
 	},
 	"dependencies": {
-		"@acdh-oeaw/cms": "workspace:*"
+		"@acdh-oeaw/cms": "workspace:*",
+		"@astrojs/node": "^11.2.1",
+		"@astrojs/react": "^7.1.10",
+		"astro": "^7.5.2",
+		"react": "^19.3.0",
+		"react-dom": "^19.3.0",
+		"sharp": "^0.35.6",
+		"valibot": "^1.6.0"
+	},
+	"devDependencies": {
+		"@astrojs/ts-content-mapper": "^0.2.1",
+		"@types/react": "^19.3.4",
+		"@types/react-dom": "^19.3.0",
+		"typescript": "^7.1.2"
 	}
 }

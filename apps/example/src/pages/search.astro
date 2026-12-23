@@ -1,0 +1,28 @@
+---
+import { search } from "../cms/server.ts";
+import Layout from "../layouts/layout.astro";
+
+const query = Astro.url.searchParams.get("q")?.trim() ?? "";
+const results = query !== "" ? await search.search({ query, page: 1, perPage: 10 }) : undefined;
+---
+
+<Layout title="Search">
+	<h1>Search</h1>
+	<form>
+		<input type="search" name="q" value={query} aria-label="Search" />
+		<button type="submit">Search</button>
+	</form>
+	{results != null && (
+		<>
+			<p>{results.total} results</p>
+			<ul>
+				{results.hits.map((hit) => (
+					<li>
+						<a href={hit.document.url}>{hit.document.title}</a>
+						<p>{hit.snippet.map((segment) => (segment.highlight ? <mark>{segment.text}</mark> : segment.text))}</p>
+					</li>
+				))}
+			</ul>
+		</>
+	)}
+</Layout>

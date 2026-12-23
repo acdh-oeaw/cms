@@ -1,0 +1,23 @@
+---
+import CmsImage from "@acdh-oeaw/cms/components/cms-image.astro";
+
+import Content from "../../components/content.astro";
+import Layout from "../../layouts/layout.astro";
+
+const entry = await Astro.locals.content.entry("news", Astro.params.id!);
+
+if (entry == null) {
+	return new Response(null, { status: 404 });
+}
+
+const { data } = entry;
+const authors = await Astro.locals.content.entries("people", data.authors);
+---
+
+<Layout title={data.title}>
+	<h1>{data.title}</h1>
+	<p>{[data.publicationDate, ...authors.map((author) => author.data.name)].join(", ")}</p>
+	<p>{data.summary}</p>
+	{data.image != null && <CmsImage id={data.image} sizes="45rem" loading="eager" />}
+	<Content value={data.content} />
+</Layout>

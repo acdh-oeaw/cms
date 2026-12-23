@@ -1,9 +1,15 @@
 {
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
-		"paths": {
-			"#/*": ["./src/*"]
-		}
+		"lib": ["DOM", "DOM.Iterable", "ESNext"],
+		/** `.astro` files are type-checked as jsx. */
+		"jsx": "preserve",
+		"composite": false,
+		/** Schemas are inferred by design, so their types cannot be annotated. */
+		"isolatedDeclarations": false,
+		"exactOptionalPropertyTypes": false
 	},
-	"include": ["src"]
+	/** Lets `tsc` type-check `.astro` files. Requires the `--runExternalCode` flag. */
+	"contentMappers": [{ "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }],
+	"include": ["src", "scripts", "tests"]
 }

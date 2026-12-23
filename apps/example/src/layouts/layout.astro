@@ -1,0 +1,46 @@
+---
+interface Props {
+	title: string;
+}
+
+const { title } = Astro.props;
+const { preview } = Astro.locals;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<link rel="icon" href="/logo.svg" />
+		<title>{title}</title>
+		<style is:global>
+			body {
+				max-inline-size: 45rem;
+				margin-inline: auto;
+				padding: 1rem;
+				font-family: system-ui, sans-serif;
+				line-height: 1.6;
+			}
+
+			img {
+				max-inline-size: 100%;
+				block-size: auto;
+			}
+		</style>
+	</head>
+	<body>
+		{preview != null && (
+			<p role="status">
+				Preview with {preview.drafts} drafts. <a href={preview.exitUrl}>Exit preview</a>
+			</p>
+		)}
+		<nav>
+			<a href="/">Home</a> | <a href="/about">About</a> | <a href="/news">News</a> | <a href="/search">Search</a> |
+			<a href="/admin">Admin</a>
+		</nav>
+		<main>
+			<slot />
+		</main>
+	</body>
+</html>

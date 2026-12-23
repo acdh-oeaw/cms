@@ -1,11 +1,36 @@
-export interface CmsConfig {
-	name: string;
-}
+/** The server-side api. Adapters have entry points of their own, so that apps only load the ones they use. */
 
-export interface Cms {
-	readonly config: CmsConfig;
-}
-
-export function createCms(config: CmsConfig): Cms {
-	return { config };
-}
+export { limitMaxAge } from "./astro.ts";
+export type { Auth, AuthOptions, Session } from "./auth/sessions.ts";
+export { canPublish } from "./auth/sessions.ts";
+export type { AuthProvider, Authorizer, Identity, Role } from "./auth/types.ts";
+export { cacheTags, getInvalidationTags } from "./cache.ts";
+export { type AssetsOptions, type Cms, type CmsOptions, createCms } from "./cms.ts";
+export type { Draft, Drafts, EntryVersions, ReviewRequest } from "./drafts.ts";
+export type { AssetStorage } from "./media/assets.ts";
+export { type MediaEntryData, isRasterImage, mediaCollectionName } from "./media/collection.ts";
+export type { ImageLoader, ImageOptions, ImageService, ImageSource } from "./media/images.ts";
+export type { MediaService, MediaUsage } from "./media/service.ts";
+export type { Preview } from "./middleware.ts";
+export { getContentPaths } from "./paths.ts";
+export {
+	type CollectionEntry,
+	ContentValidationError,
+	type Entry,
+	type Reader,
+	RefNotFoundError,
+	type SingletonData,
+	createReader,
+} from "./reader.ts";
+export {
+	type Author,
+	type Change,
+	ConflictError,
+	type ContentStorage,
+	RateLimitError,
+	type Ref,
+	type Revision,
+	publishedRef,
+} from "./storage/types.ts";
+export type { ContentWebhook } from "./webhooks/types.ts";
+export type { EntryTarget, WriteError, WriteResult } from "./writer.ts";
