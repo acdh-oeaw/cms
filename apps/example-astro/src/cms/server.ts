@@ -3,7 +3,6 @@ import {
 	type ContentStorage,
 	type ContentWebhook,
 	createCms,
-	publishedRef,
 } from "@acdh-oeaw/cms";
 import { createRepositoryAssetStorage } from "@acdh-oeaw/cms/assets/repository";
 import { createS3AssetStorage } from "@acdh-oeaw/cms/assets/s3";
@@ -16,7 +15,7 @@ import {
 } from "@acdh-oeaw/cms/auth";
 import { createDevelopmentAuthProvider } from "@acdh-oeaw/cms/auth/development";
 import { createGitHubAuthProvider } from "@acdh-oeaw/cms/auth/github";
-import { createSearchIndex, extractText } from "@acdh-oeaw/cms/search";
+import { extractText } from "@acdh-oeaw/cms/search";
 import { createMemorySearchBackend } from "@acdh-oeaw/cms/search/memory";
 import { createFilesystemStorage } from "@acdh-oeaw/cms/storage/filesystem";
 import {
@@ -116,32 +115,6 @@ function createAuth(): AuthOptions {
 	};
 }
 
-export const search = createSearchIndex({
-	backend: createMemorySearchBackend(),
-	async getRevision() {
-		const revision = await storage.resolve(publishedRef);
-
-		if (revision == null) {
-			throw new Error(`Ref "${publishedRef}" does not exist.`);
-		}
-
-		return revision;
-	},
-	async loadDocuments() {
-		const news = await cms.createReader().list("news");
-
-		return news.map(({ id, data }) => {
-			return {
-				id: `news:${id}`,
-				type: "news",
-				title: data.title,
-				text: extractText(config.collections.news.fields, { ...data, title: undefined }),
-				url: `/news/${id}`,
-			};
-		});
-	},
-});
-
 const webhookSecret = env("CMS_GITHUB_WEBHOOK_SECRET");
 const webhooks: Record<string, ContentWebhook> =
 	githubStorage != null && webhookSecret != null
@@ -154,6 +127,21 @@ export const cms = createCms({
 	storage,
 	assets: { storages: assetStorages, uploadTo: env("CMS_ASSETS") ?? "repo" },
 	auth: createAuth,
-	search,
+	search: {
+		backend: createMemorySearchBackend(),
+		async loadDocuments(reader) {
+			const news = await reader.list("news");
+
+			return news.map(({ id, data }) => {
+				return {
+					id: `news:${id}`,
+					type: "news",
+					title: data.title,
+					text: extractText(config.collections.news.fields, { ...data, title: undefined }),
+					url: `/news/${id}`,
+				};
+			});
+		},
+	},
 	webhooks,
 });

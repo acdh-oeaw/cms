@@ -1,10 +1,10 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import * as v from "valibot";
 
 import { block } from "../src/schema/fields.ts";
 import { fields } from "../src/schema/index.ts";
-import { createSearchIndex } from "../src/search/index.ts";
+import { createSearchIndex as createIndex } from "../src/search/index.ts";
 import { createMemorySearchBackend } from "../src/search/memory.ts";
 import { createSnippet } from "../src/search/snippet.ts";
 import { extractText } from "../src/search/text.ts";
@@ -201,6 +201,19 @@ function createFakeBackend(initialRevision?: string) {
 
 const query = { query: "x", page: 1, perPage: 10 };
 
+function createSearchIndex(
+	params: Omit<Parameters<typeof createIndex>[0], "onError"> & {
+		onError?: (error: unknown) => void;
+	},
+) {
+	return createIndex({
+		onError(error) {
+			throw error;
+		},
+		...params,
+	});
+}
+
 test("the index rebuilds when the revision changes, or when marked stale - and not otherwise", async () => {
 	const { backend, builds } = createFakeBackend();
 	let revision = "1";
@@ -282,23 +295,4 @@ test("a failed first build fails the search, since there is no index to fall bac
 	});
 
 	expect(await getRejection(index.search(query))).toBeInstanceOf(Error);
-});
-
-test("logs failed rebuilds by default, which nobody would notice otherwise", async () => {
-	const { backend } = createFakeBackend("1");
-	const error = new Error("storage is down");
-	const log = spyOn(console, "error").mockImplementation(() => {});
-	const index = createSearchIndex({
-		backend,
-		getRevision: () => Promise.resolve("2"),
-		loadDocuments: () => Promise.reject(error),
-	});
-
-	try {
-		await index.search(query);
-
-		expect(log).toHaveBeenCalledWith("Rebuilding the search index failed.", error);
-	} finally {
-		log.mockRestore();
-	}
 });

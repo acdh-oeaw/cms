@@ -149,6 +149,8 @@ export function createReader<TConfig extends Config>(params: {
 	storage: ContentStorage;
 	/** Defaults to the published content. */
 	ref?: Ref;
+	/** Read this revision, instead of the one `ref` points to. */
+	revision?: Revision;
 	/** Called with the cache tags of every read, before the read, so that a page is tagged even if it 404s. */
 	onRead?: (tags: Array<string>) => void;
 	/**
@@ -161,7 +163,7 @@ export function createReader<TConfig extends Config>(params: {
 
 	const overlayRevisions = new Map(overlays.map((overlay) => [overlay.path, overlay.revision]));
 
-	let revision: Promise<Revision> | undefined;
+	let revision = params.revision != null ? Promise.resolve(params.revision) : undefined;
 
 	function getRevision(): Promise<Revision> {
 		revision ??= storage.resolve(ref).then((resolved) => {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { type ReactNode, Suspense } from "react";
 
-import { search } from "../../../../cms/server.ts";
+import { cms } from "../../../../cms/server.ts";
 import { LanguageLinks } from "../../../../components/language-links.tsx";
 import { getAlternates } from "../../../../i18n/metadata.ts";
 import { messages } from "../../../../i18n/messages.ts";
@@ -22,7 +22,7 @@ async function SearchResults(props: SearchPageProps): Promise<ReactNode> {
 	const t = messages[locale];
 	const query = typeof q === "string" ? q.trim() : "";
 	const results =
-		query !== "" ? await search.search({ query, locale, page: 1, perPage: 10 }) : undefined;
+		query !== "" ? await cms.search({ query, locale, page: 1, perPage: 10 }) : undefined;
 
 	return (
 		<>

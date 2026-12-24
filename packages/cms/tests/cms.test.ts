@@ -12,6 +12,9 @@ import type { AssetStorage } from "../src/media/assets.ts";
 import { createMediaCollection } from "../src/media/collection.ts";
 import { createImgproxyImageService } from "../src/media/imgproxy.ts";
 import { type Config, collection, defineConfig, fields } from "../src/schema/index.ts";
+import type { Reader } from "../src/reader.ts";
+import { createMemorySearchBackend } from "../src/search/memory.ts";
+import { createTestLogger, getRejection } from "./helpers.ts";
 import { createMemoryStorage } from "./memory-storage.ts";
 
 const config = defineConfig({
@@ -170,4 +173,109 @@ test("imgproxy urls must be signed, unless explicitly allowed", () => {
 		"both",
 	);
 	expect(() => createImgproxyImageService({ baseUrl, key: "aa", salt: "bb" })).not.toThrow();
+});
+
+const searchOptions = {
+	async loadDocuments(reader: Reader<typeof config>) {
+		const news = await reader.list("news");
+
+		return news.map(({ id, data }) => {
+			return { id, type: "news", title: data.title, text: "", url: `/news/${id}` };
+		});
+	},
+};
+
+const searchQuery = { query: "title", page: 1, perPage: 10 };
+
+function createNewsStorage() {
+	const storage = createMemoryStorage({ "content/news/a": { title: "First title" } });
+
+	async function publish(title: string): Promise<void> {
+		const result = await storage.commit({
+			ref: "main",
+			expectedRevision: (await storage.resolve("main"))!,
+			changes: [{ type: "put", path: "content/news/a", data: { title } }],
+			message: "",
+			author,
+		});
+
+		result.unwrap();
+	}
+
+	return { storage, publish };
+}
+
+test("searches published content, also after it has changed", async () => {
+	const { storage, publish } = createNewsStorage();
+	const cms = setup({
+		storage,
+		search: { ...searchOptions, backend: createMemorySearchBackend() },
+	});
+	const getTitles = async () =>
+		(await cms.search(searchQuery)).hits.map((hit) => hit.document.title);
+
+	expect(await getTitles()).toEqual(["First title"]);
+
+	await publish("Second title");
+	expect(await getTitles()).toEqual(["Second title"]);
+});
+
+test("builds the search index from the revision it is labelled with", async () => {
+	const { storage, publish } = createNewsStorage();
+	const backend = createMemorySearchBackend();
+	const revision = await storage.resolve("main");
+	let isPublished = false;
+	const cms = setup({
+		storage,
+		search: {
+			backend,
+			async loadDocuments(reader) {
+				/** Someone publishes after the revision was determined, but before content is read. */
+				if (!isPublished) {
+					isPublished = true;
+					await publish("Second title");
+				}
+
+				return searchOptions.loadDocuments(reader);
+			},
+		},
+	});
+
+	const { hits } = await cms.search(searchQuery);
+
+	expect(await backend.getRevision()).toBe(revision);
+	expect(hits.map((hit) => hit.document.title)).toEqual(["First title"]);
+
+	const next = await cms.search(searchQuery);
+
+	expect(next.hits.map((hit) => hit.document.title)).toEqual(["Second title"]);
+});
+
+test("logs failed rebuilds of the search index, and uses the previous one", async () => {
+	const { logger, logs } = createTestLogger();
+	const { storage, publish } = createNewsStorage();
+	const error = new Error("broken");
+	let isBroken = false;
+	const cms = setup({
+		storage,
+		logger,
+		search: {
+			backend: createMemorySearchBackend(),
+			loadDocuments: (reader) =>
+				isBroken ? Promise.reject(error) : searchOptions.loadDocuments(reader),
+		},
+	});
+
+	await cms.search(searchQuery);
+	isBroken = true;
+	await publish("Second title");
+
+	expect((await cms.search(searchQuery)).total).toBe(1);
+	expect(logs).toEqual([{ level: "error", message: "Rebuilding the search index failed.", error }]);
+});
+
+test("fails to search without a search option", async () => {
+	expect(await getRejection(setup().search(searchQuery))).toMatchObject({
+		message: "Search is not configured, pass a `search` option to `createCms()`.",
+	});
 });
