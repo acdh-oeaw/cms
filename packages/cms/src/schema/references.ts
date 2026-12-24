@@ -7,7 +7,7 @@ import type {
 	ObjectField,
 	ReferenceField,
 } from "./fields.ts";
-import { type RichTextField, type RichTextNode, isTextNode } from "./rich-text.ts";
+import { type RichTextField, type RichTextNode, getCustomNodes, isTextNode } from "./rich-text.ts";
 
 export interface EntryReference {
 	collection: string;
@@ -106,7 +106,7 @@ function visitValue(
 		}
 
 		case "richText": {
-			const { blocks } = field as RichTextField;
+			const blocks = getCustomNodes(field as RichTextField);
 			let index = 0;
 
 			/** Indices count block nodes in document order, which is stable enough to point an editor at a problem. */

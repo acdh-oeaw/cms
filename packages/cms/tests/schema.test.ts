@@ -127,6 +127,54 @@ describe("rich text", () => {
 		expect(v.is(field.schema, field.defaultValue())).toBe(true);
 	});
 
+	test("inline blocks are only allowed within text", () => {
+		const button = block({
+			label: "Button",
+			fields: { label: fields.text({ label: "Label", validation: [v.minLength(1)] }) },
+		});
+		const field = fields.richText({
+			label: "Content",
+			nodes: ["heading", "codeBlock"],
+			inlineBlocks: { button },
+		});
+		const node = { type: "button", attrs: { label: "More" } };
+
+		expect(
+			v.parse(
+				field.schema,
+				doc(paragraph({ type: "text", text: "Read " }, { ...node, marks: [{ type: "bold" }] }), {
+					type: "heading",
+					attrs: { level: 2 },
+					content: [node],
+				}),
+			),
+		).toEqual(
+			doc(paragraph({ type: "text", text: "Read " }, node), {
+				type: "heading",
+				attrs: { level: 2 },
+				content: [node],
+			}) as RichTextDocument,
+		);
+		expect(hasRichTextContent(doc(paragraph(node)) as RichTextDocument)).toBe(true);
+
+		expect(v.is(field.schema, doc(node))).toBe(false);
+		expect(v.is(field.schema, doc({ type: "codeBlock", content: [node] }))).toBe(false);
+		expect(v.is(field.schema, doc(paragraph({ type: "button", attrs: { label: "" } })))).toBe(
+			false,
+		);
+	});
+
+	test("names of blocks must be unique", () => {
+		const note = block({ label: "Note", fields: {} });
+
+		expect(() => fields.richText({ label: "Content", inlineBlocks: { hardBreak: note } })).toThrow(
+			"must not use the name of a built-in node",
+		);
+		expect(() =>
+			fields.richText({ label: "Content", blocks: { note }, inlineBlocks: { note } }),
+		).toThrow("must not be both a block and an inline block");
+	});
+
 	test("applies additional validation", () => {
 		const field = fields.richText({
 			label: "Content",

@@ -5,6 +5,16 @@ import type { ReactNode } from "react";
 
 import { CmsImage } from "../cms/content.tsx";
 
+function Button(props: { label: string; href: string }): ReactNode {
+	const { label, href } = props;
+
+	return (
+		<a href={href} className="button">
+			{label}
+		</a>
+	);
+}
+
 async function Callout(props: { tone: "info" | "warning"; text: string }): Promise<ReactNode> {
 	const { tone, text } = props;
 
@@ -30,5 +40,5 @@ function Figure(props: { image: string }): ReactNode {
 export function Content(props: { value: RichTextDocument }): ReactNode {
 	const { value } = props;
 
-	return <RichText value={value} blocks={{ callout: Callout, figure: Figure }} />;
+	return <RichText value={value} blocks={{ button: Button, callout: Callout, figure: Figure }} />;
 }

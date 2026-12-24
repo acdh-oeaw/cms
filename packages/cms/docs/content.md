@@ -72,21 +72,21 @@ export const config = defineConfig({
 
 ### Fields
 
-| Field                   | Value                         | Notes                                                                                          |
-| ----------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
-| `text`, `textarea`      | `string`                      | May be empty, unless `validation` has `v.minLength(1)`                                         |
-| `url`, `email`          | `string`                      |                                                                                                |
-| `number`                | `number`                      | `integer: true` for whole numbers                                                              |
-| `boolean`               | `boolean`                     |                                                                                                |
-| `date`                  | `string`, e.g. `2026-12-01`   | Not a `Date`. Can be compared as a string                                                      |
-| `datetime`              | `string`, an ISO timestamp    |                                                                                                |
-| `select`, `multiSelect` | one, or an array of `options` | `select` needs a `defaultValue`                                                                |
-| `reference`             | `string`, the entry's ID      | Resolve it with `entry()`, or `entries()` for an array                                         |
-| `image`                 | `string`, a media entry's ID  | Render it with the `CmsImage` component                                                        |
-| `object`                | an object                     | Takes `fields`                                                                                 |
-| `array(item, params)`   | an array                      | The first argument is the field for items                                                      |
-| `blocks`                | `Array<{ type, data }>`       | A list of different `block()`s, e.g. page sections. Switch on `type`                           |
-| `richText`              | a Tiptap document             | Only allows the `marks`, `nodes`, and `blocks` listed. The level 1 heading is the page's title |
+| Field                   | Value                         | Notes                                                                                                          |
+| ----------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `text`, `textarea`      | `string`                      | May be empty, unless `validation` has `v.minLength(1)`                                                         |
+| `url`, `email`          | `string`                      |                                                                                                                |
+| `number`                | `number`                      | `integer: true` for whole numbers                                                                              |
+| `boolean`               | `boolean`                     |                                                                                                                |
+| `date`                  | `string`, e.g. `2026-12-01`   | Not a `Date`. Can be compared as a string                                                                      |
+| `datetime`              | `string`, an ISO timestamp    |                                                                                                                |
+| `select`, `multiSelect` | one, or an array of `options` | `select` needs a `defaultValue`                                                                                |
+| `reference`             | `string`, the entry's ID      | Resolve it with `entry()`, or `entries()` for an array                                                         |
+| `image`                 | `string`, a media entry's ID  | Render it with the `CmsImage` component                                                                        |
+| `object`                | an object                     | Takes `fields`                                                                                                 |
+| `array(item, params)`   | an array                      | The first argument is the field for items                                                                      |
+| `blocks`                | `Array<{ type, data }>`       | A list of different `block()`s, e.g. page sections. Switch on `type`                                           |
+| `richText`              | a Tiptap document             | Only allows the `marks`, `nodes`, `blocks`, and `inlineBlocks` listed. The level 1 heading is the page's title |
 
 Fields are required, unless wrapped in `optional()`, and then `undefined` when empty. `readOnly()` shows a field without
 letting editors change it. All fields take a `label`, and a `description`. `validation` takes additional
@@ -115,6 +115,19 @@ const callout = block({
 	label: "Callout",
 	fields: { text: fields.richText({ label: "Text", marks: ["bold", "link"] }) },
 });
+```
+
+`inlineBlocks` are blocks within a line of text, e.g. a button or a footnote. They are defined like `blocks`, and passed to
+`RichText` the same way, so the names must be unique across both. In the editor, they are shown as a button with their first
+text, which opens the form. Bold, links, and other marks do not apply to them:
+
+```ts
+const button = block({
+	label: "Button",
+	fields: { label: fields.text({ label: "Label" }), href: fields.text({ label: "Url" }) },
+});
+
+const content = fields.richText({ label: "Content", inlineBlocks: { button } });
 ```
 
 Use `InferEntry` for the types of props:

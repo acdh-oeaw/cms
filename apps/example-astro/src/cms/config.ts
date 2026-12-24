@@ -32,11 +32,25 @@ const figure = block({
 	fields: { image: fields.image({ label: "Image" }) },
 });
 
+/** Inline, i.e. within a line of text. */
+const button = block({
+	label: "Button",
+	fields: {
+		label: fields.text({ label: "Label", validation: [v.minLength(1)] }),
+		href: fields.text({
+			label: "Url",
+			description: "A path on this site, e.g. /about, or a full url.",
+			validation: [v.check(isSafeHref, "Must be an http(s), mailto, tel, or relative url.")],
+		}),
+	},
+});
+
 const content = fields.richText({
 	label: "Content",
 	marks: ["bold", "italic", "link", "code"],
 	nodes: ["heading", "bulletList", "orderedList", "blockquote"],
 	blocks: { callout, figure },
+	inlineBlocks: { button },
 });
 
 const link = fields.object({

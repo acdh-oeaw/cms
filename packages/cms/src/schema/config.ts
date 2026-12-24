@@ -20,7 +20,7 @@ import {
 	translationsKey,
 	withLocales,
 } from "./fields.ts";
-import type { RichTextField } from "./rich-text.ts";
+import { type RichTextField, getCustomNodes } from "./rich-text.ts";
 import { findMissingBlockTranslations } from "./translate-blocks.ts";
 
 export interface PreviewEntry<TFields extends Fields> {
@@ -475,7 +475,12 @@ function visitField(field: Field, path: string, visit: (field: Field, path: stri
 
 		case "blocks":
 		case "richText": {
-			for (const [type, block] of Object.entries((field as BlocksField | RichTextField).blocks)) {
+			const blocks =
+				field.kind === "richText"
+					? getCustomNodes(field as RichTextField)
+					: (field as BlocksField).blocks;
+
+			for (const [type, block] of Object.entries(blocks)) {
 				forEachField(block.storedFields, visit, `${path}<${type}>`);
 			}
 			break;

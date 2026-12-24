@@ -296,3 +296,31 @@ test("a failed first build fails the search, since there is no index to fall bac
 
 	expect(await getRejection(index.search(query))).toBeInstanceOf(Error);
 });
+
+test("extracts the text of inline blocks after the text around them", () => {
+	const footnote = block({
+		label: "Footnote",
+		fields: { note: fields.richText({ label: "Note" }) },
+	});
+	const schema = { content: fields.richText({ label: "Content", inlineBlocks: { footnote } }) };
+	const paragraph = (...content: Array<object>) => {
+		return { type: "paragraph", content };
+	};
+	const note = { type: "doc", content: [paragraph({ type: "text", text: "The note." })] };
+
+	expect(
+		extractText(schema, {
+			content: {
+				type: "doc",
+				content: [
+					paragraph(
+						{ type: "text", text: "Before" },
+						{ type: "footnote", attrs: { note } },
+						{ type: "text", text: " after." },
+					),
+					paragraph({ type: "text", text: "Next." }),
+				],
+			},
+		}),
+	).toBe("Before after.\nThe note.\nNext.");
+});

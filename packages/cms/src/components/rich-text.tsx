@@ -9,7 +9,7 @@ import {
 
 export interface RichTextProps {
 	value: ReadonlyArray<RichTextNode> | RichTextDocument;
-	/** Components for the custom blocks of the rich text field, which receive the block's field values as props. */
+	/** Components for the custom blocks, and inline blocks, of the field, which receive the block's field values as props. */
 	// oxlint-disable-next-line typescript/no-explicit-any
 	blocks?: Readonly<Record<string, ComponentType<any>>>;
 }
