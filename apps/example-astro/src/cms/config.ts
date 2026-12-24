@@ -61,7 +61,7 @@ export const footnote = block({
 const content = fields.richText({
 	label: "Content",
 	marks: ["bold", "italic", "link", "code"],
-	nodes: ["heading", "bulletList", "orderedList", "blockquote"],
+	nodes: ["heading", "bulletList", "orderedList", "blockquote", "table"],
 	blocks: { callout, figure },
 	linkCollections: ["pages", "news", "media"],
 	inlineBlocks: { button, footnote },

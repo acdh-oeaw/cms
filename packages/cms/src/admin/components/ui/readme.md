@@ -17,6 +17,7 @@ Changes made when copying them:
 - `Sidebar` passes its props to its outer element only, rather than to its inner container too, which duplicated
   e.g. landmark roles and IDs; labelled `SidebarSection`s are groups named by their label, rather than having a
   `<header>`, which is a banner landmark outside of e.g. an article
+- `Card` only adapts to tables outside of rich text fields
 - CSS that registry items ship besides their components - only `sheet` has any - is in `src/admin/styles/admin.css`
 
 To use an improvement from upstream, port it by hand rather than copying the upstream file over ours. A component that

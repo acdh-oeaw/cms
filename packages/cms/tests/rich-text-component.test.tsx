@@ -51,6 +51,38 @@ test("renders inline blocks within text", () => {
 	).toBe("<p>A <b>B</b></p>");
 });
 
+const cell = (type: string, ...texts: Array<string>) => {
+	return {
+		type,
+		content: texts.map((text) => {
+			return { type: "paragraph", content: text !== "" ? [{ type: "text" as const, text }] : [] };
+		}),
+	};
+};
+
+test("renders tables with header rows and columns", () => {
+	expect(
+		render([
+			{
+				type: "table",
+				content: [
+					{ type: "tableRow", content: [cell("tableHeader", "A"), cell("tableHeader", "B")] },
+					{ type: "tableRow", content: [cell("tableHeader", "C"), cell("tableCell", "")] },
+					{ type: "tableRow", content: [cell("tableHeader", "D"), cell("tableCell", "E", "F")] },
+				],
+			},
+		]),
+	).toBe(
+		'<table><thead><tr><th scope="col">A</th><th scope="col">B</th></tr></thead><tbody><tr><th scope="row">C</th><td></td></tr><tr><th scope="row">D</th><td><p>E</p><p>F</p></td></tr></tbody></table>',
+	);
+});
+
+test("renders tables without a header", () => {
+	expect(
+		render([{ type: "table", content: [{ type: "tableRow", content: [cell("tableCell", "A")] }] }]),
+	).toBe("<table><tbody><tr><td>A</td></tr></tbody></table>");
+});
+
 test("leaves out empty paragraphs", () => {
 	expect(render([{ type: "paragraph" }])).toBe("");
 });

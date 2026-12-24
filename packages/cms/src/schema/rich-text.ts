@@ -19,7 +19,10 @@ export const richTextMarks = [
 
 export type RichTextMarkType = (typeof richTextMarks)[number];
 
-/** `doc`, `paragraph`, `text`, and `hardBreak` are always allowed. `listItem` is allowed with either list type. */
+/**
+ * `doc`, `paragraph`, `text`, and `hardBreak` are always allowed. `listItem` is allowed with either list type, and
+ * `tableRow`, `tableHeader`, and `tableCell` with `table`.
+ */
 export const richTextNodes = [
 	"heading",
 	"bulletList",
@@ -27,6 +30,7 @@ export const richTextNodes = [
 	"blockquote",
 	"codeBlock",
 	"horizontalRule",
+	"table",
 ] as const;
 
 export type RichTextNodeType = (typeof richTextNodes)[number];
@@ -37,6 +41,9 @@ const builtInNodeTypes = new Set<string>([
 	"text",
 	"hardBreak",
 	"listItem",
+	"tableRow",
+	"tableHeader",
+	"tableCell",
 	...richTextNodes,
 ]);
 
@@ -81,6 +88,34 @@ export function hasRichTextContent(document: RichTextDocument): boolean {
 	};
 
 	return document.content.some(hasContent);
+}
+
+export interface RichTextTableCell {
+	isHeader: boolean;
+	/** Without the paragraph around it, if there is only one. */
+	content: Array<RichTextNode>;
+}
+
+/** For renderers: the rows of a table, by the section they belong to. */
+export function getTableRows(table: RichTextElementNode): {
+	/** The rows at the top with only header cells. */
+	head: Array<Array<RichTextTableCell>>;
+	body: Array<Array<RichTextTableCell>>;
+} {
+	const rows = ((table.content ?? []) as Array<RichTextElementNode>).map((row) => {
+		return ((row.content ?? []) as Array<RichTextElementNode>).map((cell): RichTextTableCell => {
+			const paragraphs = (cell.content ?? []) as Array<RichTextElementNode>;
+
+			return {
+				isHeader: cell.type === "tableHeader",
+				content: paragraphs.length === 1 ? (paragraphs[0]!.content ?? []) : paragraphs,
+			};
+		});
+	});
+	const firstBodyRow = rows.findIndex((cells) => cells.some((cell) => !cell.isHeader));
+	const headLength = firstBodyRow === -1 ? rows.length : firstBodyRow;
+
+	return { head: rows.slice(0, headLength), body: rows.slice(headLength) };
 }
 
 const safeHrefPattern = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i;
@@ -273,9 +308,12 @@ function createRichTextSchema(params: {
 		...customNodeOptions(inlineBlocks),
 	]);
 
-	const blockOptions: Array<AnyVariantOption> = [
-		v.object({ type: v.literal("paragraph"), content: v.optional(v.array(InlineSchema)) }),
-	];
+	const ParagraphSchema = v.object({
+		type: v.literal("paragraph"),
+		content: v.optional(v.array(InlineSchema)),
+	});
+
+	const blockOptions: Array<AnyVariantOption> = [ParagraphSchema];
 
 	// oxlint-disable-next-line prefer-const
 	let BlockVariantSchema: v.GenericSchema<RichTextElementNode>;
@@ -329,6 +367,25 @@ function createRichTextSchema(params: {
 
 	if (allowedNodes.has("horizontalRule")) {
 		blockOptions.push(v.object({ type: v.literal("horizontalRule") }));
+	}
+
+	if (allowedNodes.has("table")) {
+		/** Cells only have text, and are not merged, so that tables stay readable on small screens, and for screen readers. */
+		const CellSchema = v.object({
+			type: v.picklist(["tableHeader", "tableCell"]),
+			content: v.pipe(v.array(ParagraphSchema), v.minLength(1)),
+		});
+		const RowSchema = v.object({
+			type: v.literal("tableRow"),
+			content: v.pipe(v.array(CellSchema), v.minLength(1)),
+		});
+
+		blockOptions.push(
+			v.object({
+				type: v.literal("table"),
+				content: v.pipe(v.array(RowSchema), v.minLength(1)),
+			}),
+		);
 	}
 
 	blockOptions.push(...customNodeOptions(blocks));

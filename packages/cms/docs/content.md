@@ -120,6 +120,9 @@ const callout = block({
 });
 ```
 
+`nodes: ["table"]` adds tables, with an optional header row and column. Cells can have formatted text, links, and inline
+blocks, but no lists or blocks, and cannot be merged.
+
 In the editor, blocks are collapsed to their label and first text, or else the title of the first image or entry they
 reference. So are the items of `blocks`, and of an `array` of objects with lists or long texts, if there are several.
 

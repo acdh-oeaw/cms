@@ -1,6 +1,7 @@
 import { Extension, type Extensions, type JSONContent, Node, createDocument } from "@tiptap/core";
 import { Subscript as SubscriptExtension } from "@tiptap/extension-subscript";
 import { Superscript as SuperscriptExtension } from "@tiptap/extension-superscript";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import {
 	type Editor,
@@ -30,6 +31,7 @@ import {
 	Strikethrough,
 	Subscript,
 	Superscript,
+	Table as TableIcon,
 	Trash2,
 	Underline,
 	Undo2,
@@ -51,6 +53,7 @@ import { groupIssues, validate } from "./data.ts";
 import { FieldsControl, FormContext } from "./field-control.tsx";
 import { FieldLabel } from "./field-label.tsx";
 import type { Option } from "./options.ts";
+import { PastedTables } from "./pasted-tables.ts";
 import { Button, buttonStyles } from "./ui/button.tsx";
 import { ComboBox, ComboBoxContent, ComboBoxInput, ComboBoxItem } from "./ui/combo-box.tsx";
 import { Dialog } from "./ui/dialog.tsx";
@@ -359,6 +362,19 @@ const BoundaryKeys = Extension.create({
 	},
 });
 
+/** Merged cells are not supported, so e.g. pasted ones become a single cell, and tiptap adds the missing ones. */
+const cellConfig = {
+	content: "paragraph+",
+
+	addAttributes() {
+		return {
+			colspan: { default: 1, rendered: false, parseHTML: () => 1 },
+			rowspan: { default: 1, rendered: false, parseHTML: () => 1 },
+			colwidth: { default: null, rendered: false, parseHTML: () => null },
+		};
+	},
+};
+
 function createExtensions(field: RichTextField): Extensions {
 	const marks = new Set(field.marks);
 	const nodes = new Set(field.nodes);
@@ -396,6 +412,15 @@ function createExtensions(field: RichTextField): Extensions {
 					}
 				: false,
 		}),
+		...(nodes.has("table")
+			? [
+					PastedTables,
+					Table,
+					TableRow,
+					TableHeader.extend(cellConfig),
+					TableCell.extend(cellConfig),
+				]
+			: []),
 		...(marks.has("subscript") ? [SubscriptExtension] : []),
 		...(marks.has("superscript") ? [SuperscriptExtension] : []),
 		...Object.entries(field.blocks).map(([name, block]) => createBlockNode(name, block)),
@@ -425,9 +450,11 @@ function toggle(
 	Icon: LucideIcon,
 	isSelected: boolean,
 	onChange: () => void,
+	isDisabled = false,
 ): ReactNode {
 	return (
 		<ToolbarItem
+			isDisabled={isDisabled}
 			key={key}
 			aria-label={name}
 			size="sq-sm"
@@ -462,6 +489,8 @@ function EditorToolbar(props: {
 				orderedList: editor.isActive("orderedList"),
 				blockquote: editor.isActive("blockquote"),
 				codeBlock: editor.isActive("codeBlock"),
+				/** Cells only have text, so everything else is turned off in them. */
+				isInTable: editor.isActive("table"),
 				canUndo: editor.can().undo(),
 				canRedo: editor.can().redo(),
 			};
@@ -475,13 +504,14 @@ function EditorToolbar(props: {
 		}),
 	];
 
-	const blocks = Object.entries(getCustomNodes(field));
+	const blocks = Object.entries(state.isInTable ? field.inlineBlocks : getCustomNodes(field));
 
 	return (
 		<Toolbar aria-label={`${label} formatting`} className={className}>
 			{nodes.has("heading") && (
 				<Select
 					aria-label="Text style"
+					isDisabled={state.isInTable}
 					value={state.textStyle}
 					onChange={(style) => {
 						const chain = editor.chain().focus();
@@ -517,26 +547,55 @@ function EditorToolbar(props: {
 			{!isCompact && <ToolbarSeparator />}
 			<ToolbarGroup aria-label="Blocks">
 				{nodes.has("bulletList") &&
-					toggle("bulletList", "Bulleted list", List, state.bulletList, () => {
-						editor.chain().focus().toggleBulletList().run();
-					})}
+					toggle(
+						"bulletList",
+						"Bulleted list",
+						List,
+						state.bulletList,
+						() => {
+							editor.chain().focus().toggleBulletList().run();
+						},
+						state.isInTable,
+					)}
 				{nodes.has("orderedList") &&
-					toggle("orderedList", "Numbered list", ListOrdered, state.orderedList, () => {
-						editor.chain().focus().toggleOrderedList().run();
-					})}
+					toggle(
+						"orderedList",
+						"Numbered list",
+						ListOrdered,
+						state.orderedList,
+						() => {
+							editor.chain().focus().toggleOrderedList().run();
+						},
+						state.isInTable,
+					)}
 				{nodes.has("blockquote") &&
-					toggle("blockquote", "Quote", Quote, state.blockquote, () => {
-						editor.chain().focus().toggleBlockquote().run();
-					})}
+					toggle(
+						"blockquote",
+						"Quote",
+						Quote,
+						state.blockquote,
+						() => {
+							editor.chain().focus().toggleBlockquote().run();
+						},
+						state.isInTable,
+					)}
 				{nodes.has("codeBlock") &&
-					toggle("codeBlock", "Code block", SquareCode, state.codeBlock, () => {
-						editor.chain().focus().toggleCodeBlock().run();
-					})}
+					toggle(
+						"codeBlock",
+						"Code block",
+						SquareCode,
+						state.codeBlock,
+						() => {
+							editor.chain().focus().toggleCodeBlock().run();
+						},
+						state.isInTable,
+					)}
 				{nodes.has("horizontalRule") && (
 					<Button
 						intent="plain"
 						size="sq-sm"
 						aria-label="Horizontal rule"
+						isDisabled={state.isInTable}
 						onPress={() => {
 							editor.chain().focus().setHorizontalRule().run();
 						}}
@@ -544,6 +603,7 @@ function EditorToolbar(props: {
 						<Minus aria-hidden={true} />
 					</Button>
 				)}
+				{nodes.has("table") && <TableMenu editor={editor} isInTable={state.isInTable} />}
 				{blocks.length > 0 && (
 					<Menu>
 						<MenuTrigger className={buttonStyles({ intent: "plain", size: "sm" })}>
@@ -609,6 +669,79 @@ function EditorToolbar(props: {
 				</>
 			)}
 		</Toolbar>
+	);
+}
+
+/** Deleting the only row, or column, deletes the table. */
+const tableActions: ReadonlyArray<{ id: string; label: string; run: (editor: Editor) => void }> = [
+	{ id: "row-above", label: "Add row above", run: (editor) => editor.commands.addRowBefore() },
+	{ id: "row-below", label: "Add row below", run: (editor) => editor.commands.addRowAfter() },
+	{
+		id: "column-before",
+		label: "Add column before",
+		run: (editor) => editor.commands.addColumnBefore(),
+	},
+	{
+		id: "column-after",
+		label: "Add column after",
+		run: (editor) => editor.commands.addColumnAfter(),
+	},
+	{
+		id: "header-row",
+		label: "Turn header row on or off",
+		run: (editor) => editor.commands.toggleHeaderRow(),
+	},
+	{
+		id: "header-column",
+		label: "Turn header column on or off",
+		run: (editor) => editor.commands.toggleHeaderColumn(),
+	},
+	{
+		id: "delete-row",
+		label: "Delete row",
+		run: (editor) => editor.commands.deleteRow() || editor.commands.deleteTable(),
+	},
+	{
+		id: "delete-column",
+		label: "Delete column",
+		run: (editor) => editor.commands.deleteColumn() || editor.commands.deleteTable(),
+	},
+	{ id: "delete-table", label: "Delete table", run: (editor) => editor.commands.deleteTable() },
+];
+
+const insertTableActions: typeof tableActions = [
+	{ id: "insert", label: "Insert table", run: (editor) => editor.commands.insertTable() },
+];
+
+function TableMenu(props: { editor: Editor; isInTable: boolean }): ReactNode {
+	const { editor, isInTable } = props;
+	const actions = isInTable ? tableActions : insertTableActions;
+
+	return (
+		<Menu>
+			<MenuTrigger
+				aria-label="Table"
+				data-selected={isInTable || undefined}
+				className={buttonStyles({ intent: "plain", size: "sm" })}
+			>
+				<TableIcon aria-hidden={true} />
+				<ChevronDown aria-hidden={true} />
+			</MenuTrigger>
+			<MenuContent
+				placement="bottom start"
+				items={actions}
+				onAction={(id) => {
+					editor.commands.focus();
+					actions.find((action) => action.id === id)!.run(editor);
+				}}
+			>
+				{(item) => (
+					<MenuItem id={item.id} textValue={item.label}>
+						<MenuLabel>{item.label}</MenuLabel>
+					</MenuItem>
+				)}
+			</MenuContent>
+		</Menu>
 	);
 }
 

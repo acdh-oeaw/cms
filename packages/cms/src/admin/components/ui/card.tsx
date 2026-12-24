@@ -7,7 +7,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
 		<div
 			data-slot="card"
 			className={twMerge(
-				"cms:group/card cms:flex cms:flex-col cms:gap-(--gutter) cms:rounded-lg cms:border cms:bg-card cms:py-(--gutter) cms:text-card-fg cms:shadow-xs cms:[--gutter:--spacing(6)] cms:**:data-[slot=table-header]:bg-muted/50 cms:**:[table]:overflow-hidden cms:has-[table]:overflow-hidden cms:has-[table]:**:data-[slot=card-footer]:pbs-0 cms:has-[table]:not-has-data-[slot=card-footer]:pbe-0",
+				"cms:group/card cms:flex cms:flex-col cms:gap-(--gutter) cms:rounded-lg cms:border cms:bg-card cms:py-(--gutter) cms:text-card-fg cms:shadow-xs cms:[--gutter:--spacing(6)] cms:**:data-[slot=table-header]:bg-muted/50 cms:**:[table]:overflow-hidden cms:has-[table:not(.ProseMirror_*)]:overflow-hidden cms:has-[table:not(.ProseMirror_*)]:**:data-[slot=card-footer]:pbs-0 cms:has-[table:not(.ProseMirror_*)]:not-has-data-[slot=card-footer]:pbe-0",
 				className,
 			)}
 			{...props}
@@ -102,7 +102,10 @@ export function CardContent({
 	return (
 		<div
 			data-slot="card-content"
-			className={twMerge("cms:px-(--gutter) cms:has-[table]:border-bs", className)}
+			className={twMerge(
+				"cms:px-(--gutter) cms:has-[table:not(.ProseMirror_*)]:border-bs",
+				className,
+			)}
 			{...props}
 		/>
 	);
@@ -116,7 +119,7 @@ export function CardFooter({
 		<div
 			data-slot="card-footer"
 			className={twMerge(
-				"cms:flex cms:items-center cms:px-(--gutter) cms:group-has-[table]/card:pbs-(--gutter) cms:[[class~='cms:border-t']]:pbs-6",
+				"cms:flex cms:items-center cms:px-(--gutter) cms:group-has-[table:not(.ProseMirror_*)]/card:pbs-(--gutter) cms:[[class~='cms:border-t']]:pbs-6",
 				className,
 			)}
 			{...props}
