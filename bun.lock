@@ -53,6 +53,7 @@
       "dependencies": {
         "@internationalized/date": "^3.12.4",
         "@tiptap/core": "^3.35.2",
+        "@tiptap/extension-code": "^3.35.2",
         "@tiptap/extension-subscript": "^3.35.2",
         "@tiptap/extension-superscript": "^3.35.2",
         "@tiptap/extension-table": "^3.35.2",

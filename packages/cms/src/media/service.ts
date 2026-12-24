@@ -4,7 +4,7 @@ import * as v from "valibot";
 import type { SealedCodec } from "../auth/sealed.ts";
 import type { Drafts } from "../drafts.ts";
 import type { AssetStorage } from "./assets.ts";
-import { type MediaContentType, isMediaContentType, mediaContentTypes } from "./collection.ts";
+import { type MediaContentType, isMediaContentType, mediaContentTypes } from "./content-types.ts";
 import type { Config } from "../schema/config.ts";
 import { slugify } from "../slug.ts";
 import type { Author, ContentStorage, Revision } from "../storage/types.ts";

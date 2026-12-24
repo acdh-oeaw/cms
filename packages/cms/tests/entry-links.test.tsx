@@ -93,6 +93,9 @@ describe("links to entries", () => {
 		expect(v.is(content.schema, doc(link("entry:people/jane")))).toBe(false);
 		expect(v.is(content.schema, doc(link("entry:news/Not an id")))).toBe(false);
 		expect(v.is(content.schema, doc(link("entry:news")))).toBe(false);
+		expect(v.is(content.schema, doc(link("entry:news/hello#a-heading")))).toBe(true);
+		expect(v.is(content.schema, doc(link("entry:news/hello#a heading")))).toBe(false);
+		expect(v.is(content.schema, doc(link("entry:people/jane#a-heading")))).toBe(false);
 		expect(v.is(content.schema, doc(link("javascript:alert(1)")))).toBe(false);
 	});
 
@@ -118,7 +121,11 @@ describe("links to entries", () => {
 	});
 
 	test("are references", () => {
-		const value = doc(link("https://example.org"), link("entry:news/a"), link("entry:media/b"));
+		const value = doc(
+			link("https://example.org"),
+			link("entry:news/a#heading"),
+			link("entry:media/b"),
+		);
 
 		expect(collectReferences({ content }, { content: value })).toEqual([
 			{ collection: "news", id: "a", path: "content<link>[0]" },
@@ -158,6 +165,25 @@ describe("links to entries", () => {
 		]);
 		/** So that pages are updated when an entry is published, or deleted, later. */
 		expect(tags).toHaveLength(3);
+	});
+
+	test("keep the heading they lead to", async () => {
+		const reader = createReader({
+			config,
+			storage: createStorage({ "content/news/a": { title: "A", content: doc() } }),
+		});
+
+		expect(
+			await reader.resolveLinks(
+				doc(link("entry:news/a"), link("entry:news/a#one"), link("entry:news/missing#one")),
+			),
+		).toEqual(
+			doc(link("/news/a"), link("/news/a#one"), {
+				type: "text",
+				text: "x",
+				marks: [{ type: "bold" }],
+			}),
+		);
 	});
 
 	test("are resolved in the locale of the reader", async () => {

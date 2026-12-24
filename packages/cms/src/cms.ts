@@ -3,12 +3,8 @@ import { cacheTags, getInvalidationTags, invalidateWithRepeat } from "./cache.ts
 import { type Draft, type Drafts, createDrafts } from "./drafts.ts";
 import { type Logger, getLogger } from "./logger.ts";
 import type { AssetStorage } from "./media/assets.ts";
-import {
-	type MediaEntryData,
-	getMediaUrl,
-	isRasterImage,
-	mediaCollectionName,
-} from "./media/collection.ts";
+import { type MediaEntryData, getMediaUrl, mediaCollectionName } from "./media/collection.ts";
+import { isRasterImage } from "./media/content-types.ts";
 import type { ImageOptions, ImageService, ImageSource } from "./media/images.ts";
 import { createRepositoryAssetStorage } from "./media/repository.ts";
 import { type MediaService, createMediaService } from "./media/service.ts";

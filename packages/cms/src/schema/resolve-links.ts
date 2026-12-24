@@ -39,7 +39,12 @@ export async function resolveEntryLinks<TValue>(
 		const link = parseEntryLink(href);
 
 		if (link != null && !paths.has(href)) {
-			paths.set(href, getPath(link.collection, link.id));
+			paths.set(
+				href,
+				getPath(link.collection, link.id).then((path) => {
+					return path != null && link.hash != null ? `${path}#${link.hash}` : path;
+				}),
+			);
 		}
 
 		return mark;

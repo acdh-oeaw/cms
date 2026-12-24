@@ -9,7 +9,8 @@ export { type AssetsOptions, type Cms, type CmsOptions, createCms } from "./cms.
 export type { Draft, Drafts, EntryVersions, ReviewRequest } from "./drafts.ts";
 export type { Logger } from "./logger.ts";
 export type { AssetStorage } from "./media/assets.ts";
-export { type MediaEntryData, isRasterImage, mediaCollectionName } from "./media/collection.ts";
+export { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
+export { isRasterImage } from "./media/content-types.ts";
 export type { ImageLoader, ImageOptions, ImageService, ImageSource } from "./media/images.ts";
 export type { MediaService, MediaUsage } from "./media/service.ts";
 export { getContentAlternates, getContentPaths } from "./paths.ts";

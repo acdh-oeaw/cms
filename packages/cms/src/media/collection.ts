@@ -5,28 +5,7 @@ import {
 	collection,
 } from "../schema/config.ts";
 import { number, optional, readOnly, select, text, textarea } from "../schema/fields.ts";
-
-/** Content types which can be uploaded, with the file extension they are stored with. */
-export const mediaContentTypes = {
-	"application/pdf": "pdf",
-	"image/avif": "avif",
-	"image/gif": "gif",
-	"image/jpeg": "jpg",
-	"image/png": "png",
-	"image/svg+xml": "svg",
-	"image/webp": "webp",
-} as const;
-
-export type MediaContentType = keyof typeof mediaContentTypes;
-
-export function isMediaContentType(value: string): value is MediaContentType {
-	return Object.hasOwn(mediaContentTypes, value);
-}
-
-/** Raster images, which imgproxy can resize and convert. */
-export function isRasterImage(contentType: string): boolean {
-	return contentType.startsWith("image/") && contentType !== "image/svg+xml";
-}
+import { type MediaContentType, mediaContentTypes } from "./content-types.ts";
 
 /** Describe the image, so they can be translated. */
 const mediaTextFields = {

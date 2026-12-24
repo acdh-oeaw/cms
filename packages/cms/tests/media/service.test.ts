@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { createSealedCodec } from "../../src/auth/sealed.ts";
 import { createDrafts } from "../../src/drafts.ts";
 import { createRepositoryAssetStorage } from "../../src/media/repository.ts";
+import { getUploadContentType } from "../../src/media/content-types.ts";
 import { createMediaCollection } from "../../src/media/collection.ts";
 import {
 	MediaInUseError,
@@ -114,6 +115,18 @@ describe("media", () => {
 			storage: "repo",
 			key: created.key,
 		});
+	});
+
+	test("keeps the extension of documents", async () => {
+		const { media } = setup();
+		const contentType = getUploadContentType({ name: "Data analysis.Rmd", type: "" })!;
+		const created = await media.createUpload({
+			filename: "Data analysis.Rmd",
+			contentType,
+			size: 1,
+		});
+
+		expect(created.unwrap().key).toEndWith("/data-analysis.rmd");
 	});
 
 	test("rejects unsupported types, and files which are too large", async () => {

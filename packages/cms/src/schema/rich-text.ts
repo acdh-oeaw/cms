@@ -125,17 +125,33 @@ export function isSafeHref(href: string): boolean {
 	return safeHrefPattern.test(href.trim());
 }
 
-const entryLinkPattern = /^entry:([^/]+)\/([^/]+)$/;
+const entryLinkPattern = /^entry:([^/]+)\/([^/#]+)(?:#([^\s#]+))?$/;
 
-/** Links to entries are stored like urls, as `entry:<collection>/<id>`, and resolved by `resolveLinks()` of the reader. */
-export function createEntryLink(collection: string, id: string): string {
-	return `entry:${collection}/${id}`;
+export interface EntryLink {
+	collection: string;
+	id: string;
+	/** The id of an element on the page of the entry, e.g. of a heading. */
+	hash?: string;
 }
 
-export function parseEntryLink(href: unknown): { collection: string; id: string } | undefined {
+/**
+ * Links to entries are stored like urls, as `entry:<collection>/<id>`, optionally with a `#<hash>`, and resolved by
+ * `resolveLinks()` of the reader.
+ */
+export function createEntryLink({ collection, id, hash }: EntryLink): string {
+	return `entry:${collection}/${id}${hash != null ? `#${hash}` : ""}`;
+}
+
+export function parseEntryLink(href: unknown): EntryLink | undefined {
 	const match = typeof href === "string" ? entryLinkPattern.exec(href) : null;
 
-	return match != null ? { collection: match[1]!, id: match[2]! } : undefined;
+	return match != null
+		? {
+				collection: match[1]!,
+				id: match[2]!,
+				...(match[3] != null ? { hash: match[3] } : {}),
+			}
+		: undefined;
 }
 
 /** For renderers: a link to an entry has no url yet, so it would lead nowhere. */

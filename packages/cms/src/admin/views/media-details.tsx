@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { getContentTypeLabel } from "../../media/content-types.ts";
 import { buttonStyles } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
 import { Heading } from "../components/ui/heading.tsx";
@@ -37,7 +38,7 @@ export function MediaDetails(props: MediaDetailsProps): ReactNode {
 				/>
 			) : (
 				<span className="cms:flex cms:h-40 cms:w-full cms:items-center cms:justify-center cms:rounded-md cms:bg-muted cms:text-muted-fg cms:uppercase cms:sm:w-80">
-					{contentType.split("/")[1]}
+					{getContentTypeLabel(contentType)}
 				</span>
 			)}
 			<div className="cms:flex cms:min-w-0 cms:flex-col cms:gap-4">
