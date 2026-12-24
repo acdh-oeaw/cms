@@ -16,6 +16,7 @@ import { redirect } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 
 import { cms } from "../../../../cms/server.ts";
+import { defaultLocale } from "../../../../i18n/locales.ts";
 import styles from "./page.module.css";
 
 async function Statistics(): Promise<ReactNode> {
@@ -24,12 +25,14 @@ async function Statistics(): Promise<ReactNode> {
 		redirect("/admin/login?returnTo=%2Fadmin%2Fstatistics");
 	}
 
-	const reader = cms.createReader();
+	/** The admin ui is in english, but also counts what is only available in other languages. */
+	const reader = cms.createReader().withLocale(defaultLocale);
+	const options = { includeUntranslated: true } as const;
 	const [events, news, pages, people] = await Promise.all([
-		reader.list("events"),
-		reader.list("news"),
-		reader.list("pages"),
-		reader.list("people"),
+		reader.list("events", options),
+		reader.list("news", options),
+		reader.list("pages", options),
+		reader.list("people", options),
 	]);
 
 	const { collections } = cms.config;
@@ -75,7 +78,7 @@ async function Statistics(): Promise<ReactNode> {
 					]}
 					rows={news.map((entry) => [
 						<TextLink key="title" href={`/admin/collections/news/entries/${entry.id}`}>
-							{entry.data.title}
+							{entry.isTranslated ? entry.data.title : entry.id}
 						</TextLink>,
 						entry.data.image != null ? (
 							<Badge key="image" intent="success">
