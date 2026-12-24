@@ -33,7 +33,16 @@ import {
 	Underline,
 	Undo2,
 } from "lucide-react";
-import { type ReactNode, use, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	type ReactNode,
+	use,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { Form } from "react-aria-components/Form";
 
 import { groupIssues, validate } from "./data.ts";
@@ -54,26 +63,34 @@ import {
 	type RichTextDocument,
 	type RichTextField,
 	type RichTextMarkType,
+	getCustomNodes,
 	hasRichTextContent,
 	isSafeHref,
 } from "../../schema/rich-text.ts";
+import { extractText } from "../../search/text.ts";
 
 /**
  * Custom blocks are atom nodes - not editable as rich text - whose attributes hold the block's field values, edited
- * with the same form widgets as top-level fields.
+ * with the same form widgets as top-level fields. Inline blocks are shown as a button in the text, which opens the form.
  */
-function createBlockNode(name: string, block: Block): Node {
+function createBlockNode(name: string, block: Block, inline = false): Node {
 	const defaults = block.defaultValue() as Record<string, unknown>;
+	const tag = inline ? "span" : "div";
 
 	return Node.create({
 		name,
-		group: "block",
+		group: inline ? "inline" : "block",
+		inline,
 		atom: true,
-		draggable: true,
+		draggable: !inline,
 		selectable: true,
 
 		addOptions() {
 			return { block };
+		},
+
+		addStorage(): BlockStorage {
+			return { openNext: false };
 		},
 
 		addAttributes() {
@@ -95,29 +112,159 @@ function createBlockNode(name: string, block: Block): Node {
 
 		/** Used for copy and paste, within and between editors. */
 		parseHTML() {
-			return [{ tag: `div[data-cms-block="${name}"]` }];
+			return [{ tag: `${tag}[data-cms-block="${name}"]` }];
 		},
 
 		renderHTML({ node }) {
-			return ["div", { "data-cms-block": name, "data-attrs": JSON.stringify(node.attrs) }];
+			return [tag, { "data-cms-block": name, "data-attrs": JSON.stringify(node.attrs) }];
 		},
 
 		addNodeView() {
-			return ReactNodeViewRenderer(BlockNodeView);
+			return ReactNodeViewRenderer(inline ? InlineBlockNodeView : BlockNodeView);
 		},
 	});
 }
 
-function BlockNodeView(props: NodeViewProps): ReactNode {
-	const { node, updateAttributes, deleteNode, extension, selected } = props;
+interface BlockStorage {
+	/** Set before inserting an inline block, to show its form right away. */
+	openNext: boolean;
+}
+
+function useBlockNode(props: NodeViewProps) {
+	const { node, extension } = props;
 	const block = (extension.options as { block: Block }).block;
-	const context = use(FormContext);
 
 	/** Validated here, since issue paths from the whole document cannot be mapped back to a node. */
 	const issues = useMemo(
 		() => groupIssues(validate(block.schema, node.attrs)),
 		[block, node.attrs],
 	);
+
+	return { block, issues };
+}
+
+function BlockFields(props: NodeViewProps): ReactNode {
+	const { node, updateAttributes } = props;
+	const { block, issues } = useBlockNode(props);
+	const context = use(FormContext);
+
+	return (
+		<FormContext value={{ ...context, issues }}>
+			<FieldsControl
+				fields={block.fields}
+				path={[]}
+				value={node.attrs}
+				onChange={(attrs) => {
+					/** Attributes are merged, so cleared optional fields, which are left out of the value, must be reset. */
+					const cleared = Object.keys(block.fields).map((name) => [name, undefined]);
+
+					updateAttributes({
+						...Object.fromEntries(cleared),
+						...(attrs as Record<string, unknown>),
+					});
+				}}
+			/>
+		</FormContext>
+	);
+}
+
+function InlineBlockForm(props: {
+	children: ReactNode;
+	onRemove: () => void;
+	onClose: () => void;
+}): ReactNode {
+	const { children, onRemove, onClose } = props;
+	const ref = useRef<HTMLFormElement>(null);
+
+	/** The dialog would otherwise focus itself, instead of the first field. */
+	useEffect(() => {
+		ref.current
+			?.querySelector<HTMLElement>("input:not([type=hidden]), textarea, .ProseMirror")
+			?.focus();
+	}, []);
+
+	return (
+		<Form
+			ref={ref}
+			className="cms:flex cms:flex-col cms:gap-4 cms:p-4 cms:inline-96 cms:max-inline-full"
+			validationBehavior="aria"
+			onSubmit={(event) => {
+				event.preventDefault();
+				/** See `LinkButton`. */
+				event.stopPropagation();
+				onClose();
+			}}
+		>
+			{children}
+			<div className="cms:flex cms:justify-end cms:gap-2">
+				<Button intent="plain" size="sm" onPress={onRemove}>
+					Remove
+				</Button>
+				<Button type="submit" size="sm">
+					Done
+				</Button>
+			</div>
+		</Form>
+	);
+}
+
+function InlineBlockNodeView(props: NodeViewProps): ReactNode {
+	const { node, deleteNode, editor, extension, getPos, selected } = props;
+	const { block, issues } = useBlockNode(props);
+	const { showIssues } = use(FormContext);
+	const storage = extension.storage as BlockStorage;
+	const [isOpen, setOpen] = useState(storage.openNext);
+
+	useEffect(() => {
+		storage.openNext = false;
+	}, [storage]);
+
+	/** The first text in the block, e.g. the label of a button, or the start of a footnote. */
+	const text = extractText(block.fields, node.attrs).split("\n")[0]!;
+
+	return (
+		<NodeViewWrapper as="span" className="not-prose">
+			<Popover isOpen={isOpen} onOpenChange={setOpen}>
+				<Button
+					intent="outline"
+					size="xs"
+					aria-label={text === "" ? block.label : `${block.label}: ${text}`}
+					data-selected={selected}
+					data-invalid={showIssues && issues.size > 0}
+					className="cms:mx-0.5 cms:py-0 cms:align-baseline cms:max-inline-60 cms:sm:py-0 cms:sm:min-block-6 cms:data-[invalid=true]:border-danger-subtle-fg/70 cms:data-[selected=true]:border-primary cms:data-[selected=true]:ring-3 cms:data-[selected=true]:ring-ring/20"
+				>
+					<span className="cms:truncate">{text === "" ? block.label : text}</span>
+				</Button>
+				<PopoverContent
+					placement="bottom start"
+					className="cms:max-inline-none"
+					/** The toolbar of a rich text field in the form would otherwise leave space for the header of the page. */
+					style={{ "--entry-header-block-size": "calc(var(--spacing) * -14)" } as CSSProperties}
+				>
+					<Dialog aria-label={block.label}>
+						<InlineBlockForm
+							onRemove={() => {
+								deleteNode();
+								editor.commands.focus();
+							}}
+							onClose={() => {
+								setOpen(false);
+								/** Continue to write after the block. */
+								editor.commands.focus((getPos() ?? 0) + node.nodeSize);
+							}}
+						>
+							<BlockFields {...props} />
+						</InlineBlockForm>
+					</Dialog>
+				</PopoverContent>
+			</Popover>
+		</NodeViewWrapper>
+	);
+}
+
+function BlockNodeView(props: NodeViewProps): ReactNode {
+	const { deleteNode, selected } = props;
+	const { block } = useBlockNode(props);
 
 	return (
 		<NodeViewWrapper
@@ -145,22 +292,7 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 						<Trash2 aria-hidden={true} />
 					</Button>
 				</div>
-				<FormContext value={{ ...context, issues }}>
-					<FieldsControl
-						fields={block.fields}
-						path={[]}
-						value={node.attrs}
-						onChange={(attrs) => {
-							/** Attributes are merged, so cleared optional fields, which are left out of the value, must be reset. */
-							const cleared = Object.keys(block.fields).map((name) => [name, undefined]);
-
-							updateAttributes({
-								...Object.fromEntries(cleared),
-								...(attrs as Record<string, unknown>),
-							});
-						}}
-					/>
-				</FormContext>
+				<BlockFields {...props} />
 			</div>
 		</NodeViewWrapper>
 	);
@@ -201,6 +333,9 @@ function createExtensions(field: RichTextField): Extensions {
 		...(marks.has("subscript") ? [SubscriptExtension] : []),
 		...(marks.has("superscript") ? [SuperscriptExtension] : []),
 		...Object.entries(field.blocks).map(([name, block]) => createBlockNode(name, block)),
+		...Object.entries(field.inlineBlocks).map(([name, block]) => {
+			return createBlockNode(name, block, true);
+		}),
 	];
 }
 
@@ -268,7 +403,7 @@ function EditorToolbar(props: { editor: Editor; field: RichTextField; label: str
 		}),
 	];
 
-	const blocks = Object.entries(field.blocks);
+	const blocks = Object.entries(getCustomNodes(field));
 
 	return (
 		<Toolbar
@@ -349,11 +484,18 @@ function EditorToolbar(props: { editor: Editor; field: RichTextField; label: str
 								return { id: type, label: block.label };
 							})}
 							onAction={(type) => {
-								const block = field.blocks[String(type)]!;
+								const name = String(type);
+								const block = getCustomNodes(field)[name]!;
+
+								if (Object.hasOwn(field.inlineBlocks, name)) {
+									(editor.storage as unknown as Record<string, BlockStorage>)[name]!.openNext =
+										true;
+								}
+
 								editor
 									.chain()
 									.focus()
-									.insertContent({ type: String(type), attrs: block.defaultValue() })
+									.insertContent({ type: name, attrs: block.defaultValue() })
 									.run();
 							}}
 						>

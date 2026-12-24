@@ -2,6 +2,7 @@
 import RichText from "@acdh-oeaw/cms/astro/components/rich-text.astro";
 import type { RichTextDocument } from "@acdh-oeaw/cms/schema";
 
+import Button from "./button.astro";
 import Callout from "./callout.astro";
 import Figure from "./figure.astro";
 
@@ -12,4 +13,4 @@ interface Props {
 const { value } = Astro.props;
 ---
 
-<RichText value={value} blocks={{ callout: Callout, figure: Figure }} />
+<RichText value={value} blocks={{ button: Button, callout: Callout, figure: Figure }} />

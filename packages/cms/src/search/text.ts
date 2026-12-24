@@ -1,5 +1,10 @@
 import type { ArrayField, BlocksField, Field, Fields, ObjectField } from "../schema/fields.ts";
-import type { RichTextBlocks, RichTextField, RichTextNode } from "../schema/rich-text.ts";
+import {
+	type RichTextBlocks,
+	type RichTextField,
+	type RichTextNode,
+	getCustomNodes,
+} from "../schema/rich-text.ts";
 
 /**
  * Collects the human-readable text of an entry, guided by its fields: text, textarea, and rich text - including the
@@ -56,7 +61,7 @@ function collectField(field: Field, value: unknown, context: Context): void {
 			if (isRecord(value) && Array.isArray(value.content)) {
 				collectNodes(
 					value.content as Array<RichTextNode>,
-					(field as RichTextField).blocks,
+					getCustomNodes(field as RichTextField),
 					context,
 				);
 			}
@@ -96,7 +101,10 @@ function collectField(field: Field, value: unknown, context: Context): void {
 	}
 }
 
-/** Text nodes of one block-level node are joined, so that e.g. a bold word stays part of its sentence. */
+/**
+ * Text nodes of one block-level node are joined, so that e.g. a bold word stays part of its sentence. The text of inline
+ * blocks, e.g. a footnote, comes after the sentence they are in.
+ */
 function collectNodes(
 	nodes: ReadonlyArray<RichTextNode>,
 	blocks: RichTextBlocks,
@@ -113,11 +121,13 @@ function collectNodes(
 		}
 
 		if (node.content.every((child) => child.type === "text" || !("content" in child))) {
-			const text = node.content.map((child) => ("text" in child ? child.text : "")).join("");
+			const text = node.content.map((child) => ("text" in child ? child.text : " ")).join("");
 
 			if (text.trim() !== "") {
-				context.parts.push(text.trim());
+				context.parts.push(text.trim().replaceAll(/ {2,}/g, " "));
 			}
+
+			collectNodes(node.content, blocks, context);
 		} else {
 			collectNodes(node.content, blocks, context);
 		}

@@ -99,19 +99,29 @@ const SafeHrefSchema = v.pipe(
 /** Without translated fields, since the text around them is not the same in all languages either. */
 export type RichTextBlocks = Readonly<Record<string, Block>>;
 
-export interface RichTextField<TBlocks extends RichTextBlocks = RichTextBlocks> extends Field<
-	"richText",
-	v.GenericSchema<RichTextDocument>
-> {
+export interface RichTextField<
+	TBlocks extends RichTextBlocks = RichTextBlocks,
+	TInlineBlocks extends RichTextBlocks = RichTextBlocks,
+> extends Field<"richText", v.GenericSchema<RichTextDocument>> {
 	readonly marks: ReadonlyArray<RichTextMarkType>;
 	readonly nodes: ReadonlyArray<RichTextNodeType>;
 	readonly headingLevels: ReadonlyArray<HeadingLevel>;
 	readonly blocks: TBlocks;
+	readonly inlineBlocks: TInlineBlocks;
+}
+
+/** All custom nodes, by name: names are unique across blocks and inline blocks. */
+export function getCustomNodes(field: RichTextField): RichTextBlocks {
+	return { ...field.blocks, ...field.inlineBlocks };
 }
 
 /** Defaults to no blocks, rather than any block - so that the renderer's block components can be checked. */
-// oxlint-disable-next-line typescript/no-generated-empty-object-type
-export function richText<const TBlocks extends RichTextBlocks = Record<never, Block>>(
+export function richText<
+	// oxlint-disable-next-line typescript/no-generated-empty-object-type
+	const TBlocks extends RichTextBlocks = Record<never, Block>,
+	// oxlint-disable-next-line typescript/no-generated-empty-object-type
+	const TInlineBlocks extends RichTextBlocks = Record<never, Block>,
+>(
 	params: FieldParams<RichTextDocument> & {
 		marks?: ReadonlyArray<RichTextMarkType>;
 		nodes?: ReadonlyArray<RichTextNodeType>;
@@ -119,8 +129,10 @@ export function richText<const TBlocks extends RichTextBlocks = Record<never, Bl
 		headingLevels?: ReadonlyArray<HeadingLevel>;
 		/** Custom block nodes, stored with their field values as the node's `attrs`. */
 		blocks?: TBlocks;
+		/** Custom nodes within a line of text, e.g. a button or footnote. Defined, and stored, like `blocks`. */
+		inlineBlocks?: TInlineBlocks;
 	},
-): RichTextField<TBlocks> {
+): RichTextField<TBlocks, TInlineBlocks> {
 	const {
 		label,
 		description,
@@ -129,11 +141,16 @@ export function richText<const TBlocks extends RichTextBlocks = Record<never, Bl
 		nodes = [],
 		headingLevels = [2, 3, 4],
 		blocks = {} as TBlocks,
+		inlineBlocks = {} as TInlineBlocks,
 	} = params;
 
-	for (const type of Object.keys(blocks)) {
+	for (const type of [...Object.keys(blocks), ...Object.keys(inlineBlocks)]) {
 		if (builtInNodeTypes.has(type)) {
 			throw new Error(`Rich text block "${type}" must not use the name of a built-in node.`);
+		}
+
+		if (Object.hasOwn(blocks, type) && Object.hasOwn(inlineBlocks, type)) {
+			throw new Error(`Rich text block "${type}" must not be both a block and an inline block.`);
 		}
 	}
 
@@ -145,7 +162,11 @@ export function richText<const TBlocks extends RichTextBlocks = Record<never, Bl
 		nodes,
 		headingLevels,
 		blocks,
-		schema: refine(createRichTextSchema({ marks, nodes, headingLevels, blocks }), validation),
+		inlineBlocks,
+		schema: refine(
+			createRichTextSchema({ marks, nodes, headingLevels, blocks, inlineBlocks }),
+			validation,
+		),
 		defaultValue: () => {
 			return { type: "doc", content: [{ type: "paragraph" }] };
 		},
@@ -161,8 +182,9 @@ function createRichTextSchema(params: {
 	nodes: ReadonlyArray<RichTextNodeType>;
 	headingLevels: ReadonlyArray<HeadingLevel>;
 	blocks: RichTextBlocks;
+	inlineBlocks: RichTextBlocks;
 }): v.GenericSchema<RichTextDocument> {
-	const { marks, nodes, headingLevels, blocks } = params;
+	const { marks, nodes, headingLevels, blocks, inlineBlocks } = params;
 
 	const allowedNodes = new Set(nodes);
 
@@ -188,7 +210,17 @@ function createRichTextSchema(params: {
 				: v.optional(v.tuple([])),
 	});
 
-	const InlineSchema = v.variant("type", [TextSchema, v.object({ type: v.literal("hardBreak") })]);
+	const customNodeOptions = (blocks: RichTextBlocks): Array<AnyVariantOption> => {
+		return Object.entries(blocks).map(([type, block]) => {
+			return v.object({ type: v.literal(type), attrs: block.schema });
+		});
+	};
+
+	const InlineSchema = v.variant("type", [
+		TextSchema,
+		v.object({ type: v.literal("hardBreak") }),
+		...customNodeOptions(inlineBlocks),
+	]);
 
 	const blockOptions: Array<AnyVariantOption> = [
 		v.object({ type: v.literal("paragraph"), content: v.optional(v.array(InlineSchema)) }),
@@ -248,9 +280,7 @@ function createRichTextSchema(params: {
 		blockOptions.push(v.object({ type: v.literal("horizontalRule") }));
 	}
 
-	for (const [type, block] of Object.entries(blocks)) {
-		blockOptions.push(v.object({ type: v.literal(type), attrs: block.schema }));
-	}
+	blockOptions.push(...customNodeOptions(blocks));
 
 	BlockVariantSchema = v.variant("type", blockOptions) as v.GenericSchema<RichTextElementNode>;
 

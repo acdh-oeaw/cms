@@ -37,6 +37,20 @@ test("renders nodes, nested marks, and blocks", () => {
 	);
 });
 
+test("renders inline blocks within text", () => {
+	expect(
+		render([
+			{
+				type: "paragraph",
+				content: [
+					{ type: "text", text: "A " },
+					{ type: "note", attrs: { text: "B" } },
+				],
+			},
+		]),
+	).toBe("<p>A <b>B</b></p>");
+});
+
 test("leaves out empty paragraphs", () => {
 	expect(render([{ type: "paragraph" }])).toBe("");
 });

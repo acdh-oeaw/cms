@@ -18,7 +18,12 @@ const schema = {
 		fields: { related: fields.reference({ label: "Related", collection: "news" }) },
 	}),
 	sections: fields.blocks({ label: "Sections", blocks: { person } }),
-	content: fields.richText({ label: "Content", nodes: ["blockquote"], blocks: { person } }),
+	content: fields.richText({
+		label: "Content",
+		nodes: ["blockquote"],
+		blocks: { person },
+		inlineBlocks: { mention: person },
+	}),
 };
 
 test("collects references from all nested fields", () => {
@@ -33,6 +38,7 @@ test("collects references from all nested fields", () => {
 				{ type: "paragraph" },
 				{ type: "person", attrs: { person: "erika" } },
 				{ type: "blockquote", content: [{ type: "person", attrs: { person: "john" } }] },
+				{ type: "paragraph", content: [{ type: "mention", attrs: { person: "ada" } }] },
 			],
 		},
 	});
@@ -45,6 +51,7 @@ test("collects references from all nested fields", () => {
 		{ collection: "people", id: "max", path: "sections<person>[0].person" },
 		{ collection: "people", id: "erika", path: "content<person>[0].person" },
 		{ collection: "people", id: "john", path: "content<person>[1].person" },
+		{ collection: "people", id: "ada", path: "content<mention>[2].person" },
 	]);
 });
 
