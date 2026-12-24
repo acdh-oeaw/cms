@@ -23,6 +23,7 @@ import { groupIssues, validate } from "./data.ts";
 import { FieldsControl, FormContext } from "./field-control.tsx";
 import { FieldLabel } from "./field-label.tsx";
 import type { Option } from "./options.ts";
+import { type Translations, TranslationsControl } from "./translations-control.tsx";
 import { Badge, type BadgeProps } from "./ui/badge.tsx";
 import { Button, buttonStyles } from "./ui/button.tsx";
 import { Card, CardContent } from "./ui/card.tsx";
@@ -43,6 +44,12 @@ import {
 import { Note } from "./ui/note.tsx";
 import { TextField } from "./ui/text-field.tsx";
 import type { AnyCollection, AnySingleton, Config } from "../../schema/config.ts";
+import {
+	getEntryLocales,
+	getEntryPath,
+	getFieldValue,
+	getLocales,
+} from "../../schema/translations.ts";
 import { slugify } from "../../slug.ts";
 
 export type EditorTarget =
@@ -58,6 +65,8 @@ export interface EntryEditorProps {
 	initialData: unknown;
 	hasDraft: boolean;
 	isPublished: boolean;
+	/** The locales the published version can be shown in. */
+	publishedLocales: ReadonlyArray<string>;
 	referenceOptions: Record<string, Array<Option>>;
 	/** Whether the user may publish, and delete published entries - contributors only save drafts. */
 	canPublish: boolean;
@@ -142,12 +151,17 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const [revision, setRevision] = useState(props.revision);
 	const [hasDraft, setHasDraft] = useState(props.hasDraft);
 	const [isPublished, setIsPublished] = useState(props.isPublished);
+	const [publishedLocales, setPublishedLocales] = useState(props.publishedLocales);
 	const [isReviewRequested, setIsReviewRequested] = useState(props.isReviewRequested);
 	const [status, setStatus] = useState<Status>({ type: "idle" });
 	const [showIssues, setShowIssues] = useState(false);
 	const [serverIssues, setServerIssues] = useState<Array<{ path: string; message: string }>>([]);
 	const [customId, setCustomId] = useState<string>();
-	const [confirm, setConfirm] = useState<"delete" | "discard" | null>(null);
+	const [confirm, setConfirm] = useState<"delete" | "discard" | "remove-translation" | null>(null);
+	/** What is edited, and linked to. Without translated fields, links lead to the page in the first locale. */
+	const [locale, setLocale] = useState<string | undefined>(
+		() => getEntryLocales(config, descriptor, props.initialData)[0] ?? getLocales(config)[0],
+	);
 	const savedData = useRef(JSON.stringify(props.initialData));
 
 	const isDirty = JSON.stringify(data) !== savedData.current;
@@ -160,7 +174,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	);
 
 	const slugSource =
-		descriptor.kind === "collection" ? (data as Record<string, unknown>)[descriptor.slug.from] : "";
+		descriptor.kind === "collection" ? getFieldValue(descriptor, data, descriptor.slug.from) : "";
 	const id =
 		target.kind === "collection" && target.id != null
 			? target.id
@@ -267,6 +281,17 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 			setShowIssues(true);
 
 			if (clientIssues.length > 0 || idIssues.length > 0) {
+				/** Fields in other languages are not visible, so the first one with an issue is shown - unless there are visible ones. */
+				if (
+					clientIssues.length > 0 &&
+					clientIssues.every(
+						({ path }) =>
+							path.startsWith("translations.") && !path.startsWith(`translations.${locale ?? ""}.`),
+					)
+				) {
+					setLocale(clientIssues[0]!.path.split(".")[1]);
+				}
+
 				setStatus({ type: "error", message: "Please fix the highlighted fields." });
 				return;
 			}
@@ -347,6 +372,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 				case "publish": {
 					setHasDraft(false);
 					setIsPublished(true);
+					setPublishedLocales(getEntryLocales(config, descriptor, data));
 					setIsReviewRequested(false);
 					setStatus({ type: "done", message: `Published at ${formatTime(new Date())}` });
 					break;
@@ -380,10 +406,9 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 
 	/** The url of the saved version - unsaved changes, e.g. to a date in the url, are not on the site, or in a preview. */
 	const savedDataValue: unknown = JSON.parse(savedData.current);
-	const siteUrl =
-		descriptor.preview != null && !isNew
-			? descriptor.preview({ id, data: savedDataValue as never })
-			: undefined;
+	const siteUrl = !isNew
+		? getEntryPath(config, descriptor, { id, data: savedDataValue }, locale)
+		: undefined;
 
 	const state: { label: string; intent: BadgeProps["intent"] } = isPublished
 		? hasDraft
@@ -396,6 +421,16 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	/** An entry which was never published only exists as a draft, so deleting it discards the draft - which anyone may. */
 	const canDelete = target.kind === "collection" && !isNew && (canPublish || !isPublished);
 
+	const localeLabel = locale != null ? config.locales[locale]?.label : undefined;
+	const translations = ((data as { translations?: Translations } | undefined)?.translations ??
+		{}) as Translations;
+
+	function setTranslations(value: Translations): void {
+		setData((current: unknown) => {
+			return { ...(current as Record<string, unknown>), translations: value };
+		});
+	}
+
 	const confirmation =
 		confirm === "discard"
 			? {
@@ -403,13 +438,19 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 					description: `The unpublished changes to “${title}” will be lost. The published version stays as it is.`,
 					action: "Discard draft",
 				}
-			: {
-					title: "Delete this entry?",
-					description: isPublished
-						? `“${title}” will be removed from the website, together with any unpublished changes. It can only be restored from the repository history.`
-						: `The draft of “${title}” will be deleted.`,
-					action: "Delete",
-				};
+			: confirm === "remove-translation"
+				? {
+						title: `Remove the ${localeLabel} translation?`,
+						description: `Everything entered in ${localeLabel} will be removed from this entry. It stays on the website until you publish.`,
+						action: "Remove translation",
+					}
+				: {
+						title: "Delete this entry?",
+						description: isPublished
+							? `“${title}” will be removed from the website, together with any unpublished changes. It can only be restored from the repository history.`
+							: `The draft of “${title}” will be deleted.`,
+						action: "Delete",
+					};
 
 	/**
 	 * The admin ui is english-only - also for editors whose browser prefers another language, for which react aria's
@@ -462,17 +503,19 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									Preview
 								</Link>
 							)}
-							{siteUrl != null && isPublished && (
-								<Link
-									href={siteUrl}
-									target="_blank"
-									rel="noreferrer"
-									className={buttonStyles({ intent: "plain" })}
-								>
-									<ExternalLink aria-hidden={true} />
-									View on site
-								</Link>
-							)}
+							{siteUrl != null &&
+								isPublished &&
+								(locale == null || publishedLocales.includes(locale)) && (
+									<Link
+										href={siteUrl}
+										target="_blank"
+										rel="noreferrer"
+										className={buttonStyles({ intent: "plain" })}
+									>
+										<ExternalLink aria-hidden={true} />
+										View on site
+									</Link>
+								)}
 							{((hasDraft && isPublished) || (hasDraft && isReviewRequested) || canDelete) && (
 								<Menu>
 									<MenuTrigger
@@ -569,8 +612,15 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									<Button
 										intent="danger"
 										onPress={() => {
-											const action = confirm ?? "delete";
 											close();
+
+											if (confirm === "remove-translation") {
+												const { [locale!]: _, ...rest } = translations;
+												setTranslations(rest);
+												return;
+											}
+
+											const action = confirm ?? "delete";
 											void run(action);
 										}}
 									>
@@ -608,9 +658,41 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									</FieldError>
 								</TextField>
 							)}
-							<FieldsControl fields={descriptor.fields} path={[]} value={data} onChange={setData} />
+							{descriptor.translatedFields != null && locale != null ? (
+								<TranslationsControl
+									locales={config.locales}
+									fields={descriptor.translatedFields}
+									value={translations}
+									onChange={setTranslations}
+									selectedLocale={locale}
+									onSelectLocale={setLocale}
+									onRemove={() => {
+										setConfirm("remove-translation");
+									}}
+								/>
+							) : (
+								<FieldsControl
+									fields={descriptor.fields}
+									path={[]}
+									value={data}
+									onChange={setData}
+								/>
+							)}
 						</CardContent>
 					</Card>
+					{descriptor.translatedFields != null && Object.keys(descriptor.fields).length > 0 && (
+						<Card className="[--gutter:--spacing(4)] sm:[--gutter:--spacing(6)]">
+							<CardContent className="flex flex-col gap-6">
+								<Heading level={2}>All languages</Heading>
+								<FieldsControl
+									fields={descriptor.fields}
+									path={[]}
+									value={data}
+									onChange={setData}
+								/>
+							</CardContent>
+						</Card>
+					)}
 				</Form>
 			</FormContext>
 		</I18nProvider>

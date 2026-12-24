@@ -124,6 +124,7 @@ name, and get the block's fields as props: `<RichText value={data.content} block
 
 - **`getContent()` fails without `"use cache"`**, since tags cannot be added to anything. Read content which should not be
   cached with `cms.createReader()`, which ignores drafts.
+- **For a site in several languages**, call `getContent({ locale })`, see [translations](content.md#translations).
 - **`CmsImage` reads content too**, so it must be rendered by a component with `"use cache"`, also when it is a block of
   a rich text field.
 - **`generateStaticParams()` is a trade-off**, because of a bug in Next.js 16.5.3, see

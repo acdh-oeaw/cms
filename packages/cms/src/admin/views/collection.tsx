@@ -60,6 +60,11 @@ export function CollectionView(props: CollectionViewProps): ReactNode {
 													Needs fixing
 												</Badge>
 											)}
+											{entry.missingTranslations.length > 0 && (
+												<Badge intent="outline">
+													Not translated: {entry.missingTranslations.join(", ")}
+												</Badge>
+											)}
 											{status != null && <Badge intent={status.intent}>{status.label}</Badge>}
 											<ChevronRight aria-hidden="true" className="size-4 text-muted-fg" />
 										</span>

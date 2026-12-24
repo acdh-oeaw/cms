@@ -1,37 +1,80 @@
 import type { Reader } from "./reader.ts";
-import type { Config } from "./schema/config.ts";
+import type { AnyCollection, AnySingleton, Config } from "./schema/config.ts";
+import { getEntryLocales, getEntryPath, getLocales } from "./schema/translations.ts";
+
+interface PageEntry {
+	descriptor: AnyCollection | AnySingleton;
+	id?: string;
+	data: unknown;
+}
+
+/** Published entries and singletons which have a `preview`. */
+async function listPages<TConfig extends Config>(
+	config: TConfig,
+	reader: Reader<TConfig>,
+): Promise<Array<PageEntry>> {
+	const [singletons, collections] = await Promise.all([
+		Promise.all(
+			Object.entries(config.singletons).map(async ([name, descriptor]) => {
+				const data: unknown = descriptor.preview != null ? await reader.singleton(name) : undefined;
+
+				return data !== undefined ? [{ descriptor, data }] : [];
+			}),
+		),
+		Promise.all(
+			Object.entries(config.collections).map(async ([name, descriptor]) => {
+				const entries = descriptor.preview != null ? await reader.list(name) : [];
+
+				return entries.map(({ id, data }) => {
+					return { descriptor, id, data };
+				});
+			}),
+		),
+	]);
+
+	return [...singletons.flat(), ...collections.flat()];
+}
 
 /**
- * The public paths of all published entries and singletons, see their `preview` - e.g. for a sitemap. Collections and
- * singletons without a `preview`, e.g. ones only shown as part of other pages, have none.
+ * The public paths of all published entries and singletons, see their `preview` - e.g. for a sitemap - in all locales
+ * they are translated to. Collections and singletons without a `preview`, e.g. ones only shown as part of other pages,
+ * have none.
  */
 export async function getContentPaths<TConfig extends Config>(
 	config: TConfig,
 	reader: Reader<TConfig>,
 ): Promise<Array<string>> {
-	const collectionPaths = await Promise.all(
-		Object.entries(config.collections).map(async ([name, { preview }]) => {
-			if (preview == null) {
-				return [];
-			}
+	if (getLocales(config).length > 0) {
+		const alternates = await getContentAlternates(config, reader);
 
-			const entries = await reader.list(name);
+		return [...new Set(alternates.flatMap((paths) => Object.values(paths)))];
+	}
 
-			return entries.map((entry) => preview({ id: entry.id, data: entry.data as never }));
-		}),
-	);
+	const pages = await listPages(config, reader);
+	const paths = pages.map(({ descriptor, ...entry }) => getEntryPath(config, descriptor, entry));
 
-	const singletonPaths = await Promise.all(
-		Object.entries(config.singletons).map(async ([name, { preview }]) => {
-			if (preview == null) {
-				return [];
-			}
+	return [...new Set(paths.filter((path) => path != null))];
+}
 
-			const data = await reader.singleton(name);
+/**
+ * Like `getContentPaths()`, but keeps the translations of a page together, e.g. for `hreflang` links in a sitemap: one
+ * item per entry, with its paths by locale.
+ */
+export async function getContentAlternates<TConfig extends Config>(
+	config: TConfig,
+	reader: Reader<TConfig>,
+): Promise<Array<Record<string, string>>> {
+	const pages = await listPages(config, reader);
 
-			return data != null ? [preview({ data: data as never })] : [];
-		}),
-	);
+	return pages
+		.map(({ descriptor, ...entry }) =>
+			Object.fromEntries(
+				getEntryLocales(config, descriptor, entry.data).flatMap((locale) => {
+					const path = getEntryPath(config, descriptor, entry, locale);
 
-	return [...new Set([...singletonPaths.flat(), ...collectionPaths.flat()])];
+					return path != null ? [[locale, path] as const] : [];
+				}),
+			),
+		)
+		.filter((paths) => Object.keys(paths).length > 0);
 }
