@@ -4,7 +4,7 @@ import * as v from "valibot";
 
 import { block } from "../src/schema/fields.ts";
 import { fields } from "../src/schema/index.ts";
-import { createSearchIndex } from "../src/search/index.ts";
+import { createSearchIndex as createIndex } from "../src/search/index.ts";
 import { createMemorySearchBackend } from "../src/search/memory.ts";
 import { createSnippet } from "../src/search/snippet.ts";
 import { extractText } from "../src/search/text.ts";
@@ -200,6 +200,19 @@ function createFakeBackend(initialRevision?: string) {
 }
 
 const query = { query: "x", page: 1, perPage: 10 };
+
+function createSearchIndex(
+	params: Omit<Parameters<typeof createIndex>[0], "onError"> & {
+		onError?: (error: unknown) => void;
+	},
+) {
+	return createIndex({
+		onError(error) {
+			throw error;
+		},
+		...params,
+	});
+}
 
 test("the index rebuilds when the revision changes, or when marked stale - and not otherwise", async () => {
 	const { backend, builds } = createFakeBackend();

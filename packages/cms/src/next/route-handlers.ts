@@ -89,10 +89,6 @@ export function createRouteHandlers(
 
 				return Promise.resolve();
 			},
-			logError(message) {
-				// oxlint-disable-next-line no-console
-				console.error(message);
-			},
 		});
 
 		isDone = true;

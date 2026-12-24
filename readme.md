@@ -42,6 +42,12 @@ adapters, see `.env.example` in each of them. They use the built library, so run
 
 The [validate workflow](.github/workflows/validate.yaml) runs `bun run validate` on every pull request.
 
+### Errors
+
+- Use a named error, i.e. a `TaggedError`, if a caller might handle it. Return it as a `Result` if it is an expected
+  outcome, e.g. a conflict.
+- Use a plain `Error`, with a message which says what to change, for mistakes in the setup, and for bugs.
+
 ## Releases
 
 Versioning and changelogs are managed with [changesets](https://github.com/changesets/changesets).

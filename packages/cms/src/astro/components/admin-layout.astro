@@ -38,14 +38,14 @@ const currentRoute = getCurrentRoute(navigation.sections, Astro.url.pathname);
 	</head>
 	<body>
 		{session == null ? (
-			<main class="min-h-dvh w-full bg-muted px-4 py-8 sm:px-6">
+			<main class="cms:min-h-dvh cms:w-full cms:bg-muted cms:px-4 cms:py-8 cms:sm:px-6">
 				<slot />
 			</main>
 		) : (
-			<div class="flex min-h-dvh flex-col md:flex-row">
+			<div class="cms:flex cms:min-h-dvh cms:flex-col cms:md:flex-row">
 				<AdminNavigation client:load {...navigation} currentRoute={currentRoute} />
-				<main class="w-full min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10">
-					<div class="mx-auto max-w-5xl">
+				<main class="cms:w-full cms:min-w-0 cms:flex-1 cms:px-4 cms:py-8 cms:sm:px-6 cms:lg:px-10">
+					<div class="cms:mx-auto cms:max-w-5xl">
 						<slot />
 					</div>
 				</main>

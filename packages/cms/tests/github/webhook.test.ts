@@ -5,6 +5,7 @@ import { collection, defineConfig, fields } from "../../src/schema/index.ts";
 import { createGitHubClient, createStaticTokenProvider } from "../../src/storage/github/client.ts";
 import { createGitHubStorage } from "../../src/storage/github/storage.ts";
 import { handlePushEvent, parsePushEvent, verifySignature } from "../../src/webhooks/github.ts";
+import { createTestLogger } from "../helpers.ts";
 import { createFakeGitHub } from "./fake-github.ts";
 
 const config = defineConfig({
@@ -106,6 +107,7 @@ describe("push event", () => {
 	});
 
 	test("invalidates everything if the previous revision is unknown", async () => {
+		const { logger, logs } = createTestLogger();
 		const { github, invalidate, storage } = setup();
 		const after = github.push("main", { "content/news/c/index.json": "{}" });
 
@@ -126,8 +128,10 @@ describe("push event", () => {
 				event: { ref: "refs/heads/main", before: "f".repeat(40), after },
 				invalidate,
 				repeatAfter: 0,
+				logger,
 			}),
 		).toEqual(["cms"]);
+		expect(logs).toMatchObject([{ level: "warn" }]);
 	});
 
 	test("ignores pushes to other branches, and branch deletions", async () => {

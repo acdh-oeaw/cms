@@ -1,6 +1,7 @@
 import { type Auth, type AuthOptions, createAuth } from "./auth/sessions.ts";
 import { cacheTags, getInvalidationTags, invalidateWithRepeat } from "./cache.ts";
 import { type Draft, type Drafts, createDrafts } from "./drafts.ts";
+import { type Logger, getLogger } from "./logger.ts";
 import type { AssetStorage } from "./media/assets.ts";
 import { type MediaEntryData, isRasterImage, mediaCollectionName } from "./media/collection.ts";
 import type { ImageOptions, ImageService, ImageSource } from "./media/images.ts";
@@ -10,8 +11,9 @@ import { createSharpImageService } from "./media/transform.ts";
 import { type Reader, createReader } from "./reader.ts";
 import type { InvalidateTags } from "./request.ts";
 import type { Config } from "./schema/config.ts";
-import type { SearchIndex } from "./search/index.ts";
-import type { ContentStorage } from "./storage/types.ts";
+import { type SearchIndex, type SearchOptions, createSearchIndex } from "./search/index.ts";
+import type { SearchQuery, SearchResults } from "./search/types.ts";
+import { type ContentStorage, publishedRef, resolveRef } from "./storage/types.ts";
 import type { ContentWebhook } from "./webhooks/types.ts";
 
 export interface AssetsOptions {
@@ -36,12 +38,14 @@ export interface CmsOptions<TConfig extends Config> {
 	auth: AuthOptions | (() => AuthOptions);
 	/** How images are resized and converted. Defaults to `createSharpImageService()`. */
 	images?: ImageService;
-	/** Kept up to date when content changes. Querying it is up to the site. */
-	search?: SearchIndex;
+	/** Site search, see `cms.search()`. The index is kept up to date when content changes. */
+	search?: SearchOptions<TConfig>;
 	/** By name, served at `/api/webhooks/<name>`. */
 	webhooks?: Readonly<Record<string, ContentWebhook>>;
 	/** In bytes, 20mb by default. The server's limit for request bodies must not be lower. */
 	maxUploadSize?: number;
+	/** For problems which are not shown to anyone in detail. Defaults to the framework's, or `console`. */
+	logger?: Logger;
 }
 
 type MediaReference = Pick<MediaEntryData, "contentType" | "key" | "storage" | "width">;
@@ -56,6 +60,8 @@ export interface Cms<TConfig extends Config = Config> {
 	readonly images: ImageService;
 	readonly webhooks: Readonly<Record<string, ContentWebhook>>;
 	readonly maxUploadSize: number;
+	/** Only if one was passed, see `getLogger()`. */
+	readonly logger?: Logger;
 	getAuth: () => Auth;
 	getMedia: () => MediaService;
 	/**
@@ -79,6 +85,8 @@ export interface Cms<TConfig extends Config = Config> {
 		widths: ReadonlyArray<number>,
 		options?: Omit<ImageOptions, "width">,
 	) => string | undefined;
+	/** Searches published content, for a page of the site. Fails if there is no `search` option. */
+	search: (query: SearchQuery) => Promise<SearchResults>;
 	/** After content was changed elsewhere: brings the search index up to date, in the background. */
 	onChange: () => void;
 	/** After the files at `paths` were changed: invalidates what was cached from them, and calls `onChange()`. */
@@ -98,9 +106,9 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		baseUrl,
 		storage,
 		images = createSharpImageService(),
-		search,
 		webhooks = {},
 		maxUploadSize = 20 * 1024 * 1024,
+		logger,
 	} = options;
 
 	const mediaCollection = config.collections[mediaCollectionName];
@@ -169,17 +177,31 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		return { url, source: asset.getSourceUrl(data.key, new URL(url, baseUrl).href) };
 	}
 
+	function logSearchError(error: unknown): void {
+		getLogger({ logger }).error("Rebuilding the search index failed.", error);
+	}
+
+	function createIndex(params: SearchOptions<TConfig>): SearchIndex {
+		const { backend, loadDocuments, alwaysStale } = params;
+
+		return createSearchIndex({
+			backend,
+			alwaysStale,
+			getRevision: () => resolveRef(storage, publishedRef),
+			loadDocuments: (revision) => loadDocuments(createReader({ config, storage, revision })),
+			onError: logSearchError,
+		});
+	}
+
+	const searchIndex = options.search != null ? createIndex(options.search) : undefined;
+
 	function onChange(): void {
-		if (search == null) {
+		if (searchIndex == null) {
 			return;
 		}
 
-		search.markStale();
-
-		search.sync().catch((error: unknown) => {
-			// oxlint-disable-next-line no-console
-			console.error("Rebuilding the search index failed:", error);
-		});
+		searchIndex.markStale();
+		searchIndex.sync().catch(logSearchError);
 	}
 
 	return {
@@ -191,6 +213,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		images,
 		webhooks,
 		maxUploadSize,
+		logger,
 		getAuth,
 
 		/** Created on first use, since upload tokens need the auth secret. */
@@ -265,6 +288,16 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 				.join(", ");
 		},
 
+		search(query) {
+			if (searchIndex == null) {
+				return Promise.reject(
+					new Error("Search is not configured, pass a `search` option to `createCms()`."),
+				);
+			}
+
+			return searchIndex.search(query);
+		},
+
 		onChange,
 
 		/**
@@ -274,7 +307,11 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		async invalidate(invalidate, paths) {
 			onChange();
 
-			await invalidateWithRepeat({ invalidate, tags: getInvalidationTags(config, paths) });
+			await invalidateWithRepeat({
+				invalidate,
+				tags: getInvalidationTags(config, paths),
+				logger: getLogger({ logger }),
+			});
 		},
 	};
 }

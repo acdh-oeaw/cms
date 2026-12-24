@@ -7,6 +7,7 @@ export type { AuthProvider, Authorizer, Identity, Role } from "./auth/types.ts";
 export { cacheTags, getInvalidationTags } from "./cache.ts";
 export { type AssetsOptions, type Cms, type CmsOptions, createCms } from "./cms.ts";
 export type { Draft, Drafts, EntryVersions, ReviewRequest } from "./drafts.ts";
+export type { Logger } from "./logger.ts";
 export type { AssetStorage } from "./media/assets.ts";
 export { type MediaEntryData, isRasterImage, mediaCollectionName } from "./media/collection.ts";
 export type { ImageLoader, ImageOptions, ImageService, ImageSource } from "./media/images.ts";
@@ -20,7 +21,6 @@ export {
 	type LocalizedReader,
 	type LocalizedSingleton,
 	type Reader,
-	RefNotFoundError,
 	type SingletonData,
 	type Translated,
 	type TranslatedCollectionEntry,
@@ -35,6 +35,7 @@ export {
 	type ContentStorage,
 	RateLimitError,
 	type Ref,
+	RefNotFoundError,
 	type Revision,
 	publishedRef,
 } from "./storage/types.ts";

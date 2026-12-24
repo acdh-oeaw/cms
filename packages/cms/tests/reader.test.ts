@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import { Result } from "better-result";
 
-import { ContentValidationError, RefNotFoundError, createReader } from "../src/reader.ts";
+import { ContentValidationError, createReader } from "../src/reader.ts";
+import { RefNotFoundError } from "../src/storage/types.ts";
 import { collection, defineConfig, fields, optional, singleton } from "../src/schema/index.ts";
 import type { ContentStorage } from "../src/storage/types.ts";
 import { getRejection } from "./helpers.ts";

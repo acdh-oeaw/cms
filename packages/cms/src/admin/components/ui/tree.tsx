@@ -10,8 +10,9 @@ import {
 	Tree as TreePrimitive,
 	type TreeProps,
 } from "react-aria-components/Tree";
-import { twJoin, twMerge } from "tailwind-merge";
+import { twJoin } from "tailwind-merge";
 
+import { twMerge } from "./class-names.ts";
 import { Checkbox, CheckboxField } from "./checkbox.tsx";
 import { cx } from "./primitive.ts";
 
@@ -24,15 +25,15 @@ const TreeIndicator = ({
 		slot="chevron"
 		isDisabled={values.isDisabled}
 		className={twJoin(
-			"shrink-0 content-center text-muted-fg hover:text-fg",
-			values.isExpanded && "text-fg",
+			"cms:shrink-0 cms:content-center cms:text-muted-fg cms:hover:text-fg",
+			values.isExpanded && "cms:text-fg",
 		)}
 	>
 		<ChevronRightIcon
 			data-slot="chevron"
 			className={twJoin(
-				"transition-transform duration-200 ease-in-out block-5 inline-5 sm:block-4 sm:inline-4",
-				values.isExpanded && "rotate-90",
+				"cms:transition-transform cms:duration-200 cms:ease-in-out cms:block-5 cms:inline-5 cms:sm:block-4 cms:sm:inline-4",
+				values.isExpanded && "cms:rotate-90",
 			)}
 		/>
 	</Button>
@@ -42,8 +43,8 @@ const Tree = <T extends object>({ className, ...props }: TreeProps<T>): ReactNod
 	<TreePrimitive
 		className={cx(
 			twJoin(
-				"flex cursor-default flex-col gap-y-2 overflow-auto outline-hidden forced-color-adjust-none",
-				"[--tree-active-bg:var(--color-primary-subtle)] [--tree-active-fg:var(--color-primary-subtle-fg)]",
+				"cms:flex cms:cursor-default cms:flex-col cms:gap-y-2 cms:overflow-auto cms:outline-hidden cms:forced-color-adjust-none",
+				"cms:[--tree-active-bg:var(--cms-color-primary-subtle)] cms:[--tree-active-fg:var(--cms-color-primary-subtle-fg)]",
 			),
 			className,
 		)}
@@ -55,14 +56,14 @@ const TreeItem = <T extends object>({ className, ...props }: TreeItemProps<T>): 
 	<TreeItemPrimitive
 		className={cx(
 			[
-				"shrink-0 rounded-lg px-2 py-1.5 pe-2",
-				"group/tree-item relative flex rounded-lg select-none focus:outline-hidden",
-				"focus:bg-(--tree-active-bg) focus:text-(--tree-active-fg) focus:**:[.text-muted-fg]:text-(--tree-active-fg)",
-				"**:data-[slot=avatar]:block-6 **:data-[slot=avatar]:inline-6 **:data-[slot=avatar]:*:block-6 **:data-[slot=avatar]:*:inline-6 sm:**:data-[slot=avatar]:block-5 sm:**:data-[slot=avatar]:inline-5 sm:**:data-[slot=avatar]:*:block-5 sm:**:data-[slot=avatar]:*:inline-5",
-				"**:[svg]:shrink-0 **:[svg]:block-5 **:[svg]:inline-5 sm:**:[svg]:block-4 sm:**:[svg]:inline-4",
-				"**:[svg:not([data-slot=check-indicator]):not([data-slot=chevron])]:me-1",
-				"disabled:opacity-50",
-				"href" in props ? "cursor-pointer" : "cursor-default",
+				"cms:shrink-0 cms:rounded-lg cms:px-2 cms:py-1.5 cms:pe-2",
+				"cms:group/tree-item cms:relative cms:flex cms:rounded-lg cms:select-none cms:focus:outline-hidden",
+				"cms:focus:bg-(--tree-active-bg) cms:focus:text-(--tree-active-fg) cms:focus:**:[[class~='cms:text-muted-fg']]:text-(--tree-active-fg)",
+				"cms:**:data-[slot=avatar]:block-6 cms:**:data-[slot=avatar]:inline-6 cms:**:data-[slot=avatar]:*:block-6 cms:**:data-[slot=avatar]:*:inline-6 cms:sm:**:data-[slot=avatar]:block-5 cms:sm:**:data-[slot=avatar]:inline-5 cms:sm:**:data-[slot=avatar]:*:block-5 cms:sm:**:data-[slot=avatar]:*:inline-5",
+				"cms:**:[svg]:shrink-0 cms:**:[svg]:block-5 cms:**:[svg]:inline-5 cms:sm:**:[svg]:block-4 cms:sm:**:[svg]:inline-4",
+				"cms:**:[svg:not([data-slot=check-indicator]):not([data-slot=chevron])]:me-1",
+				"cms:disabled:opacity-50",
+				"href" in props ? "cms:cursor-pointer" : "cms:cursor-default",
 			],
 			className,
 		)}
@@ -79,20 +80,20 @@ const TreeContent = ({ className, children, ...props }: TreeContentProps): React
 		{(values) => (
 			<div
 				className={twMerge(
-					"relative flex items-center gap-x-1 truncate text-sm/6 inline-full min-inline-0",
+					"cms:relative cms:flex cms:items-center cms:gap-x-1 cms:truncate cms:text-sm/6 cms:inline-full cms:min-inline-0",
 					className,
 				)}
 			>
-				{values.allowsDragging === true && <Button className="sr-only" slot="drag" />}
+				{values.allowsDragging === true && <Button className="cms:sr-only" slot="drag" />}
 				{values.selectionMode === "multiple" && values.selectionBehavior === "toggle" && (
-					<CheckboxField className="gap-x-0" slot="selection">
-						<Checkbox className="col-span-1" />
+					<CheckboxField className="cms:gap-x-0" slot="selection">
+						<Checkbox className="cms:col-span-1" />
 					</CheckboxField>
 				)}
 				<div
 					className={twJoin(
-						"relative shrink-0 inline-[calc(calc(var(--tree-item-level)-1)*(--spacing(5)))]",
-						"before:absolute before:inset-0 before:-ms-1 before:bg-[repeating-linear-gradient(to_right,transparent_0,transparent_calc(var(--tree-item-level)-1px),var(--border)_calc(var(--tree-item-level)-1px),var(--border)_calc(var(--tree-item-level)))]",
+						"cms:relative cms:shrink-0 cms:inline-[calc(calc(var(--tree-item-level)-1)*(--spacing(5)))]",
+						"cms:before:absolute cms:before:inset-0 cms:before:-ms-1 cms:before:bg-[repeating-linear-gradient(to_right,transparent_0,transparent_calc(var(--tree-item-level)-1px),var(--border)_calc(var(--tree-item-level)-1px),var(--border)_calc(var(--tree-item-level)))]",
 					)}
 				/>
 				{values.hasChildItems ? (
@@ -103,7 +104,7 @@ const TreeContent = ({ className, children, ...props }: TreeContentProps): React
 						}}
 					/>
 				) : (
-					<span aria-hidden className="block shrink-0 inline-5" />
+					<span aria-hidden className="cms:block cms:shrink-0 cms:inline-5" />
 				)}
 				{typeof children === "function" ? children(values) : children}
 			</div>

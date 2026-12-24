@@ -34,7 +34,7 @@ export function DatePicker<T extends DateValue>({
 	return (
 		<DatePickerPrimitive
 			data-slot="control"
-			className={cx(fieldStyles({ className: "group" }), className)}
+			className={cx(fieldStyles({ className: "cms:group" }), className)}
 			{...props}
 		>
 			{(values) => (
@@ -64,7 +64,7 @@ export function DatePickerOverlay({
 
 	return isMobile ? (
 		<ModalContent closeButton={false}>
-			<div className="flex justify-center p-6">
+			<div className="cms:flex cms:justify-center cms:p-6">
 				{range === true ? (
 					<RangeCalendar pageBehavior={pageBehavior} visibleDuration={visibleDuration} />
 				) : (
@@ -77,8 +77,8 @@ export function DatePickerOverlay({
 			placement={placement}
 			arrow={false}
 			className={twJoin(
-				"flex snap-x justify-center p-4 max-inline-none min-inline-auto sm:p-2 sm:pbs-3 sm:min-inline-66",
-				visibleDuration.months === 1 ? "sm:max-inline-2xs" : "sm:max-inline-none",
+				"cms:flex cms:snap-x cms:justify-center cms:p-4 cms:max-inline-none cms:min-inline-auto cms:sm:p-2 cms:sm:pbs-3 cms:sm:min-inline-66",
+				visibleDuration.months === 1 ? "cms:sm:max-inline-2xs" : "cms:sm:max-inline-none",
 			)}
 			{...props}
 		>
@@ -93,15 +93,15 @@ export function DatePickerOverlay({
 
 export function DatePickerTrigger({ className, ...props }: GroupProps): ReactNode {
 	return (
-		<InputGroup className={cx("*:data-[slot=control]:inline-full", className)} {...props}>
+		<InputGroup className={cx("cms:*:data-[slot=control]:inline-full", className)} {...props}>
 			<DateInput />
 			<Button
 				data-slot="date-picker-trigger"
 				className={twJoin(
-					"touch-target grid place-content-center outline-hidden",
-					"text-muted-fg hover:text-fg focus-visible:text-fg pressed:text-fg",
-					"px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] sm:px-[calc(--spacing(3)-1px)] sm:py-[calc(--spacing(1.5)-1px)]",
-					"*:block-5 *:inline-5 sm:*:block-4 sm:*:inline-4",
+					"cms:touch-target cms:grid cms:place-content-center cms:outline-hidden",
+					"cms:text-muted-fg cms:hover:text-fg cms:focus-visible:text-fg cms:pressed:text-fg",
+					"cms:px-[calc(--spacing(3.5)-1px)] cms:py-[calc(--spacing(2.5)-1px)] cms:sm:px-[calc(--spacing(3)-1px)] cms:sm:py-[calc(--spacing(1.5)-1px)]",
+					"cms:*:block-5 cms:*:inline-5 cms:sm:*:block-4 cms:sm:*:inline-4",
 				)}
 			>
 				<CalendarDaysIcon />

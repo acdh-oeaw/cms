@@ -14,7 +14,13 @@ import type {
 } from "./schema/config.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
 import { getEntryLocales, getFieldValue, getLocales, localize } from "./schema/translations.ts";
-import { type ContentStorage, type Ref, type Revision, publishedRef } from "./storage/types.ts";
+import {
+	type ContentStorage,
+	type Ref,
+	type Revision,
+	publishedRef,
+	resolveRef,
+} from "./storage/types.ts";
 
 export interface Entry<TCollection extends string = string, TData = unknown> {
 	collection: TCollection;
@@ -81,11 +87,6 @@ export class ContentValidationError extends TaggedError("ContentValidationError"
 	readonly revision: Revision;
 }> {}
 
-export class RefNotFoundError extends TaggedError("RefNotFoundError")<{
-	readonly message: string;
-	readonly ref: Ref;
-}> {}
-
 export interface Reader<TConfig extends Config> {
 	/** Returns `undefined` if there is no entry with that id. */
 	entry: <TName extends CollectionName<TConfig>>(
@@ -149,6 +150,8 @@ export function createReader<TConfig extends Config>(params: {
 	storage: ContentStorage;
 	/** Defaults to the published content. */
 	ref?: Ref;
+	/** Read this revision, instead of the one `ref` points to. */
+	revision?: Revision;
 	/** Called with the cache tags of every read, before the read, so that a page is tagged even if it 404s. */
 	onRead?: (tags: Array<string>) => void;
 	/**
@@ -161,16 +164,10 @@ export function createReader<TConfig extends Config>(params: {
 
 	const overlayRevisions = new Map(overlays.map((overlay) => [overlay.path, overlay.revision]));
 
-	let revision: Promise<Revision> | undefined;
+	let revision = params.revision != null ? Promise.resolve(params.revision) : undefined;
 
 	function getRevision(): Promise<Revision> {
-		revision ??= storage.resolve(ref).then((resolved) => {
-			if (resolved == null) {
-				throw new RefNotFoundError({ message: `Ref "${ref}" does not exist.`, ref });
-			}
-
-			return resolved;
-		});
+		revision ??= resolveRef(storage, ref);
 
 		return revision;
 	}

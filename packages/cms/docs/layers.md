@@ -40,17 +40,18 @@ export const cms = createCms({
 
 In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
 
-| Layer           | Option     | Interface                    | Included                                                                       |
-| --------------- | ---------- | ---------------------------- | ------------------------------------------------------------------------------ |
-| Content storage | `storage`  | `ContentStorage`             | `./storage/github`, `./storage/filesystem` (for development)                   |
-| Asset storage   | `assets`   | `AssetStorage`               | `./assets/repository` (default: next to the content), `./assets/s3`            |
-| Auth            | `auth`     | `AuthProvider`, `Authorizer` | `./auth/github`, `./auth/development`, and authorizers in `./auth`             |
-| Images          | `images`   | `ImageService`               | `./images/sharp` (default), `./images/imgproxy`                                |
-| Site search     | `search`   | `SearchBackend`              | `./search/memory`, `./search/typesense`, to be used with `createSearchIndex()` |
-| Webhooks        | `webhooks` | `ContentWebhook`             | `./webhooks/github`, served at `/api/webhooks/<name>`                          |
+| Layer           | Option     | Interface                    | Included                                                            |
+| --------------- | ---------- | ---------------------------- | ------------------------------------------------------------------- |
+| Content storage | `storage`  | `ContentStorage`             | `./storage/github`, `./storage/filesystem` (for development)        |
+| Asset storage   | `assets`   | `AssetStorage`               | `./assets/repository` (default: next to the content), `./assets/s3` |
+| Auth            | `auth`     | `AuthProvider`, `Authorizer` | `./auth/github`, `./auth/development`, and authorizers in `./auth`  |
+| Images          | `images`   | `ImageService`               | `./images/sharp` (default), `./images/imgproxy`                     |
+| Site search     | `search`   | `SearchBackend`              | `./search/memory`, `./search/typesense`                             |
+| Webhooks        | `webhooks` | `ContentWebhook`             | `./webhooks/github`, served at `/api/webhooks/<name>`               |
 
 - **Content storage** versions JSON documents and files: named refs point to immutable revisions, and commits detect
-  conflicts. Throw a `RateLimitError` when the backend asks to slow down, so that editors are told when to try again.
+  conflicts. Throw a `RateLimitError` when the backend asks to slow down, so that editors are told when to try again,
+  and a `RefNotFoundError` for commits to a ref which does not exist.
 - **Asset storage**: media entries record the name of the storage which holds their file. To switch, add the new storage,
   set `uploadTo`, and keep the old one in `storages`, so that existing files are still served.
   `createS3AssetStorage()` takes a `Bun.S3Client`, or any object with the same few methods.
@@ -61,13 +62,66 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
 - **Webhooks** announce changes which were not made in the admin UI. With GitHub storage, add `createGitHubWebhook()` for
   push events. Otherwise, pages stay outdated after a push, until their cache expires.
 
+## Search
+
+Pass a backend, and a function which returns everything that can be found on the site:
+
+```ts
+import { extractText } from "@acdh-oeaw/cms/search";
+import { createMemorySearchBackend } from "@acdh-oeaw/cms/search/memory";
+
+createCms({
+	// ...
+	search: {
+		backend: createMemorySearchBackend(),
+		async loadDocuments(reader) {
+			const news = await reader.list("news");
+
+			return news.map(({ id, data }) => ({
+				id: `news:${id}`,
+				type: "news",
+				title: data.title,
+				text: extractText(config.collections.news.fields, { ...data, title: undefined }),
+				url: `/news/${id}`,
+			}));
+		},
+	},
+});
+```
+
+Then search with `cms.search({ query, page: 1, perPage: 10 })`, with a `query` which is trimmed, and not empty.
+
+- The index is rebuilt as a whole when content is published. Only read content with the `reader` which is passed to
+  `loadDocuments()`: everything then comes from the same revision.
+- If a rebuild fails, searches use the previous index, and the error is [logged](#logging).
+- For content in several languages, see [translations](content.md#translations).
+- A backend of your own, i.e. a `SearchBackend`, only needs to replace all documents at once, remember their revision, and
+  search them.
+
+## Logging
+
+Problems which are not shown to anyone in detail, e.g. why a sign-in failed, are logged with `console` - or with Astro's
+logger, for requests in Astro. To use your own for all of them, pass an object with two methods as `logger`, e.g. for
+pino:
+
+```ts
+const logger: Logger = {
+	error: (message, error) => log.error({ err: error }, message),
+	warn: (message, error) => log.warn({ err: error }, message),
+};
+
+createCms({ logger /* ... */ });
+```
+
+- Errors which are thrown to the framework, e.g. when a page cannot be rendered, are not logged here too.
+
 ## Look out for
 
 - The filesystem storage has no versions, and writes to the working directory. Use it for development only, or with a
   persistent disk and a single instance.
 - The memory search backend, and the caches of Astro and Next.js by default, are separate for each instance: with more
   than one, use Typesense, and a shared cache.
-- Search is updated when content is published, but querying it is up to the site. Do not cache pages with results.
+- Do not cache pages with search results.
 
 ## Redirects
 
@@ -81,7 +135,8 @@ The core - `createCms()`, all layers, and the API - does not depend on a framewo
 not passed to `createCms()`, but calls it. One for another framework provides these parts:
 
 - **API**: `createApiHandler(cms)` returns a function which handles all requests below `apiPaths`, and guards itself. It
-  gets a standard `Request`, and access to cookies and the cache, see `RequestContext`, and returns a `Response`.
+  gets a standard `Request`, access to cookies and the cache, and optionally a logger, see `RequestContext`, and returns
+  a `Response`.
 - **Content**: `cms.createReader({ onRead })` calls `onRead` with the tags to add to whatever is cached, and
   `cms.createPreviewReader(drafts)` reads drafts, whose results must never be cached.
 - **Admin UI**: pages load their data with the functions in `src/admin/pages.ts`, and render it with the React components

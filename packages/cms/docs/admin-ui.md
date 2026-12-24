@@ -29,8 +29,7 @@ import { Badge, LinkButton, PageHeader, Table } from "@acdh-oeaw/cms/admin/compo
 
 ## Styles
 
-For layouts, write CSS, e.g. a CSS module. **Do not use the Tailwind classes of the admin UI**: its stylesheet only has the
-ones it needs itself, which change between versions.
+For layouts, write CSS, e.g. a CSS module, or [use Tailwind](#tailwind).
 
 ```css
 .grid {
@@ -59,7 +58,30 @@ These custom properties are available on all admin pages, and follow `--palette-
 | `--primary-subtle`, `--success-subtle`, … and `--…-subtle-fg` | tinted backgrounds, and coloured text, which is also readable on white |
 | `--radius`                                                    | rounded corners of boxes                                               |
 
-Other custom properties, and the names of classes, are internal.
+Other custom properties, and classes which start with `cms:`, are internal.
+
+### Tailwind
+
+All classes of the admin UI start with `cms:`, so Tailwind 4 can be used without a prefix on pages of your own. Add a
+stylesheet for them, with the theme of the admin UI:
+
+```css
+/* src/styles/admin.css */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "@acdh-oeaw/cms/admin/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/** Only the admin pages of the app. */
+@source "../app/(admin)";
+```
+
+- Load it on admin pages only, after the stylesheet of the admin UI: with the `styles` option in Astro, or in the admin
+  layout in Next.js.
+- Do not import `tailwindcss` as a whole: the admin UI already has its base styles.
+- Of Tailwind's colours, only those of the admin UI exist, e.g. `bg-card`, `text-muted-fg`, or `border-border`.
+- Classes passed to components of the admin UI, e.g. `<Card className="p-8">`, override their own.
 
 ## Access
 

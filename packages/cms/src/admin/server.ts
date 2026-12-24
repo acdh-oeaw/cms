@@ -7,7 +7,7 @@ import type { AnyCollection, AnySingleton } from "../schema/config.ts";
 import { type Fields, isReferenceField } from "../schema/fields.ts";
 import { forEachField } from "../schema/index.ts";
 import { getEntryLocales, getFieldValue, isTranslatable } from "../schema/translations.ts";
-import { type Revision, publishedRef } from "../storage/types.ts";
+import { type Revision, publishedRef, resolveRef } from "../storage/types.ts";
 
 /**
  * Server-side helpers for the admin pages. These read raw, unvalidated data - unlike the reader - so that entries which
@@ -44,14 +44,8 @@ export function getSingleton(cms: Cms, name: string | undefined): AnySingleton |
 		: undefined;
 }
 
-export async function getLatestRevision(cms: Cms): Promise<Revision> {
-	const revision = await cms.storage.resolve(publishedRef);
-
-	if (revision == null) {
-		throw new Error(`Ref "${publishedRef}" does not exist.`);
-	}
-
-	return revision;
+export function getLatestRevision(cms: Cms): Promise<Revision> {
+	return resolveRef(cms.storage, publishedRef);
 }
 
 export function getEntryLabel(

@@ -1,6 +1,6 @@
 /**
  * Site search, with interchangeable backends: an in-memory index by default, or an external search engine. The index is
- * always rebuilt as a whole - see `createSearchIndex()` - which keeps backends simple, and is fast enough for the
+ * always rebuilt as a whole - see `SearchOptions` - which keeps backends simple, and is fast enough for the
  * hundreds to low thousands of documents of a typical cms site.
  */
 

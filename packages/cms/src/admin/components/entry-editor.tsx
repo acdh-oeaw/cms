@@ -551,7 +551,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 				}}
 			>
 				<Form
-					className="flex flex-col gap-6"
+					className="cms:flex cms:flex-col cms:gap-6"
 					style={{ "--entry-header-block-size": `${String(headerBlockSize)}px` } as CSSProperties}
 					validationBehavior="aria"
 					onSubmit={(event) => {
@@ -561,28 +561,28 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 				>
 					<div
 						ref={headerRef}
-						className="sticky inset-bs-14 z-20 -mx-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-be border-border bg-bg/95 p-4 backdrop-blur-md sm:-mx-6 sm:px-6 md:inset-bs-0 lg:-mx-10 lg:px-10"
+						className="cms:sticky cms:inset-bs-14 cms:z-20 cms:-mx-4 cms:flex cms:flex-wrap cms:items-end cms:justify-between cms:gap-x-6 cms:gap-y-3 cms:border-be cms:border-border cms:bg-bg/95 cms:p-4 cms:backdrop-blur-md cms:sm:-mx-6 cms:sm:px-6 cms:md:inset-bs-0 cms:lg:-mx-10 cms:lg:px-10"
 					>
-						<div className="flex flex-col gap-1 min-inline-0">
+						<div className="cms:flex cms:flex-col cms:gap-1 cms:min-inline-0">
 							<Link
 								href={backUrl}
-								className="flex items-center gap-1 text-sm/6 font-normal text-muted-fg inline-fit hover:text-fg"
+								className="cms:flex cms:items-center cms:gap-1 cms:text-sm/6 cms:font-normal cms:text-muted-fg cms:inline-fit cms:hover:text-fg"
 							>
-								<ChevronLeft aria-hidden={true} className="block-4 inline-4" />
+								<ChevronLeft aria-hidden={true} className="cms:block-4 cms:inline-4" />
 								{descriptor.label}
 							</Link>
-							<Heading className="truncate">{title}</Heading>
-							<div className="flex flex-wrap items-center gap-2 text-sm/6">
+							<Heading className="cms:truncate">{title}</Heading>
+							<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2 cms:text-sm/6">
 								<Badge intent={state.intent}>{state.label}</Badge>
 								{hasDraft && isReviewRequested && <Badge intent="info">Ready for review</Badge>}
-								<span aria-live="polite" className="text-muted-fg">
+								<span aria-live="polite" className="cms:text-muted-fg">
 									{status.type === "busy" && busyLabels[status.action]}
 									{status.type === "done" && !isDirty && status.message}
 									{status.type !== "busy" && isDirty && "Unsaved changes"}
 								</span>
 							</div>
 						</div>
-						<div className="flex flex-wrap items-center gap-2">
+						<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2">
 							<LanguageMenu
 								onRemove={() => {
 									setConfirm("remove-translation");
@@ -739,8 +739,8 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 
 					{/* Empty for entries which only have translated sections. */}
 					{(isNew || isTranslationMissing || hasOwnFields) && (
-						<Card className="[--gutter:--spacing(4)] sm:[--gutter:--spacing(6)]">
-							<CardContent className="flex flex-col gap-6">
+						<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
+							<CardContent className="cms:flex cms:flex-col cms:gap-6">
 								{isNew && (
 									<TextField
 										value={id}
@@ -754,7 +754,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 											label="Id"
 											description="Used in the url. Derived from the title, unless changed. Cannot be changed later."
 										/>
-										<Input className="font-mono" />
+										<Input className="cms:font-mono" />
 										<FieldError>
 											{id === ""
 												? "Enter an id."
@@ -793,8 +793,8 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 						</Card>
 					)}
 					{descriptor.translatedFields != null && Object.keys(descriptor.fields).length > 0 && (
-						<Card className="[--gutter:--spacing(4)] sm:[--gutter:--spacing(6)]">
-							<CardContent className="flex flex-col gap-6">
+						<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
+							<CardContent className="cms:flex cms:flex-col cms:gap-6">
 								<Heading level={2}>All languages</Heading>
 								<FieldsControl
 									fields={descriptor.fields}

@@ -1,3 +1,4 @@
+import type { Logger } from "./logger.ts";
 import type { Config } from "./schema/config.ts";
 
 /**
@@ -68,8 +69,9 @@ export async function invalidateWithRepeat(params: {
 	invalidate: (tags: Array<string>) => Promise<void>;
 	tags: Array<string>;
 	repeatAfter?: number;
+	logger?: Logger;
 }): Promise<void> {
-	const { invalidate, tags, repeatAfter = defaultRepeatAfter } = params;
+	const { invalidate, tags, repeatAfter = defaultRepeatAfter, logger = console } = params;
 
 	if (tags.length === 0) {
 		return;
@@ -78,8 +80,9 @@ export async function invalidateWithRepeat(params: {
 	await invalidate(tags);
 
 	setTimeout(() => {
-		invalidate(tags).catch(() => {
+		invalidate(tags).catch((error: unknown) => {
 			/** The first invalidation succeeded, so at worst a page stays stale until its `maxAge`. */
+			logger.warn("Invalidating cached pages a second time failed.", error);
 		});
 	}, repeatAfter);
 }

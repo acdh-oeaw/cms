@@ -1,7 +1,21 @@
+import type { Reader } from "../reader.ts";
+import type { Config } from "../schema/config.ts";
+import type { Revision } from "../storage/types.ts";
 import type { SearchBackend, SearchDocument, SearchQuery, SearchResults } from "./types.ts";
 
+export interface SearchOptions<TConfig extends Config = Config> {
+	/** Where the index is held, e.g. `createMemorySearchBackend()`. */
+	backend: SearchBackend;
+	/**
+	 * What can be found on the site: all documents, from published content. Must only read content with `reader`, which
+	 * reads the revision the index is built from.
+	 */
+	loadDocuments: (reader: Reader<TConfig>) => Promise<Array<SearchDocument>>;
+	/** Rebuilds before every search, e.g. in development, where content files may be edited by hand. */
+	alwaysStale?: boolean;
+}
+
 export interface SearchIndex {
-	readonly backend: SearchBackend;
 	/** Rebuilds the index if it is stale, then searches it. */
 	search: (query: SearchQuery) => Promise<SearchResults>;
 	/** E.g. after publishing, when the published revision may not change - as with filesystem storage. */
@@ -18,11 +32,13 @@ export interface SearchIndex {
 export function createSearchIndex(params: {
 	backend: SearchBackend;
 	/** The current published revision. */
-	getRevision: () => Promise<string>;
-	loadDocuments: () => Promise<Array<SearchDocument>>;
-	/** Rebuilds before every search, e.g. in development, where content files may be edited by hand. */
+	getRevision: () => Promise<Revision>;
+	/** Must read content from this revision. */
+	loadDocuments: (revision: Revision) => Promise<Array<SearchDocument>>;
+	/** See `SearchOptions`. */
 	alwaysStale?: boolean;
-	onError?: (error: unknown) => void;
+	/** When a rebuild failed, and the previous index is still used. */
+	onError: (error: unknown) => void;
 }): SearchIndex {
 	const { backend, getRevision, loadDocuments, alwaysStale = false, onError } = params;
 
@@ -44,7 +60,7 @@ export function createSearchIndex(params: {
 		isStale = false;
 
 		try {
-			await backend.replaceAll({ documents: await loadDocuments(), revision });
+			await backend.replaceAll({ documents: await loadDocuments(revision), revision });
 			indexedRevision = revision;
 		} catch (error) {
 			isStale = true;
@@ -53,7 +69,7 @@ export function createSearchIndex(params: {
 				throw error;
 			}
 
-			onError?.(error);
+			onError(error);
 		}
 	}
 
@@ -66,8 +82,6 @@ export function createSearchIndex(params: {
 	}
 
 	return {
-		backend,
-
 		async search(query) {
 			await sync();
 

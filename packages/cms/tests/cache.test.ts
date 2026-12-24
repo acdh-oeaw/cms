@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { getInvalidationTags } from "../src/cache.ts";
+import { getInvalidationTags, invalidateWithRepeat } from "../src/cache.ts";
+import { createTestLogger } from "./helpers.ts";
 import { collection, defineConfig, fields, singleton } from "../src/schema/index.ts";
 
 const config = defineConfig({
@@ -40,4 +41,23 @@ test("ignores files outside of collections and singletons", () => {
 
 test("files directly in a collection directory only invalidate the collection", () => {
 	expect(getInvalidationTags(config, ["content/news/readme.md"])).toEqual(["cms:collection:news"]);
+});
+
+test("warns when the second invalidation fails", async () => {
+	const { logger, logs } = createTestLogger();
+	const error = new Error("cache is down");
+	let calls = 0;
+
+	await invalidateWithRepeat({
+		invalidate: () => (++calls === 1 ? Promise.resolve() : Promise.reject(error)),
+		tags: ["a"],
+		repeatAfter: 1,
+		logger,
+	});
+	expect(logs).toEqual([]);
+
+	await Bun.sleep(20);
+	expect(logs).toEqual([
+		{ level: "warn", message: "Invalidating cached pages a second time failed.", error },
+	]);
 });

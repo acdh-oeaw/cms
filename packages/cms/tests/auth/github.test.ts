@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 
 import { createGitHubAuthProvider } from "../../src/auth/providers/github.ts";
+import { GitHubApiError } from "../../src/storage/github/client.ts";
+import { getRejection } from "../helpers.ts";
 
 test("builds the authorization url with state and a pkce challenge", async () => {
 	const provider = createGitHubAuthProvider({ clientId: "client", clientSecret: "secret" });
@@ -141,4 +143,22 @@ test("reports failed exchanges, which github sends with status 200", async () =>
 		.catch((error: unknown) => error);
 
 	expect((error as Error).message).toMatch(/bad_verification_code/);
+});
+
+test("reports failed api requests with their status", async () => {
+	const provider = createGitHubAuthProvider({
+		clientId: "client",
+		clientSecret: "secret",
+		fetch: (url) =>
+			Promise.resolve(
+				url.pathname === "/user"
+					? Response.json({ message: "Bad credentials" }, { status: 401 })
+					: Response.json({ access_token: "user-token" }),
+			),
+	});
+
+	const rejection = await getRejection(provider.handleCallback(callback));
+
+	expect(rejection).toBeInstanceOf(GitHubApiError);
+	expect(rejection).toMatchObject({ method: "GET", path: "/user", status: 401 });
 });

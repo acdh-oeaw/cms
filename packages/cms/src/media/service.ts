@@ -9,7 +9,13 @@ import type { Config } from "../schema/config.ts";
 import type { Fields } from "../schema/fields.ts";
 import { collectReferences } from "../schema/references.ts";
 import { slugify } from "../slug.ts";
-import { type Author, type ContentStorage, type Revision, publishedRef } from "../storage/types.ts";
+import {
+	type Author,
+	type ContentStorage,
+	type Revision,
+	publishedRef,
+	resolveRef,
+} from "../storage/types.ts";
 import { type EntryTarget, type WriteError, type WriteResult, createWriter } from "../writer.ts";
 
 export class MediaUploadError extends TaggedError("MediaUploadError")<{
@@ -137,12 +143,7 @@ export function createMediaService(params: {
 	}
 
 	async function findUsages(id: string): Promise<Array<MediaUsage>> {
-		const revision = await storage.resolve(publishedRef);
-
-		if (revision == null) {
-			throw new Error(`Ref "${publishedRef}" does not exist.`);
-		}
-
+		const revision = await resolveRef(storage, publishedRef);
 		const draftList = await drafts.list();
 		const usages: Array<MediaUsage> = [];
 

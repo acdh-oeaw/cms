@@ -39,6 +39,11 @@ export class ConflictError extends TaggedError("ConflictError")<{
 	readonly expectedRevision: Revision;
 }> {}
 
+export class RefNotFoundError extends TaggedError("RefNotFoundError")<{
+	readonly message: string;
+	readonly ref: Ref;
+}> {}
+
 /** The storage's backend is limiting requests, e.g. github's api: requests will fail until `retryAt`. */
 export class RateLimitError extends TaggedError("RateLimitError")<{
 	readonly message: string;
@@ -81,4 +86,18 @@ export interface ContentStorage {
 	 * `undefined` if they have no common history.
 	 */
 	getMergeBase: (a: Revision, b: Revision) => Promise<Revision | undefined>;
+}
+
+/** For refs which must exist, e.g. the one with the published content. */
+export async function resolveRef(
+	storage: Pick<ContentStorage, "resolve">,
+	ref: Ref,
+): Promise<Revision> {
+	const revision = await storage.resolve(ref);
+
+	if (revision == null) {
+		throw new RefNotFoundError({ message: `Ref "${ref}" does not exist.`, ref });
+	}
+
+	return revision;
 }

@@ -1,3 +1,5 @@
+import type { Logger } from "./logger.ts";
+
 /** What the cms needs to know about a request, provided by the adapter for the framework. */
 
 export interface CookieOptions {
@@ -24,8 +26,8 @@ export interface RequestContext {
 	url: URL;
 	cookies: CookieStore;
 	invalidate: InvalidateTags;
-	/** For errors which are not shown to the user in detail. */
-	logError: (message: string) => void;
+	/** The framework's, if it has one. Not used when a `logger` is passed to `createCms()`. */
+	logger?: Logger;
 }
 
 /** Without a body, unlike `Response.redirect()` with mutable headers, and for relative urls. */

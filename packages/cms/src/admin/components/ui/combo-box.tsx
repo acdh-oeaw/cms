@@ -46,7 +46,7 @@ const ComboBoxContent = <T extends object>({
 	<PopoverContent
 		placement={popover?.placement ?? "bottom"}
 		className={cx(
-			"overflow-hidden min-inline-(--trigger-width) *:data-[slot=popover-inner]:overflow-hidden",
+			"cms:overflow-hidden cms:min-inline-(--trigger-width) cms:*:data-[slot=popover-inner]:overflow-hidden",
 			popover?.className,
 		)}
 		{...popover}
@@ -55,7 +55,7 @@ const ComboBoxContent = <T extends object>({
 			layout="stack"
 			orientation="vertical"
 			className={cx(
-				"grid grid-cols-[auto_1fr] flex-col gap-y-1 overflow-y-auto p-1 outline-hidden inline-full max-block-[inherit] *:[[role='group']+[role=group]]:mbs-4 *:[[role='group']+[role=separator]]:mbs-1",
+				"cms:grid cms:grid-cols-[auto_1fr] cms:flex-col cms:gap-y-1 cms:overflow-y-auto cms:p-1 cms:outline-hidden cms:inline-full cms:max-block-[inherit] cms:*:[[role='group']+[role=group]]:mbs-4 cms:*:[[role='group']+[role=separator]]:mbs-1",
 				className,
 			)}
 			items={items}
@@ -69,13 +69,13 @@ const ComboBoxContent = <T extends object>({
 const ComboBoxInput = (props: InputProps): ReactNode => (
 	<span
 		data-slot="control"
-		className="relative isolate block has-[[data-slot=icon]:last-child]:[&_input]:pe-10"
+		className="cms:relative cms:isolate cms:block cms:has-[[data-slot=icon]:last-child]:[&_input]:pe-10"
 	>
 		<Input {...props} />
-		<Button className="absolute inset-e-0 inset-bs-0 grid cursor-default place-content-center block-full inline-11 sm:inline-9">
+		<Button className="cms:absolute cms:inset-e-0 cms:inset-bs-0 cms:grid cms:cursor-default cms:place-content-center cms:block-full cms:inline-11 cms:sm:inline-9">
 			<ChevronsUpDownIcon
 				data-slot="chevron"
-				className="-me-1 text-muted-fg block-5 inline-5 sm:block-4 sm:inline-4"
+				className="cms:-me-1 cms:text-muted-fg cms:block-5 cms:inline-5 cms:sm:block-4 cms:sm:inline-4"
 			/>
 		</Button>
 	</span>
