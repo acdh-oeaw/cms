@@ -37,9 +37,12 @@ export type InferFields<TFields extends Fields> = v.InferOutput<FieldsSchema<TFi
 
 type Simplify<T> = { [K in keyof T]: T[K] } & {};
 
-/** The value of a field in one locale. Only differs from the stored value for fields which contain blocks. */
+/**
+ * The value of a field in one locale. Only differs from the stored value for fields which contain blocks. Optional fields
+ * are handled below: `undefined` is only part of `~localized` because it does not exist at runtime.
+ */
 type LocalizedValue<TField extends Field> = "~localized" extends keyof TField
-	? TField["~localized"]
+	? NonNullable<TField["~localized"]>
 	: v.InferOutput<TField["schema"]>;
 
 /** Like `InferFields`, but with the values of blocks' translated fields in one locale. */
@@ -391,7 +394,7 @@ export interface ArrayField<TItem extends Field = Field> extends Field<
 	v.GenericSchema<Array<v.InferOutput<TItem["schema"]>>>
 > {
 	/** Only exists in types. */
-	readonly "~localized"?: Array<NonNullable<LocalizedValue<TItem>>>;
+	readonly "~localized"?: Array<LocalizedValue<TItem>>;
 	readonly item: TItem;
 }
 

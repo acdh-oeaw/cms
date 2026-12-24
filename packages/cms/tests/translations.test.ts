@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, expectTypeOf, test } from "bun:test";
 
 import * as v from "valibot";
 
@@ -612,4 +612,25 @@ test("reads nested values", () => {
 	expect(getIn(data, ["sections", 0, "data", "title"])).toBe("A");
 	expect(getIn(data, ["sections", 1, "data", "title"])).toBeUndefined();
 	expect(getIn(data, [])).toBe(data);
+});
+
+test("infers required and optional fields in one locale", () => {
+	const news = collection({
+		label: "News",
+		path: "content/news",
+		slug: { from: "title" },
+		fields: {
+			tags: fields.array(fields.text({ label: "Tag" }), { label: "Tags" }),
+			place: fields.object({ label: "Place", fields: { name: fields.text({ label: "Name" }) } }),
+			links: optional(fields.array(fields.url({ label: "Link" }), { label: "Links" })),
+		},
+		translatedFields: { title: fields.text({ label: "Title" }) },
+	});
+
+	type News = InferEntry<typeof news>;
+
+	expectTypeOf<News["tags"]>().toEqualTypeOf<Array<string>>();
+	expectTypeOf<News["place"]>().toEqualTypeOf<{ name: string }>();
+	expectTypeOf<News["links"]>().toEqualTypeOf<Array<string> | undefined>();
+	expectTypeOf<News["title"]>().toEqualTypeOf<string>();
 });
