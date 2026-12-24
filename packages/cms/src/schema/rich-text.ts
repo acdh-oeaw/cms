@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-import type { Block, Blocks, Field } from "./fields.ts";
+import type { Block, Field } from "./fields.ts";
 
 /**
  * Rich text is stored as prosemirror json. Node and mark names follow tiptap's extensions, which the admin editor is
@@ -83,7 +83,10 @@ const SafeHrefSchema = v.pipe(
 	v.regex(safeHrefPattern, "Must be an http(s), mailto, tel, or relative url."),
 );
 
-export interface RichTextField<TBlocks extends Blocks = Blocks> extends Field<
+/** Without translated fields, since the text around them is not the same in all languages either. */
+export type RichTextBlocks = Readonly<Record<string, Block>>;
+
+export interface RichTextField<TBlocks extends RichTextBlocks = RichTextBlocks> extends Field<
 	"richText",
 	v.GenericSchema<RichTextDocument>
 > {
@@ -95,7 +98,7 @@ export interface RichTextField<TBlocks extends Blocks = Blocks> extends Field<
 
 /** Defaults to no blocks, rather than any block - so that the renderer's block components can be checked. */
 // oxlint-disable-next-line typescript/no-generated-empty-object-type
-export function richText<const TBlocks extends Blocks = Record<never, Block>>(params: {
+export function richText<const TBlocks extends RichTextBlocks = Record<never, Block>>(params: {
 	label: string;
 	description?: string;
 	marks?: ReadonlyArray<RichTextMarkType>;
@@ -143,7 +146,7 @@ function createRichTextSchema(params: {
 	marks: ReadonlyArray<RichTextMarkType>;
 	nodes: ReadonlyArray<RichTextNodeType>;
 	headingLevels: ReadonlyArray<HeadingLevel>;
-	blocks: Blocks;
+	blocks: RichTextBlocks;
 }): v.GenericSchema<RichTextDocument> {
 	const { marks, nodes, headingLevels, blocks } = params;
 

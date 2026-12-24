@@ -9,6 +9,21 @@ export function toDotPath(path: Path): string {
 	return path.join(".");
 }
 
+/** The value at `path`, or `undefined` if there is none. */
+export function getIn(target: unknown, path: Path): unknown {
+	let value = target;
+
+	for (const key of path) {
+		if (value == null || typeof value !== "object") {
+			return undefined;
+		}
+
+		value = (value as Record<number | string, unknown>)[key];
+	}
+
+	return value;
+}
+
 /** Returns a copy of `target` with the value at `path` replaced - creating objects along the way as needed. */
 export function setIn(target: unknown, path: Path, value: unknown): unknown {
 	if (path.length === 0) {

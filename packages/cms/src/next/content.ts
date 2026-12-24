@@ -2,11 +2,16 @@ import { cacheTag } from "next/cache.js";
 import { draftMode } from "next/headers.js";
 
 import type { Cms } from "../cms.ts";
-import type { Reader } from "../reader.ts";
-import type { Config } from "../schema/config.ts";
+import type { LocalizedReader, Reader } from "../reader.ts";
+import type { Config, LocaleName } from "../schema/config.ts";
 
 /** More are ignored by next.js, per call. */
 const maxTags = 128;
+
+export interface GetContent<TConfig extends Config> {
+	(options: { locale: LocaleName<TConfig> }): Promise<LocalizedReader<TConfig>>;
+	(options?: { locale?: undefined }): Promise<Reader<TConfig>>;
+}
 
 /**
  * Creates the function which components read content with. Call it in a function or component with `"use cache"`, which is
@@ -14,11 +19,13 @@ const maxTags = 128;
  *
  * In draft mode, it returns drafts instead - next.js does not cache anything then. For content which should not be cached,
  * and in `generateStaticParams()`, use `cms.createReader()`.
+ *
+ * With a `locale`, translated fields have plain values, see `LocalizedReader`.
  */
 export function createGetContent<TConfig extends Config>(
 	cms: Pick<Cms<TConfig>, "createPreviewReader" | "createReader" | "drafts">,
-): () => Promise<Reader<TConfig>> {
-	return async function getContent() {
+): GetContent<TConfig> {
+	async function createReader(): Promise<Reader<TConfig>> {
 		const { isEnabled } = await draftMode();
 
 		if (isEnabled) {
@@ -32,5 +39,17 @@ export function createGetContent<TConfig extends Config>(
 				}
 			},
 		});
-	};
+	}
+
+	async function getContent(
+		options: {
+			locale?: LocaleName<TConfig>;
+		} = {},
+	): Promise<LocalizedReader<TConfig> | Reader<TConfig>> {
+		const reader = await createReader();
+
+		return options.locale != null ? reader.withLocale(options.locale) : reader;
+	}
+
+	return getContent as GetContent<TConfig>;
 }

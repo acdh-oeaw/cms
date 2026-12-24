@@ -2,8 +2,18 @@ import { TaggedError } from "better-result";
 import * as v from "valibot";
 
 import { cacheTags } from "./cache.ts";
-import type { CollectionName, Config, InferEntry, SingletonName } from "./schema/config.ts";
+import type {
+	AnyCollection,
+	CollectionName,
+	Config,
+	InferEntry,
+	InferStoredEntry,
+	InferUntranslatedEntry,
+	LocaleName,
+	SingletonName,
+} from "./schema/config.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
+import { getEntryLocales, getFieldValue, getLocales, localize } from "./schema/translations.ts";
 import { type ContentStorage, type Ref, type Revision, publishedRef } from "./storage/types.ts";
 
 export interface Entry<TCollection extends string = string, TData = unknown> {
@@ -14,13 +24,55 @@ export interface Entry<TCollection extends string = string, TData = unknown> {
 
 export type CollectionEntry<TConfig extends Config, TName extends CollectionName<TConfig>> = Entry<
 	TName,
-	InferEntry<TConfig["collections"][TName]>
+	InferStoredEntry<TConfig["collections"][TName]>
 >;
 
 export type SingletonData<
 	TConfig extends Config,
 	TName extends SingletonName<TConfig>,
-> = InferEntry<TConfig["singletons"][TName]>;
+> = InferStoredEntry<TConfig["singletons"][TName]>;
+
+interface Localized {
+	/** All locales the entry can be shown in, e.g. for links to its translations. */
+	locales: Array<string>;
+}
+
+/** With the values of all fields in the reader's locale. */
+export interface Translated<TData> extends Localized {
+	isTranslated: true;
+	data: TData;
+}
+
+/** The entry exists, but is not translated to the reader's locale. */
+export interface Untranslated<TData> extends Localized {
+	isTranslated: false;
+	/** Only has the fields which are not translated. */
+	data: TData;
+}
+
+export type TranslatedCollectionEntry<
+	TConfig extends Config,
+	TName extends CollectionName<TConfig>,
+> = Translated<InferEntry<TConfig["collections"][TName]>> & {
+	collection: TName;
+	id: string;
+};
+
+/** Check `isTranslated` to decide between a fallback, and a 404. Always true for collections without translated fields. */
+export type LocalizedCollectionEntry<
+	TConfig extends Config,
+	TName extends CollectionName<TConfig>,
+> =
+	| TranslatedCollectionEntry<TConfig, TName>
+	| (Untranslated<InferUntranslatedEntry<TConfig["collections"][TName]>> & {
+			collection: TName;
+			id: string;
+	  });
+
+/** See `LocalizedCollectionEntry`. */
+export type LocalizedSingleton<TConfig extends Config, TName extends SingletonName<TConfig>> =
+	| Translated<InferEntry<TConfig["singletons"][TName]>>
+	| Untranslated<InferUntranslatedEntry<TConfig["singletons"][TName]>>;
 
 /** Content in the repository does not match the schema, e.g. after a manual edit, or a schema change. */
 export class ContentValidationError extends TaggedError("ContentValidationError")<{
@@ -53,6 +105,39 @@ export interface Reader<TConfig extends Config> {
 	singleton: <TName extends SingletonName<TConfig>>(
 		name: TName,
 	) => Promise<SingletonData<TConfig, TName> | undefined>;
+	/** Reads the same content in one locale, i.e. with plain values for translated fields. */
+	withLocale: <TLocale extends LocaleName<TConfig>>(locale: TLocale) => LocalizedReader<TConfig>;
+}
+
+/** Like `Reader`, but with the values of translated fields in one locale, instead of the `translations` to all. */
+export interface LocalizedReader<TConfig extends Config> {
+	/** Returns `undefined` if there is no entry with that id - in any locale. */
+	entry: <TName extends CollectionName<TConfig>>(
+		name: TName,
+		id: string,
+	) => Promise<LocalizedCollectionEntry<TConfig, TName> | undefined>;
+	/** Resolves references, in the order of `ids`. Skips entries which are not translated, unless asked to include them. */
+	entries<TName extends CollectionName<TConfig>>(
+		name: TName,
+		ids: ReadonlyArray<string>,
+		options: { includeUntranslated: true },
+	): Promise<Array<LocalizedCollectionEntry<TConfig, TName>>>;
+	entries<TName extends CollectionName<TConfig>>(
+		name: TName,
+		ids: ReadonlyArray<string>,
+	): Promise<Array<TranslatedCollectionEntry<TConfig, TName>>>;
+	/** Returns all entries, in order. Skips entries which are not translated, unless asked to include them. */
+	list<TName extends CollectionName<TConfig>>(
+		name: TName,
+		options: { includeUntranslated: true },
+	): Promise<Array<LocalizedCollectionEntry<TConfig, TName>>>;
+	list<TName extends CollectionName<TConfig>>(
+		name: TName,
+	): Promise<Array<TranslatedCollectionEntry<TConfig, TName>>>;
+	/** Unlike with `Reader`, not the data itself. Returns `undefined` if the singleton has not been created yet. */
+	singleton: <TName extends SingletonName<TConfig>>(
+		name: TName,
+	) => Promise<LocalizedSingleton<TConfig, TName> | undefined>;
 }
 
 /**
@@ -130,10 +215,10 @@ export function createReader<TConfig extends Config>(params: {
 			return undefined;
 		}
 
-		return { collection: name, id, data: data as InferEntry<TConfig["collections"][TName]> };
+		return { collection: name, id, data: data as InferStoredEntry<TConfig["collections"][TName]> };
 	}
 
-	return {
+	const reader: Reader<TConfig> = {
 		async entry<TName extends CollectionName<TConfig>>(
 			name: TName,
 			id: string,
@@ -171,23 +256,9 @@ export function createReader<TConfig extends Config>(params: {
 				(entry) => entry !== undefined,
 			);
 
-			const { sort } = collection;
-
-			if (sort != null) {
-				const direction = sort.direction === "asc" ? 1 : -1;
-
-				entries.sort((a, b) => {
-					const order = compare(
-						(a.data as Record<string, unknown>)[sort.field],
-						(b.data as Record<string, unknown>)[sort.field],
-						direction,
-					);
-
-					return order === 0 ? a.id.localeCompare(b.id) : order;
-				});
-			}
-
-			return entries;
+			return sortEntries(collection, entries, (data, field) =>
+				getFieldValue(collection, data, field),
+			);
 		},
 
 		async singleton<TName extends SingletonName<TConfig>>(
@@ -199,11 +270,136 @@ export function createReader<TConfig extends Config>(params: {
 
 			return readAndParse(singleton.schema, singleton.path);
 		},
+
+		withLocale(locale) {
+			return createLocalizedReader(config, reader, locale);
+		},
 	};
+
+	return reader;
+}
+
+function createLocalizedReader<TConfig extends Config>(
+	config: TConfig,
+	reader: Reader<TConfig>,
+	locale: string,
+): LocalizedReader<TConfig> {
+	/** Locales often come from urls, which have to be checked before - this would otherwise look like missing content. */
+	if (!Object.hasOwn(config.locales, locale)) {
+		throw new Error(
+			`Unknown locale "${locale}". Configured are: ${getLocales(config).join(", ") || "none"}.`,
+		);
+	}
+
+	type Item = TranslatedCollectionEntry<TConfig, CollectionName<TConfig>>;
+
+	function localizeData(
+		descriptor: Parameters<typeof localize>[0],
+		data: unknown,
+	): { isTranslated: boolean; locales: Array<string>; data: unknown } {
+		const locales = getEntryLocales(config, descriptor, data);
+
+		return {
+			isTranslated: locales.includes(locale),
+			locales,
+			data: localize(descriptor, data, locale),
+		};
+	}
+
+	function localizeEntry(entry: Entry): Item {
+		const { collection, id, data } = entry;
+
+		return {
+			collection,
+			id,
+			...localizeData(config.collections[collection]!, data),
+		} as unknown as Item;
+	}
+
+	function localizeEntries(
+		entries: ReadonlyArray<Entry>,
+		options: { includeUntranslated?: boolean } = {},
+	): Array<Item> {
+		const items = entries.map(localizeEntry);
+
+		return options.includeUntranslated === true ? items : items.filter((item) => item.isTranslated);
+	}
+
+	return {
+		async entry(name: CollectionName<TConfig>, id: string) {
+			const entry = await reader.entry(name, id);
+
+			return entry != null ? localizeEntry(entry) : undefined;
+		},
+
+		async entries(
+			name: CollectionName<TConfig>,
+			ids: ReadonlyArray<string>,
+			options?: { includeUntranslated?: boolean },
+		) {
+			return localizeEntries(await reader.entries(name, ids), options);
+		},
+
+		async list(name: CollectionName<TConfig>, options?: { includeUntranslated?: boolean }) {
+			const items = localizeEntries(await reader.list(name), options);
+
+			/** Again, by the values in this locale. */
+			return sortEntries(
+				config.collections[name]!,
+				items,
+				(data, field) => (data as Record<string, unknown>)[field],
+				locale,
+			);
+		},
+
+		async singleton(name: SingletonName<TConfig>) {
+			const singleton = config.singletons[name]!;
+			const data: unknown = await reader.singleton(name);
+
+			return data !== undefined ? localizeData(singleton, data) : undefined;
+		},
+	} as LocalizedReader<TConfig>;
+}
+
+/** Names of locales are up to the app, so they may not be language tags. */
+function createCollator(locale: string | undefined): Intl.Collator {
+	try {
+		return new Intl.Collator(locale);
+	} catch {
+		return new Intl.Collator();
+	}
+}
+
+/** By the collection's `sort` option, and by id - or as they are, i.e. in the order of the storage, without it. */
+function sortEntries<TEntry extends { id: string; data: unknown }>(
+	collection: AnyCollection,
+	entries: Array<TEntry>,
+	getValue: (data: unknown, field: string) => unknown,
+	locale?: string,
+): Array<TEntry> {
+	const { sort } = collection;
+
+	if (sort == null) {
+		return entries;
+	}
+
+	const direction = sort.direction === "asc" ? 1 : -1;
+	const collator = createCollator(locale);
+
+	return entries.toSorted((a, b) => {
+		const order = compare(
+			getValue(a.data, sort.field),
+			getValue(b.data, sort.field),
+			direction,
+			collator,
+		);
+
+		return order === 0 ? a.id.localeCompare(b.id) : order;
+	});
 }
 
 /** Missing values sort last, regardless of direction. */
-function compare(a: unknown, b: unknown, direction: 1 | -1): number {
+function compare(a: unknown, b: unknown, direction: 1 | -1, collator: Intl.Collator): number {
 	if (a == null || b == null) {
 		return a == null ? (b == null ? 0 : 1) : -1;
 	}
@@ -213,7 +409,7 @@ function compare(a: unknown, b: unknown, direction: 1 | -1): number {
 	}
 
 	if (typeof a === "string" && typeof b === "string") {
-		return a.localeCompare(b) * direction;
+		return collator.compare(a, b) * direction;
 	}
 
 	if (typeof a === "boolean" && typeof b === "boolean") {

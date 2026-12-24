@@ -132,7 +132,11 @@ export function createAdminPage(
 		);
 	}
 
-	async function renderPage(path: ReadonlyArray<string>, session: Session): Promise<ReactNode> {
+	async function renderPage(
+		path: ReadonlyArray<string>,
+		session: Session,
+		searchParams: AdminPageProps["searchParams"],
+	): Promise<ReactNode> {
 		const [section, name, ...rest] = path;
 		const editor = (props: EditorProps): ReactNode => <EntryEditor {...props} />;
 
@@ -163,7 +167,12 @@ export function createAdminPage(
 
 		if (section === "collections" && name != null) {
 			if (rest.length === 0) {
-				return render(loadCollection(cms, name), (props) => <CollectionView {...props} />);
+				const { locale } = await searchParams;
+
+				return render(
+					loadCollection(cms, name, { locale: typeof locale === "string" ? locale : null }),
+					(props) => <CollectionView {...props} />,
+				);
 			}
 
 			if (rest.length === 1 && rest[0] === "new") {
@@ -201,7 +210,7 @@ export function createAdminPage(
 			redirect(`/admin/login?returnTo=${encodeURIComponent(`/admin/${path.join("/")}`)}`);
 		}
 
-		return renderPage(path, session);
+		return renderPage(path, session, props.searchParams);
 	}
 
 	return function AdminPage(props) {

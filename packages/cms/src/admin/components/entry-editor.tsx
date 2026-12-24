@@ -19,9 +19,11 @@ import {
 import { Form } from "react-aria-components/Form";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 
-import { groupIssues, validate } from "./data.ts";
-import { FieldsControl, FormContext } from "./field-control.tsx";
+import { type Path, getIn, groupIssues, setIn, toDotPath, validate } from "./data.ts";
+import { FieldsControl, FormContext, isEmptyValue } from "./field-control.tsx";
 import { FieldLabel } from "./field-label.tsx";
+import { LanguageMenu } from "./language-menu.tsx";
+import { MissingTranslation } from "./missing-translation.tsx";
 import type { Option } from "./options.ts";
 import { Badge, type BadgeProps } from "./ui/badge.tsx";
 import { Button, buttonStyles } from "./ui/button.tsx";
@@ -43,6 +45,16 @@ import {
 import { Note } from "./ui/note.tsx";
 import { TextField } from "./ui/text-field.tsx";
 import type { AnyCollection, AnySingleton, Config } from "../../schema/config.ts";
+import {
+	addTranslation,
+	getEntryLocales,
+	getEntryPath,
+	getFieldValue,
+	getLocales,
+	getPathLocale,
+	isTranslatable,
+	removeTranslation,
+} from "../../schema/translations.ts";
 import { slugify } from "../../slug.ts";
 
 export type EditorTarget =
@@ -58,6 +70,8 @@ export interface EntryEditorProps {
 	initialData: unknown;
 	hasDraft: boolean;
 	isPublished: boolean;
+	/** The locales the published version can be shown in. */
+	publishedLocales: ReadonlyArray<string>;
 	referenceOptions: Record<string, Array<Option>>;
 	/** Whether the user may publish, and delete published entries - contributors only save drafts. */
 	canPublish: boolean;
@@ -118,7 +132,29 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const descriptor = getDescriptor(config, target);
 	const isNew = target.kind === "collection" && target.id == null;
 
-	const [data, setData] = useState(props.initialData);
+	/** E.g. from the list of entries in one language. The editor only renders in the browser. */
+	const [requestedLocale] = useState(() => {
+		const value = new URLSearchParams(window.location.search).get("locale");
+
+		return value != null && Object.hasOwn(config.locales, value) ? value : undefined;
+	});
+	/** New entries start with a translation to the first locale, unless another one is requested. */
+	const [initialData] = useState<unknown>(() => {
+		const [defaultLocale] = getEntryLocales(config, descriptor, props.initialData);
+
+		return isNew &&
+			isTranslatable(descriptor) &&
+			requestedLocale != null &&
+			defaultLocale != null &&
+			requestedLocale !== defaultLocale
+			? removeTranslation(
+					descriptor,
+					addTranslation(descriptor, props.initialData, requestedLocale),
+					defaultLocale,
+				)
+			: props.initialData;
+	});
+	const [data, setData] = useState(initialData);
 
 	/**
 	 * The sticky entry header wraps on narrow viewports, so its height is measured, and exposed as a css variable, to let
@@ -142,13 +178,44 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const [revision, setRevision] = useState(props.revision);
 	const [hasDraft, setHasDraft] = useState(props.hasDraft);
 	const [isPublished, setIsPublished] = useState(props.isPublished);
+	const [publishedLocales, setPublishedLocales] = useState(props.publishedLocales);
 	const [isReviewRequested, setIsReviewRequested] = useState(props.isReviewRequested);
 	const [status, setStatus] = useState<Status>({ type: "idle" });
 	const [showIssues, setShowIssues] = useState(false);
 	const [serverIssues, setServerIssues] = useState<Array<{ path: string; message: string }>>([]);
 	const [customId, setCustomId] = useState<string>();
-	const [confirm, setConfirm] = useState<"delete" | "discard" | null>(null);
-	const savedData = useRef(JSON.stringify(props.initialData));
+	const [confirm, setConfirm] = useState<
+		"copy-field" | "delete" | "discard" | "remove-translation" | null
+	>(null);
+	const [copy, setCopy] = useState<{ path: Path; source: Path; label: string; from: string }>();
+	const [copies, setCopies] = useState<Readonly<Record<string, number>>>({});
+	/** What is edited, and linked to. Without translated fields, links lead to the page in the first locale. */
+	const [locale, setLocale] = useState<string | undefined>(
+		() =>
+			(isTranslatable(descriptor) ? requestedLocale : undefined) ??
+			getEntryLocales(config, descriptor, initialData)[0] ??
+			getLocales(config)[0],
+	);
+
+	/** Keeps the language when the page is reloaded, e.g. after discarding a draft. */
+	function selectLocale(value: string): void {
+		setLocale(value);
+
+		const url = new URL(window.location.href);
+		url.searchParams.set("locale", value);
+		window.history.replaceState(window.history.state, "", url);
+	}
+
+	function copyField(path: Path, source: Path): void {
+		const key = toDotPath(path);
+
+		setData((current: unknown) => setIn(current, path, getIn(current, source)));
+		setCopies((current) => {
+			return { ...current, [key]: (current[key] ?? 0) + 1 };
+		});
+	}
+
+	const savedData = useRef(JSON.stringify(initialData));
 
 	const isDirty = JSON.stringify(data) !== savedData.current;
 	const isBusy = status.type === "busy";
@@ -160,7 +227,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	);
 
 	const slugSource =
-		descriptor.kind === "collection" ? (data as Record<string, unknown>)[descriptor.slug.from] : "";
+		descriptor.kind === "collection" ? getFieldValue(descriptor, data, descriptor.slug.from) : "";
 	const id =
 		target.kind === "collection" && target.id != null
 			? target.id
@@ -184,6 +251,15 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const listUrl =
 		props.listUrl ??
 		(target.kind === "collection" ? `/admin/collections/${target.collection}` : "/admin");
+	/** Back to the list in one language, if that is where the editor was opened from. */
+	const backUrl =
+		target.kind === "collection" &&
+		props.listUrl == null &&
+		isTranslatable(descriptor) &&
+		requestedLocale != null &&
+		locale != null
+			? `${listUrl}?locale=${encodeURIComponent(locale)}`
+			: listUrl;
 	const entryUrl =
 		target.kind === "collection"
 			? `/api/cms/collections/${target.collection}/entries/${id}`
@@ -267,6 +343,14 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 			setShowIssues(true);
 
 			if (clientIssues.length > 0 || idIssues.length > 0) {
+				/** Fields in other languages are not visible, so the first one with an issue is shown - unless there are visible ones. */
+				if (
+					clientIssues.length > 0 &&
+					clientIssues.every(({ path }) => ![undefined, locale].includes(getPathLocale(path)))
+				) {
+					selectLocale(getPathLocale(clientIssues[0]!.path)!);
+				}
+
 				setStatus({ type: "error", message: "Please fix the highlighted fields." });
 				return;
 			}
@@ -316,7 +400,11 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 			}
 
 			if (isNew && editUrl != null) {
-				window.location.assign(editUrl);
+				window.location.assign(
+					isTranslatable(descriptor) && locale != null
+						? `${editUrl}?locale=${encodeURIComponent(locale)}`
+						: editUrl,
+				);
 				return;
 			}
 
@@ -347,6 +435,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 				case "publish": {
 					setHasDraft(false);
 					setIsPublished(true);
+					setPublishedLocales(getEntryLocales(config, descriptor, data));
 					setIsReviewRequested(false);
 					setStatus({ type: "done", message: `Published at ${formatTime(new Date())}` });
 					break;
@@ -380,10 +469,9 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 
 	/** The url of the saved version - unsaved changes, e.g. to a date in the url, are not on the site, or in a preview. */
 	const savedDataValue: unknown = JSON.parse(savedData.current);
-	const siteUrl =
-		descriptor.preview != null && !isNew
-			? descriptor.preview({ id, data: savedDataValue as never })
-			: undefined;
+	const siteUrl = !isNew
+		? getEntryPath(config, descriptor, { id, data: savedDataValue }, locale)
+		: undefined;
 
 	const state: { label: string; intent: BadgeProps["intent"] } = isPublished
 		? hasDraft
@@ -396,6 +484,13 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	/** An entry which was never published only exists as a draft, so deleting it discards the draft - which anyone may. */
 	const canDelete = target.kind === "collection" && !isNew && (canPublish || !isPublished);
 
+	const localeLabel = locale != null ? config.locales[locale]?.label : undefined;
+	const entryLocales = getEntryLocales(config, descriptor, data);
+	const hasOwnFields =
+		descriptor.translatedFields == null || Object.keys(descriptor.translatedFields).length > 0;
+	const isTranslationMissing =
+		isTranslatable(descriptor) && locale != null && !entryLocales.includes(locale);
+
 	const confirmation =
 		confirm === "discard"
 			? {
@@ -403,13 +498,25 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 					description: `The unpublished changes to “${title}” will be lost. The published version stays as it is.`,
 					action: "Discard draft",
 				}
-			: {
-					title: "Delete this entry?",
-					description: isPublished
-						? `“${title}” will be removed from the website, together with any unpublished changes. It can only be restored from the repository history.`
-						: `The draft of “${title}” will be deleted.`,
-					action: "Delete",
-				};
+			: confirm === "remove-translation"
+				? {
+						title: `Remove the ${localeLabel} translation?`,
+						description: `Everything entered in ${localeLabel} will be removed from this entry. It stays on the website until you publish.`,
+						action: "Remove translation",
+					}
+				: confirm === "copy-field"
+					? {
+							title: `Replace “${copy?.label}” in ${localeLabel}?`,
+							description: `What was entered will be replaced with a copy from ${copy?.from}.`,
+							action: "Replace",
+						}
+					: {
+							title: "Delete this entry?",
+							description: isPublished
+								? `“${title}” will be removed from the website, together with any unpublished changes. It can only be restored from the repository history.`
+								: `The draft of “${title}” will be deleted.`,
+							action: "Delete",
+						};
 
 	/**
 	 * The admin ui is english-only - also for editors whose browser prefers another language, for which react aria's
@@ -417,7 +524,32 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	 */
 	return (
 		<I18nProvider locale="en-GB">
-			<FormContext value={{ issues, showIssues, referenceOptions }}>
+			<FormContext
+				value={{
+					issues,
+					showIssues,
+					referenceOptions,
+					translation:
+						isTranslatable(descriptor) && locale != null
+							? {
+									locales: config.locales,
+									locale,
+									onSelectLocale: selectLocale,
+									entryLocales,
+									copies,
+									getValue: (path) => getIn(data, path),
+									onCopyField({ path, source, field, sourceLabel }) {
+										if (isEmptyValue(field, getIn(data, path))) {
+											copyField(path, source);
+										} else {
+											setCopy({ path, source, label: field.label, from: sourceLabel });
+											setConfirm("copy-field");
+										}
+									},
+								}
+							: undefined,
+				}}
+			>
 				<Form
 					className="flex flex-col gap-6"
 					style={{ "--entry-header-block-size": `${String(headerBlockSize)}px` } as CSSProperties}
@@ -433,7 +565,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 					>
 						<div className="flex flex-col gap-1 min-inline-0">
 							<Link
-								href={listUrl}
+								href={backUrl}
 								className="flex items-center gap-1 text-sm/6 font-normal text-muted-fg inline-fit hover:text-fg"
 							>
 								<ChevronLeft aria-hidden={true} className="block-4 inline-4" />
@@ -451,6 +583,11 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 							</div>
 						</div>
 						<div className="flex flex-wrap items-center gap-2">
+							<LanguageMenu
+								onRemove={() => {
+									setConfirm("remove-translation");
+								}}
+							/>
 							{siteUrl != null && hasDraft && (
 								<Link
 									href={`${siteUrl}${siteUrl.includes("?") ? "&" : "?"}preview`}
@@ -462,17 +599,19 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									Preview
 								</Link>
 							)}
-							{siteUrl != null && isPublished && (
-								<Link
-									href={siteUrl}
-									target="_blank"
-									rel="noreferrer"
-									className={buttonStyles({ intent: "plain" })}
-								>
-									<ExternalLink aria-hidden={true} />
-									View on site
-								</Link>
-							)}
+							{siteUrl != null &&
+								isPublished &&
+								(locale == null || publishedLocales.includes(locale)) && (
+									<Link
+										href={siteUrl}
+										target="_blank"
+										rel="noreferrer"
+										className={buttonStyles({ intent: "plain" })}
+									>
+										<ExternalLink aria-hidden={true} />
+										View on site
+									</Link>
+								)}
 							{((hasDraft && isPublished) || (hasDraft && isReviewRequested) || canDelete) && (
 								<Menu>
 									<MenuTrigger
@@ -569,8 +708,19 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									<Button
 										intent="danger"
 										onPress={() => {
-											const action = confirm ?? "delete";
 											close();
+
+											if (confirm === "remove-translation") {
+												setData(removeTranslation(descriptor, data, locale!));
+												return;
+											}
+
+											if (confirm === "copy-field") {
+												copyField(copy!.path, copy!.source);
+												return;
+											}
+
+											const action = confirm ?? "delete";
 											void run(action);
 										}}
 									>
@@ -587,30 +737,74 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 						</Note>
 					)}
 
-					<Card className="[--gutter:--spacing(4)] sm:[--gutter:--spacing(6)]">
-						<CardContent className="flex flex-col gap-6">
-							{isNew && (
-								<TextField
-									value={id}
-									onChange={(value) => {
-										setCustomId(value === "" ? undefined : value);
-									}}
-									isInvalid={showIssues && idIssues.length > 0}
-									validationBehavior="aria"
-								>
-									<FieldLabel
-										label="Id"
-										description="Used in the url. Derived from the title, unless changed. Cannot be changed later."
+					{/* Empty for entries which only have translated sections. */}
+					{(isNew || isTranslationMissing || hasOwnFields) && (
+						<Card className="[--gutter:--spacing(4)] sm:[--gutter:--spacing(6)]">
+							<CardContent className="flex flex-col gap-6">
+								{isNew && (
+									<TextField
+										value={id}
+										onChange={(value) => {
+											setCustomId(value === "" ? undefined : value);
+										}}
+										isInvalid={showIssues && idIssues.length > 0}
+										validationBehavior="aria"
+									>
+										<FieldLabel
+											label="Id"
+											description="Used in the url. Derived from the title, unless changed. Cannot be changed later."
+										/>
+										<Input className="font-mono" />
+										<FieldError>
+											{id === ""
+												? "Enter an id."
+												: idIssues.map((issue) => issue.message).join(" ")}
+										</FieldError>
+									</TextField>
+								)}
+								{isTranslationMissing ? (
+									<MissingTranslation
+										onAdd={(source) => {
+											setData(addTranslation(descriptor, data, locale, source));
+										}}
 									/>
-									<Input className="font-mono" />
-									<FieldError>
-										{id === "" ? "Enter an id." : idIssues.map((issue) => issue.message).join(" ")}
-									</FieldError>
-								</TextField>
-							)}
-							<FieldsControl fields={descriptor.fields} path={[]} value={data} onChange={setData} />
-						</CardContent>
-					</Card>
+								) : descriptor.translatedFields != null && locale != null ? (
+									/** Remounts, since e.g. the rich text editor keeps its own state. */
+									<FieldsControl
+										key={locale}
+										fields={descriptor.translatedFields}
+										path={["translations", locale]}
+										value={getIn(data, ["translations", locale])}
+										onChange={(value) => {
+											setData((current: unknown) =>
+												setIn(current, ["translations", locale], value),
+											);
+										}}
+									/>
+								) : (
+									<FieldsControl
+										fields={descriptor.fields}
+										path={[]}
+										value={data}
+										onChange={setData}
+									/>
+								)}
+							</CardContent>
+						</Card>
+					)}
+					{descriptor.translatedFields != null && Object.keys(descriptor.fields).length > 0 && (
+						<Card className="[--gutter:--spacing(4)] sm:[--gutter:--spacing(6)]">
+							<CardContent className="flex flex-col gap-6">
+								<Heading level={2}>All languages</Heading>
+								<FieldsControl
+									fields={descriptor.fields}
+									path={[]}
+									value={data}
+									onChange={setData}
+								/>
+							</CardContent>
+						</Card>
+					)}
 				</Form>
 			</FormContext>
 		</I18nProvider>

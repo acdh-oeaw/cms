@@ -24,6 +24,11 @@ export {
 	defineConfig,
 	forEachField,
 	type InferEntry,
+	type InferStoredEntry,
+	type InferUntranslatedEntry,
+	type LocaleName,
+	type LocaleOptions,
+	type Locales,
 	singleton,
 	type SingletonName,
 } from "./config.ts";

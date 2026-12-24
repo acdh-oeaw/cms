@@ -51,6 +51,9 @@ Custom blocks of a rich text field are passed to `RichText` as `blocks`, by name
 
 See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro) for a complete site.
 
+For a site in several languages, read from `Astro.locals.content.withLocale(locale)`, see
+[translations](content.md#translations).
+
 ## Previews
 
 Add `?preview` to the URL of a page to render it with all drafts, for signed-in users. This needs nothing else, as long as

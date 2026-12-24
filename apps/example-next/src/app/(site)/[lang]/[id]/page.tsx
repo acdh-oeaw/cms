@@ -3,8 +3,13 @@ import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { getContent } from "../../../cms/content.ts";
-import { Sections } from "../../../components/sections.tsx";
+import { getContent } from "../../../../cms/content.tsx";
+import { LanguageLinks } from "../../../../components/language-links.tsx";
+import { NotTranslated } from "../../../../components/not-translated.tsx";
+import { Sections } from "../../../../components/sections.tsx";
+import { getAlternates } from "../../../../i18n/metadata.ts";
+import { messages } from "../../../../i18n/messages.ts";
+import { getLocale } from "../../../../i18n/server.ts";
 
 /**
  * There is no `generateStaticParams()` on purpose: next.js would show the content from build time once more after it
@@ -37,13 +42,23 @@ async function CachedSections(props: { id: string }): Promise<ReactNode> {
 
 	const page = await getPage(props.id);
 
-	return page != null ? <Sections sections={page.data.sections} /> : null;
+	return page?.isTranslated === true ? <Sections sections={page.data.sections} /> : null;
 }
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
 	const { id } = await props.params;
 
-	return { title: (await getPage(id))?.data.title };
+	const page = await getPage(id);
+
+	if (page == null) {
+		return {};
+	}
+
+	return {
+		title: page.isTranslated ? page.data.title : messages[await getLocale()].notTranslated,
+		alternates: getAlternates(`/${id}`, page.locales),
+		robots: page.isTranslated ? undefined : { index: false },
+	};
 }
 
 export default async function Page(props: PageProps): Promise<ReactNode> {
@@ -54,10 +69,15 @@ export default async function Page(props: PageProps): Promise<ReactNode> {
 		notFound();
 	}
 
+	if (!page.isTranslated) {
+		return <NotTranslated path={`/${id}`} available={page.locales} />;
+	}
+
 	return (
 		<>
 			<h1>{page.data.title}</h1>
 			<CachedSections id={id} />
+			<LanguageLinks path={`/${id}`} available={page.locales} />
 		</>
 	);
 }

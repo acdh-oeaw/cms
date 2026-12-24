@@ -6,6 +6,7 @@ import { type MediaEntryData, mediaCollectionName } from "../media/collection.ts
 import type { AnyCollection, AnySingleton } from "../schema/config.ts";
 import { type Fields, isReferenceField } from "../schema/fields.ts";
 import { forEachField } from "../schema/index.ts";
+import { getEntryLocales, getFieldValue, isTranslatable } from "../schema/translations.ts";
 import { type Revision, publishedRef } from "../storage/types.ts";
 
 /**
@@ -19,6 +20,8 @@ export interface EntrySummary {
 	isValid: boolean;
 	/** `published` without, `changed` with unpublished changes in a draft, `draft` if only a draft exists. */
 	status: "changed" | "draft" | "published";
+	/** Labels of the locales the entry is not translated to. Empty for collections without translated fields. */
+	missingTranslations: Array<string>;
 }
 
 export interface ReferenceOption {
@@ -51,10 +54,27 @@ export async function getLatestRevision(cms: Cms): Promise<Revision> {
 	return revision;
 }
 
-export function getEntryLabel(collection: AnyCollection, id: string, data: unknown): string {
-	const value = (data as Record<string, unknown> | undefined)?.[collection.slug.from];
+export function getEntryLabel(
+	collection: AnyCollection,
+	id: string,
+	data: unknown,
+	locale?: string,
+): string {
+	const value = getFieldValue(collection, data, collection.slug.from, locale);
 
 	return typeof value === "string" && value.trim() !== "" ? value : id;
+}
+
+function getMissingTranslations(cms: Cms, collection: AnyCollection, data: unknown): Array<string> {
+	if (!isTranslatable(collection)) {
+		return [];
+	}
+
+	const translated = new Set(getEntryLocales(cms.config, collection, data));
+
+	return Object.entries(cms.config.locales)
+		.filter(([locale]) => !translated.has(locale))
+		.map(([, { label }]) => label);
 }
 
 /** Published entries, and entries which only exist as drafts. Labels and validity are those of the latest version. */
@@ -64,6 +84,8 @@ export async function listEntrySummaries(
 	collection: AnyCollection,
 	revision: Revision,
 	drafts: ReadonlyArray<Draft>,
+	/** Prefers labels in this locale. */
+	locale?: string,
 ): Promise<Array<EntrySummary>> {
 	const ids = await cms.storage.list(revision, collection.path);
 
@@ -77,7 +99,7 @@ export async function listEntrySummaries(
 
 	const published = new Set(ids);
 
-	const summaries = await Promise.all(
+	const summaries: Array<EntrySummary> = await Promise.all(
 		[...new Set([...ids, ...draftRevisions.keys()])].map(async (id) => {
 			const draftRevision = draftRevisions.get(id);
 			const data = await cms.storage.read(draftRevision ?? revision, `${collection.path}/${id}`);
@@ -85,10 +107,11 @@ export async function listEntrySummaries(
 
 			return {
 				id,
-				label: getEntryLabel(collection, id, data),
+				label: getEntryLabel(collection, id, data, locale),
 				isValid: v.is(collection.schema, data),
 				status,
-			} as const;
+				missingTranslations: getMissingTranslations(cms, collection, data),
+			};
 		}),
 	);
 

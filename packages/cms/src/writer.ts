@@ -6,6 +6,7 @@ import * as v from "valibot";
 import type { AnyCollection, AnySingleton, CommitAction, Config } from "./schema/config.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
 import { editorMessagesLang } from "./schema/messages.ts";
+import { getFieldValue } from "./schema/translations.ts";
 import {
 	type Author,
 	type Change,
@@ -109,7 +110,7 @@ export function resolveTarget(
 		path: `${collection.path}/${id}`,
 		descriptor: collection,
 		getLabel(data) {
-			const value = (data as Record<string, unknown> | undefined)?.[collection.slug.from];
+			const value = getFieldValue(collection, data, collection.slug.from);
 
 			return typeof value === "string" && value.trim() !== ""
 				? `${target.collection} "${value}"`

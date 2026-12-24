@@ -217,3 +217,24 @@ test("searches with a type filter, counts types without it, and turns highlights
 	});
 	expect(results.hits[1]!.snippet).toEqual([{ text: "No match in the text.", highlight: false }]);
 });
+
+test("filters results, and counts, by locale", async () => {
+	const typesense = createFakeTypesense();
+	const backend = createTypesenseSearchBackend({
+		url: "https://typesense.example.org/",
+		apiKey: "secret",
+		collection: "my-site",
+		fetch: typesense.fetch,
+	});
+
+	await backend.search({ query: "data", locale: "de-AT", types: ["news"], page: 1, perPage: 10 });
+
+	const { searches } = typesense.requests.at(-1)!.body as {
+		searches: Array<{ filter_by?: string }>;
+	};
+
+	expect(searches.map((search) => search.filter_by)).toEqual([
+		"locale:=`de-AT` && type:=[`news`]",
+		"locale:=`de-AT`",
+	]);
+});

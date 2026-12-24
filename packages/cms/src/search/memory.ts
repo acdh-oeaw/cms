@@ -21,7 +21,7 @@ export function createMemorySearchBackend(): SearchBackend {
 		replaceAll({ documents, revision }) {
 			const next = new MiniSearch<SearchDocument>({
 				fields: ["title", "text"],
-				storeFields: ["type", "title", "url", "text"],
+				storeFields: ["type", "locale", "title", "url", "text"],
 				processTerm: normalizeTerm,
 				searchOptions: {
 					boost: { title: 3 },
@@ -41,8 +41,11 @@ export function createMemorySearchBackend(): SearchBackend {
 			return Promise.resolve();
 		},
 
-		search({ query, types, page, perPage }) {
-			const results = index?.search(query) ?? [];
+		search({ query, locale, types, page, perPage }) {
+			const results =
+				index?.search(query, {
+					filter: (result) => locale == null || result.locale === locale,
+				}) ?? [];
 
 			const counts: Record<string, number> = {};
 
@@ -61,6 +64,7 @@ export function createMemorySearchBackend(): SearchBackend {
 					document: {
 						id: result.id as string,
 						type: result.type as string,
+						...(result.locale != null ? { locale: result.locale as string } : {}),
 						title: result.title as string,
 						url: result.url as string,
 					},

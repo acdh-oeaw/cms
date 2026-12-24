@@ -123,6 +123,98 @@ To check in a test that all references resolve, `collectReferences(fields, data)
 them in the data of an entry, including those in nested fields, and rich text. It returns the `collection` and `id` of
 each, and the `path` of the field. Images are references to the `media` collection.
 
+## Translations
+
+A site in several languages lists them as `locales`, and the fields to translate as `translatedFields`:
+
+```ts
+/** Names of locales are up to the app, and so are the URLs. */
+const prefixes: Record<string, string> = { "en-GB": "en", "de-AT": "de" };
+
+export const config = defineConfig({
+	locales: { "en-GB": { label: "English" }, "de-AT": { label: "Deutsch" } },
+	collections: {
+		media: createMediaCollection({ translated: true }), // alternative text, caption, credit, and license
+		news: collection({
+			label: "News",
+			path: "content/news",
+			slug: { from: "title" },
+			fields: { publicationDate: fields.date({ label: "Publication date" }) },
+			translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
+			preview: ({ id, locale }) => `/${prefixes[locale]}/news/${id}`,
+		}),
+	},
+});
+```
+
+- `fields` are stored once, for all languages, e.g. dates, images, and references.
+- An entry either is translated to a locale, with all required fields, or it is not. It has the same ID in all languages.
+- All languages of an entry share one draft, and are published together.
+- Rich text is translated as a whole, including images in it. So are `blocks` in `translatedFields`: use this if pages may
+  have different sections in each language. Otherwise, see [below](#translated-sections).
+- Collections without `translatedFields` are the same in all languages. Their `preview` is called for every locale.
+- The first locale is the one new entries start with. It is not a fallback.
+- In the admin UI, the language menu in the header of the editor switches the language of all translated fields. The
+  menu next to a field copies its value from another language. Lists of entries can be shown in one language, to see what
+  is left to translate.
+
+Read content in one locale with `withLocale()`, or, in Next.js, with `getContent({ locale })`:
+
+```ts
+const localized = content.withLocale("de-AT"); // throws for unknown locales, so check the one from the URL before
+
+const news = await localized.list("news"); // only what is translated
+const all = await localized.list("news", { includeUntranslated: true });
+
+const entry = await localized.entry("news", id);
+
+if (entry == null) {
+	// does not exist, in any language
+} else if (!entry.isTranslated) {
+	// not translated: `entry.data` only has the `fields`, and `entry.locales` the languages there are
+} else {
+	entry.data.title; // plain values
+	entry.locales; // e.g. for `hreflang` links, and a language switcher
+}
+```
+
+- `entries()`, e.g. for references, leaves out what is not translated too, unless called with `{ includeUntranslated: true }`.
+- `singleton()` returns `{ isTranslated, locales, data }`, instead of the data itself.
+- Without a locale, entries are returned as stored, with all `translations`.
+- `CmsImage` needs a `locale` if the media collection is `translated`, or an `alt` text. Without a translation, the
+  alternative text is empty.
+- `getContentPaths()` returns the paths in all languages. `getContentAlternates()` returns one object per entry, with its
+  paths by locale, for a sitemap with `hreflang`.
+- For search, add a document for each locale, with its `locale`, and an ID which includes it. Then search with the
+  `locale` of the page.
+
+### Translated sections
+
+To have the same sections in all languages, keep the `blocks` field in `fields`, and give the blocks `translatedFields`:
+
+```ts
+const hero = block({
+	label: "Hero",
+	fields: { image: fields.image({ label: "Image" }) },
+	translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
+});
+
+const pages = collection({
+	label: "Pages",
+	path: "content/pages",
+	slug: { from: "title" },
+	fields: { sections: fields.blocks({ label: "Sections", blocks: { hero } }) },
+	translatedFields: { title: fields.text({ label: "Title" }) },
+});
+```
+
+Sections, their order, and images are then stored once. With `withLocale()`, they have plain values, e.g.
+`section.data.image`, and `section.data.title`. If an entry is not translated, its sections are returned as stored.
+
+- An entry with such blocks needs `translatedFields` too, which may be empty: they tell which languages it has. Every
+  section has to be translated to all of these.
+- Not available for blocks in rich text, or in `translatedFields`, which are translated as a whole already.
+
 ## Files
 
 Each entry is a directory with an `index.json`: `content/news/hello-world/index.json`, or `content/home/index.json` for a
@@ -150,6 +242,9 @@ them to `null`. Add images in the admin UI, since their entries record details o
 Published content is on the `main` branch. With GitHub storage, drafts are on branches of their own: do not merge or
 delete these by hand. With filesystem storage, drafts are in `.cms/`, which should be ignored by Git.
 
+Translated fields are nested by locale: `{ "publicationDate": "2026-12-01", "translations": { "de-AT": { "title": "…" } } }`.
+The same goes for the `data` of blocks with translated fields.
+
 ## Changing the schema
 
 Existing content is validated with the new schema, so every entry must match it when the change is deployed:
@@ -158,8 +253,40 @@ Existing content is validated with the new schema, so every entry must match it 
 - Needs changes to existing files, in the same commit: adding a required field, renaming or removing options of a
   `select`, renaming a block, stricter `validation`, and changing a field's type.
 - Renaming a field: rename it in all files. Otherwise, the old value is ignored, and lost with the next edit.
+- Moving a field to `translatedFields`: move its value to `translations.<locale>` in all files, see below.
+- Adding a locale is safe. When one is removed, or renamed, its translations are ignored, and lost with the next edit.
 - Renaming a collection's `path`: move the directory. Changing only its name in the config needs no changes to files, but
   to `reference` fields, and code.
 
 Existing drafts need the same changes, so publish or discard them before. To check all content, read it once with the new
 schema, e.g. with `list()` for every collection, or by opening the collections in the admin UI.
+
+To translate a collection with existing content, run a script like this once, and commit the result with the new config:
+
+```ts
+import { Glob } from "bun";
+
+const locale = "en-GB"; // the language of the existing content
+const translatedFields = ["title", "content"];
+
+for await (const path of new Glob("content/news/*/index.json").scan()) {
+	const data = await Bun.file(path).json();
+
+	if (data.translations != null) {
+		continue;
+	}
+
+	const translation = {};
+
+	for (const name of translatedFields) {
+		if (data[name] !== undefined) {
+			translation[name] = data[name];
+			delete data[name];
+		}
+	}
+
+	data.translations = { [locale]: translation };
+
+	await Bun.write(path, `${JSON.stringify(data, null, "\t")}\n`);
+}
+```

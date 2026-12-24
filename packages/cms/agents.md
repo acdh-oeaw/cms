@@ -37,7 +37,8 @@ the config, so run the type checker after every change to it. Do not import from
    not: check the session with `getSession(cms)` in Next.js, or `cms.getAuth().getSession(cookies)`. The development
    provider signs in anyone, and is refused outside of the dev server on purpose - do not work around this.
 8. **Everything returned by a query may be missing.** `entry()` and `singleton()` return `undefined`, `entries()`
-   leaves out IDs without an entry, and a referenced entry may have been deleted.
+   leaves out IDs without an entry, and a referenced entry may have been deleted. With a locale, an entry may also exist
+   without being translated: check `isTranslated`.
 
 ## If something does not work
 
