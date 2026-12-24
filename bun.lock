@@ -55,6 +55,7 @@
         "@tiptap/core": "^3.35.2",
         "@tiptap/extension-subscript": "^3.35.2",
         "@tiptap/extension-superscript": "^3.35.2",
+        "@tiptap/extension-table": "^3.35.2",
         "@tiptap/pm": "^3.35.2",
         "@tiptap/react": "^3.35.2",
         "@tiptap/starter-kit": "^3.35.2",
@@ -576,6 +577,8 @@
     "@tiptap/extension-subscript": ["@tiptap/extension-subscript@3.35.3", "", { "peerDependencies": { "@tiptap/core": "3.35.3", "@tiptap/pm": "3.35.3" } }, "sha512-C4Qkpq45Ri3RaYR9wBBwtgOy+bA2CoNjzJFVEd5yDYviUO2heOvLs8F0j/hoSi7XnD7mQYgorOl3qCarwiA5PQ=="],
 
     "@tiptap/extension-superscript": ["@tiptap/extension-superscript@3.35.3", "", { "peerDependencies": { "@tiptap/core": "3.35.3", "@tiptap/pm": "3.35.3" } }, "sha512-genlthY1xAF6Fm7pF1k4bYXDlkblgXwDS1JEbyTRDLIR6t0r3DGz/Pm0wKGBviLhFPVUaqqBCVhKLVwDTpX9nQ=="],
+
+    "@tiptap/extension-table": ["@tiptap/extension-table@3.35.3", "", { "peerDependencies": { "@tiptap/core": "3.35.3", "@tiptap/pm": "3.35.3" } }, "sha512-4egBl/+g5c3+QVNtH0r2X+U6WflDEEB/Or0FDs+48JXa4zwUi0wL+108y6gPHqYYZz5FyWop1Kg8NmaFOkC9qg=="],
 
     "@tiptap/extension-text": ["@tiptap/extension-text@3.35.3", "", { "peerDependencies": { "@tiptap/core": "3.35.3" } }, "sha512-WpF8yYta1vI1S7EooFEbfh1A+OMmxfnLBogVOg0oMpvdF7joxikUb0RdMQ7A20tiFTERvzdhPx9irPXMSFvr6g=="],
 

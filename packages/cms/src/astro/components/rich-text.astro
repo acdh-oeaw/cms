@@ -2,7 +2,12 @@
 import type { AstroComponentFactory } from "astro/runtime/server/index.js";
 
 import RichTextMarks from "./rich-text-marks.astro";
-import { type RichTextDocument, type RichTextNode, isTextNode } from "../../schema/rich-text.ts";
+import {
+	type RichTextDocument,
+	type RichTextNode,
+	getTableRows,
+	isTextNode,
+} from "../../schema/rich-text.ts";
 
 export interface Props {
 	value: ReadonlyArray<RichTextNode> | RichTextDocument;
@@ -83,6 +88,53 @@ const nodes = "type" in value ? value.content : value;
 
 		case "horizontalRule": {
 			return <hr />;
+		}
+
+		case "table": {
+			const { head, body } = getTableRows(node);
+
+			return (
+				<table>
+					{head.length > 0 && (
+						<thead>
+							{head.map((cells) => (
+							<tr>
+								{cells.map((cell) =>
+									cell.isHeader ? (
+										<th scope="col">
+											<Astro.self value={cell.content} blocks={blocks} />
+										</th>
+									) : (
+										<td>
+											<Astro.self value={cell.content} blocks={blocks} />
+										</td>
+									),
+								)}
+							</tr>
+							))}
+						</thead>
+					)}
+					{body.length > 0 && (
+						<tbody>
+							{body.map((cells) => (
+							<tr>
+								{cells.map((cell) =>
+									cell.isHeader ? (
+										<th scope="row">
+											<Astro.self value={cell.content} blocks={blocks} />
+										</th>
+									) : (
+										<td>
+											<Astro.self value={cell.content} blocks={blocks} />
+										</td>
+									),
+								)}
+							</tr>
+							))}
+						</tbody>
+					)}
+				</table>
+			);
 		}
 
 		case "hardBreak": {

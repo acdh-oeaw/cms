@@ -4,7 +4,9 @@ import {
 	type RichTextDocument,
 	type RichTextMark,
 	type RichTextNode,
+	type RichTextTableCell,
 	getLinkHref,
+	getTableRows,
 	isTextNode,
 } from "../schema/rich-text.ts";
 
@@ -42,6 +44,30 @@ function renderText(text: string, textMarks: ReadonlyArray<RichTextMark>): React
 			<Element>{children}</Element>
 		);
 	}, text);
+}
+
+function renderRow(
+	cells: ReadonlyArray<RichTextTableCell>,
+	scope: "col" | "row",
+	blocks: NonNullable<RichTextProps["blocks"]>,
+): ReactNode {
+	return (
+		<tr>
+			{cells.map((cell, index) => {
+				const children = <RichText value={cell.content} blocks={blocks} />;
+
+				return cell.isHeader ? (
+					// oxlint-disable-next-line react/no-array-index-key
+					<th key={index} scope={scope}>
+						{children}
+					</th>
+				) : (
+					// oxlint-disable-next-line react/no-array-index-key
+					<td key={index}>{children}</td>
+				);
+			})}
+		</tr>
+	);
 }
 
 function renderNode(node: RichTextNode, blocks: NonNullable<RichTextProps["blocks"]>): ReactNode {
@@ -90,6 +116,31 @@ function renderNode(node: RichTextNode, blocks: NonNullable<RichTextProps["block
 
 		case "horizontalRule": {
 			return <hr />;
+		}
+
+		case "table": {
+			const { head, body } = getTableRows(node);
+
+			return (
+				<table>
+					{head.length > 0 && (
+						<thead>
+							{head.map((cells, index) => (
+								// oxlint-disable-next-line react/no-array-index-key
+								<Fragment key={index}>{renderRow(cells, "col", blocks)}</Fragment>
+							))}
+						</thead>
+					)}
+					{body.length > 0 && (
+						<tbody>
+							{body.map((cells, index) => (
+								// oxlint-disable-next-line react/no-array-index-key
+								<Fragment key={index}>{renderRow(cells, "row", blocks)}</Fragment>
+							))}
+						</tbody>
+					)}
+				</table>
+			);
 		}
 
 		case "hardBreak": {

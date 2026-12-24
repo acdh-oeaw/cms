@@ -217,3 +217,39 @@
 		}
 	}
 }
+
+/** Tables in the rich text editor, with a visible grid, because empty cells could not be found otherwise. */
+@layer utilities {
+	.ProseMirror {
+		& .tableWrapper {
+			overflow-x: auto;
+		}
+
+		& :is(td, th) {
+			position: relative;
+			min-inline-size: 6rem;
+			padding: --spacing(2) --spacing(3);
+			border: 1px solid var(--border);
+			text-align: start;
+			vertical-align: top;
+		}
+
+		& th {
+			background: var(--muted);
+			font-weight: 600;
+		}
+
+		& :is(td, th) > p {
+			margin-block: 0;
+		}
+
+		& :is(td, th) > p + p {
+			margin-block-start: --spacing(2);
+		}
+
+		/** Set by tiptap, when several cells are selected. */
+		& .selectedCell {
+			background: color-mix(in oklab, var(--primary) 12%, transparent);
+		}
+	}
+}

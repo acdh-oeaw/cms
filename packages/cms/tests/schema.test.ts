@@ -374,3 +374,34 @@ describe("config", () => {
 		}>();
 	});
 });
+
+test("only allows text in tables", () => {
+	const field = fields.richText({ label: "Content", nodes: ["table", "bulletList"] });
+	const paragraph = { type: "paragraph", content: [{ type: "text", text: "A" }] };
+	const table = (content: Array<unknown>) => {
+		return {
+			type: "doc",
+			content: [
+				{
+					type: "table",
+					content: [
+						{
+							type: "tableRow",
+							content: [{ type: "tableCell", attrs: { colspan: 1 }, content }],
+						},
+					],
+				},
+			],
+		};
+	};
+	const list = { type: "bulletList", content: [{ type: "listItem", content: [paragraph] }] };
+
+	/** Attributes which the editor adds are not stored. */
+	expect(JSON.stringify(v.parse(field.schema, table([paragraph])))).not.toContain("colspan");
+	expect(v.is(field.schema, table([list]))).toBe(false);
+	expect(v.is(field.schema, table([]))).toBe(false);
+	expect(v.is(fields.richText({ label: "Content" }).schema, table([paragraph]))).toBe(false);
+	expect(() =>
+		fields.richText({ label: "Content", blocks: { table: block({ label: "Table", fields: {} }) } }),
+	).toThrow("built-in node");
+});
