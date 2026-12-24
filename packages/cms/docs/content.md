@@ -120,6 +120,9 @@ const callout = block({
 });
 ```
 
+In the editor, blocks are collapsed to their label and first text, or else the title of the first image or entry they
+reference. So are the items of `blocks`, and of an `array` of objects with lists or long texts, if there are several.
+
 `inlineBlocks` are blocks within a line of text, e.g. a button or a footnote. They are defined like `blocks`, and passed to
 `RichText` the same way, so the names must be unique across both. In the editor, they are shown as a button with their first
 text, which opens the form. Bold, links, and other marks do not apply to them:
