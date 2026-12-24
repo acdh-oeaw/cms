@@ -50,7 +50,13 @@ import { TextField } from "./ui/text-field.tsx";
 import { Text } from "./ui/text.tsx";
 import { Toolbar, ToolbarGroup, ToolbarItem, ToolbarSeparator } from "./ui/toolbar.tsx";
 import type { Block } from "../../schema/fields.ts";
-import { type RichTextField, type RichTextMarkType, isSafeHref } from "../../schema/rich-text.ts";
+import {
+	type RichTextDocument,
+	type RichTextField,
+	type RichTextMarkType,
+	hasRichTextContent,
+	isSafeHref,
+} from "../../schema/rich-text.ts";
 
 /**
  * Custom blocks are atom nodes - not editable as rich text - whose attributes hold the block's field values, edited
@@ -145,7 +151,13 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 						path={[]}
 						value={node.attrs}
 						onChange={(attrs) => {
-							updateAttributes(attrs as Record<string, unknown>);
+							/** Attributes are merged, so cleared optional fields, which are left out of the value, must be reset. */
+							const cleared = Object.keys(block.fields).map((name) => [name, undefined]);
+
+							updateAttributes({
+								...Object.fromEntries(cleared),
+								...(attrs as Record<string, unknown>),
+							});
 						}}
 					/>
 				</FormContext>
@@ -409,6 +421,8 @@ function LinkButton(props: { editor: Editor; isActive: boolean }): ReactNode {
 						className="cms:flex cms:flex-col cms:gap-4 cms:p-4 cms:inline-80 cms:max-inline-full"
 						onSubmit={(event) => {
 							event.preventDefault();
+							/** React events bubble through portals, so this would also submit the form of the entry, i.e. save it. */
+							event.stopPropagation();
 							const url = href.trim();
 
 							if (!isSafeHref(url)) {
@@ -492,7 +506,9 @@ export function RichTextEditor(props: {
 			},
 		},
 		onUpdate({ editor }) {
-			onChange(editor.getJSON());
+			const document = editor.getJSON() as RichTextDocument;
+
+			onChange(field.optional === true && !hasRichTextContent(document) ? undefined : document);
 		},
 	});
 

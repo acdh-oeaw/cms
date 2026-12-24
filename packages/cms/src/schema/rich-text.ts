@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-import type { Block, Field } from "./fields.ts";
+import { type Block, type Field, type FieldParams, refine } from "./fields.ts";
 
 /**
  * Rich text is stored as prosemirror json. Node and mark names follow tiptap's extensions, which the admin editor is
@@ -70,6 +70,19 @@ export function isTextNode(node: RichTextNode): node is RichTextTextNode {
 	return node.type === "text";
 }
 
+/** Whether there is any text, or custom block - and not only e.g. empty paragraphs. */
+export function hasRichTextContent(document: RichTextDocument): boolean {
+	const hasContent = (node: RichTextNode): boolean => {
+		if (isTextNode(node)) {
+			return node.text.trim() !== "";
+		}
+
+		return !builtInNodeTypes.has(node.type) || (node.content?.some(hasContent) ?? false);
+	};
+
+	return document.content.some(hasContent);
+}
+
 const safeHrefPattern = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i;
 
 /** Relative urls, fragments, and the `http(s)`, `mailto`, and `tel` schemes - notably not `javascript:`. */
@@ -98,19 +111,20 @@ export interface RichTextField<TBlocks extends RichTextBlocks = RichTextBlocks> 
 
 /** Defaults to no blocks, rather than any block - so that the renderer's block components can be checked. */
 // oxlint-disable-next-line typescript/no-generated-empty-object-type
-export function richText<const TBlocks extends RichTextBlocks = Record<never, Block>>(params: {
-	label: string;
-	description?: string;
-	marks?: ReadonlyArray<RichTextMarkType>;
-	nodes?: ReadonlyArray<RichTextNodeType>;
-	/** Defaults to levels 2 to 4, because the page title is the only level 1 heading. */
-	headingLevels?: ReadonlyArray<HeadingLevel>;
-	/** Custom block nodes, stored with their field values as the node's `attrs`. */
-	blocks?: TBlocks;
-}): RichTextField<TBlocks> {
+export function richText<const TBlocks extends RichTextBlocks = Record<never, Block>>(
+	params: FieldParams<RichTextDocument> & {
+		marks?: ReadonlyArray<RichTextMarkType>;
+		nodes?: ReadonlyArray<RichTextNodeType>;
+		/** Defaults to levels 2 to 4, because the page title is the only level 1 heading. */
+		headingLevels?: ReadonlyArray<HeadingLevel>;
+		/** Custom block nodes, stored with their field values as the node's `attrs`. */
+		blocks?: TBlocks;
+	},
+): RichTextField<TBlocks> {
 	const {
 		label,
 		description,
+		validation,
 		marks = [],
 		nodes = [],
 		headingLevels = [2, 3, 4],
@@ -131,7 +145,7 @@ export function richText<const TBlocks extends RichTextBlocks = Record<never, Bl
 		nodes,
 		headingLevels,
 		blocks,
-		schema: createRichTextSchema({ marks, nodes, headingLevels, blocks }),
+		schema: refine(createRichTextSchema({ marks, nodes, headingLevels, blocks }), validation),
 		defaultValue: () => {
 			return { type: "doc", content: [{ type: "paragraph" }] };
 		},
