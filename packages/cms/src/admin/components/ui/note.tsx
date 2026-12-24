@@ -1,6 +1,8 @@
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { twJoin, twMerge } from "tailwind-merge";
+import { twJoin } from "tailwind-merge";
+
+import { twMerge } from "./class-names.ts";
 
 export interface NoteProps extends React.HtmlHTMLAttributes<HTMLDivElement> {
 	intent?: "default" | "info" | "warning" | "danger" | "success";
@@ -27,17 +29,17 @@ export function Note({
 		<div
 			data-slot="note"
 			className={twMerge([
-				"grid grid-cols-[auto_1fr] overflow-hidden rounded-lg border border-current/15 p-4 text-base/6 backdrop-blur-2xl inline-full sm:text-sm/6",
-				"*:[a]:hover:underline **:[strong]:font-medium",
-				intent === "default" && "bg-muted/50 text-secondary-fg",
+				"cms:grid cms:grid-cols-[auto_1fr] cms:overflow-hidden cms:rounded-lg cms:border cms:border-current/15 cms:p-4 cms:text-base/6 cms:backdrop-blur-2xl cms:inline-full cms:sm:text-sm/6",
+				"cms:*:[a]:hover:underline cms:**:[strong]:font-medium",
+				intent === "default" && "cms:bg-muted/50 cms:text-secondary-fg",
 				intent === "info" &&
-					"bg-info-subtle text-info-subtle-fg **:[.text-muted-fg]:text-info-subtle-fg/70",
+					"cms:bg-info-subtle cms:text-info-subtle-fg cms:**:[[class~='cms:text-muted-fg']]:text-info-subtle-fg/70",
 				intent === "warning" &&
-					"bg-warning-subtle text-warning-subtle-fg **:[.text-muted-fg]:text-warning-subtle-fg/80",
+					"cms:bg-warning-subtle cms:text-warning-subtle-fg cms:**:[[class~='cms:text-muted-fg']]:text-warning-subtle-fg/80",
 				intent === "danger" &&
-					"bg-danger-subtle text-danger-subtle-fg **:[.text-muted-fg]:text-danger-subtle-fg/80",
+					"cms:bg-danger-subtle cms:text-danger-subtle-fg cms:**:[[class~='cms:text-muted-fg']]:text-danger-subtle-fg/80",
 				intent === "success" &&
-					"bg-success-subtle text-success-subtle-fg **:[.text-muted-fg]:text-success-subtle-fg/80",
+					"cms:bg-success-subtle cms:text-success-subtle-fg cms:**:[[class~='cms:text-muted-fg']]:text-success-subtle-fg/80",
 				className,
 			])}
 			{...props}
@@ -45,27 +47,27 @@ export function Note({
 			{IconComponent != null && indicator && (
 				<div
 					className={twJoin(
-						"me-3 grid place-content-center rounded-full border-2 block-8 inline-8",
-						intent === "warning" && "border-warning-subtle-fg/40",
-						intent === "success" && "border-success-subtle-fg/40",
-						intent === "danger" && "border-danger-subtle-fg/40",
-						intent === "info" && "border-info-subtle-fg/40",
+						"cms:me-3 cms:grid cms:place-content-center cms:rounded-full cms:border-2 cms:block-8 cms:inline-8",
+						intent === "warning" && "cms:border-warning-subtle-fg/40",
+						intent === "success" && "cms:border-success-subtle-fg/40",
+						intent === "danger" && "cms:border-danger-subtle-fg/40",
+						intent === "info" && "cms:border-info-subtle-fg/40",
 					)}
 				>
 					<div
 						className={twJoin(
-							"grid place-content-center rounded-full border-2 block-6 inline-6",
-							intent === "warning" && "border-warning-subtle-fg/85",
-							intent === "success" && "border-success-subtle-fg/85",
-							intent === "danger" && "border-danger-subtle-fg/85",
-							intent === "info" && "border-info-subtle-fg/85",
+							"cms:grid cms:place-content-center cms:rounded-full cms:border-2 cms:block-6 cms:inline-6",
+							intent === "warning" && "cms:border-warning-subtle-fg/85",
+							intent === "success" && "cms:border-success-subtle-fg/85",
+							intent === "danger" && "cms:border-danger-subtle-fg/85",
+							intent === "info" && "cms:border-info-subtle-fg/85",
 						)}
 					>
-						<IconComponent className="shrink-0 block-5 inline-5" />
+						<IconComponent className="cms:shrink-0 cms:block-5 cms:inline-5" />
 					</div>
 				</div>
 			)}
-			<div className="text-pretty group-has-[svg]:col-start-2">{props.children}</div>
+			<div className="cms:text-pretty cms:group-has-[svg]:col-start-2">{props.children}</div>
 		</div>
 	);
 }

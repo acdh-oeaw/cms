@@ -8,27 +8,32 @@ import {
 	TooltipTrigger as TooltipTriggerPrimitive,
 } from "react-aria-components/Tooltip";
 import { twJoin } from "tailwind-merge";
-import { type VariantProps, tv } from "tailwind-variants";
+import type { VariantProps } from "tailwind-variants";
+
+import { tv } from "./class-names.ts";
 
 const tooltipStyles = tv({
 	base: [
-		"group origin-(--trigger-anchor-point) rounded-lg border border-(--tooltip-border) px-2.5 py-1.5 text-sm/6 will-change-transform [--tooltip-border:var(--color-muted-fg)]/30 max-inline-sm dark:shadow-none *:[strong]:font-medium",
+		"cms:group cms:origin-(--trigger-anchor-point) cms:rounded-lg cms:border cms:border-(--tooltip-border) cms:px-2.5 cms:py-1.5 cms:text-sm/6 cms:will-change-transform cms:[--tooltip-border:var(--cms-color-muted-fg)]/30 cms:max-inline-sm cms:dark:shadow-none cms:*:[strong]:font-medium",
 	],
 	variants: {
 		inverse: {
-			true: ["border-transparent bg-fg text-bg", "**:[.text-muted-fg]:text-bg/60"],
-			false: "bg-overlay text-overlay-fg",
+			true: [
+				"cms:border-transparent cms:bg-fg cms:text-bg",
+				"cms:**:[[class~='cms:text-muted-fg']]:text-bg/60",
+			],
+			false: "cms:bg-overlay cms:text-overlay-fg",
 		},
 		isEntering: {
 			true: [
-				"animate-in fade-in",
-				"placement-left:slide-in-from-right-1 placement-right:slide-in-from-left-1 placement-top:slide-in-from-bottom-1 placement-bottom:slide-in-from-top-1",
+				"cms:animate-in cms:fade-in",
+				"cms:placement-left:slide-in-from-right-1 cms:placement-right:slide-in-from-left-1 cms:placement-top:slide-in-from-bottom-1 cms:placement-bottom:slide-in-from-top-1",
 			],
 		},
 		isExiting: {
 			true: [
-				"animate-in direction-reverse fade-in",
-				"placement-left:slide-out-to-right-1 placement-right:slide-out-to-left-1 placement-top:slide-out-to-bottom-1 placement-bottom:slide-out-to-top-1",
+				"cms:animate-in cms:direction-reverse cms:fade-in",
+				"cms:placement-left:slide-out-to-right-1 cms:placement-right:slide-out-to-left-1 cms:placement-top:slide-out-to-bottom-1 cms:placement-bottom:slide-out-to-top-1",
 			],
 		},
 	},
@@ -65,16 +70,16 @@ const TooltipContent = ({
 		)}
 	>
 		{arrow && (
-			<OverlayArrow className="group">
+			<OverlayArrow className="cms:group">
 				<svg
 					width={12}
 					height={12}
 					viewBox="0 0 12 12"
 					className={twJoin(
-						"block group-placement-left:-rotate-90 group-placement-right:rotate-90 group-placement-bottom:rotate-180 forced-colors:fill-[Canvas] forced-colors:stroke-[ButtonBorder]",
+						"cms:block cms:group-placement-left:-rotate-90 cms:group-placement-right:rotate-90 cms:group-placement-bottom:rotate-180 cms:forced-colors:fill-[Canvas] cms:forced-colors:stroke-[ButtonBorder]",
 						inverse === true
-							? "fill-fg stroke-transparent"
-							: "fill-overlay stroke-(--tooltip-border)",
+							? "cms:fill-fg cms:stroke-transparent"
+							: "cms:fill-overlay cms:stroke-(--tooltip-border)",
 					)}
 				>
 					<path d="M0 0 L6 6 L12 0" />

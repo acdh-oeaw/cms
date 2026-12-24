@@ -184,7 +184,7 @@ export function FieldControl(props: FieldControlProps): ReactNode {
 					onChange={(date) => {
 						onTextChange(date?.toString() ?? "");
 					}}
-					className="sm:max-inline-60"
+					className="cms:sm:max-inline-60"
 				>
 					{label}
 					<DatePickerTrigger />
@@ -202,7 +202,7 @@ export function FieldControl(props: FieldControlProps): ReactNode {
 					onChange={(date) => {
 						onTextChange(date?.toAbsoluteString() ?? "");
 					}}
-					className="sm:max-inline-80"
+					className="cms:sm:max-inline-80"
 				>
 					{label}
 					<DatePickerTrigger />
@@ -220,7 +220,7 @@ export function FieldControl(props: FieldControlProps): ReactNode {
 					}
 					value={typeof value === "number" ? value : Number.NaN}
 					onChange={onChange}
-					className="sm:max-inline-60"
+					className="cms:sm:max-inline-60"
 				>
 					{label}
 					<NumberInput />
@@ -346,7 +346,9 @@ export function FieldControl(props: FieldControlProps): ReactNode {
 		}
 
 		default: {
-			return <Text className="text-danger-subtle-fg">Unsupported field type "{field.kind}".</Text>;
+			return (
+				<Text className="cms:text-danger-subtle-fg">Unsupported field type "{field.kind}".</Text>
+			);
 		}
 	}
 }
@@ -355,9 +357,9 @@ function ReadOnlyValue(props: { label: string; value: unknown }): ReactNode {
 	const { label, value } = props;
 
 	return (
-		<div className="flex flex-col gap-1">
-			<span className="text-sm/6 font-medium text-fg">{label}</span>
-			<span className="text-sm/6 break-all text-muted-fg">
+		<div className="cms:flex cms:flex-col cms:gap-1">
+			<span className="cms:text-sm/6 cms:font-medium cms:text-fg">{label}</span>
+			<span className="cms:text-sm/6 cms:break-all cms:text-muted-fg">
 				{typeof value === "string" || typeof value === "number" || typeof value === "boolean"
 					? String(value)
 					: "–"}
@@ -380,7 +382,7 @@ export function FieldsControl(props: {
 		translation != null && path.at(-2) === "translations" && path.at(-1) === translation.locale;
 
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="cms:flex cms:flex-col cms:gap-6">
 			{Object.entries(fields).map(([name, field]) => {
 				const controlProps: FieldControlProps = {
 					field,
@@ -437,12 +439,12 @@ function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 	});
 
 	return (
-		<div className="relative">
+		<div className="cms:relative">
 			<FieldControl key={copies[toDotPath(path)] ?? 0} {...props} />
-			<div className="absolute inset-e-0 -inset-bs-1">
+			<div className="cms:absolute cms:inset-e-0 cms:-inset-bs-1">
 				{sources.length === 0 || field.readOnly === true ? (
-					<span className="flex items-center gap-1.5 px-2 text-xs/7 text-muted-fg">
-						<Globe aria-hidden={true} className="block-3 inline-3" />
+					<span className="cms:flex cms:items-center cms:gap-1.5 cms:px-2 cms:text-xs/7 cms:text-muted-fg">
+						<Globe aria-hidden={true} className="cms:block-3 cms:inline-3" />
 						{label}
 					</span>
 				) : (
@@ -487,11 +489,11 @@ function Fieldset(props: {
 	const { legend, description, errors, children } = props;
 
 	return (
-		<FieldsetPrimitive className="flex flex-col gap-4 rounded-lg border border-border bg-muted/50 p-4 min-inline-0">
-			<Legend className="px-1 text-sm/6">{legend}</Legend>
-			{description != null && <Text className="-mbs-3">{description}</Text>}
+		<FieldsetPrimitive className="cms:flex cms:flex-col cms:gap-4 cms:rounded-lg cms:border cms:border-border cms:bg-muted/50 cms:p-4 cms:min-inline-0">
+			<Legend className="cms:px-1 cms:text-sm/6">{legend}</Legend>
+			{description != null && <Text className="cms:-mbs-3">{description}</Text>}
 			{children}
-			{errors.length > 0 && <Text className="text-danger-subtle-fg">{errors.join(" ")}</Text>}
+			{errors.length > 0 && <Text className="cms:text-danger-subtle-fg">{errors.join(" ")}</Text>}
 		</FieldsetPrimitive>
 	);
 }
@@ -523,7 +525,7 @@ function ArrayControl(
 	return (
 		<Fieldset legend={field.label} description={field.description} errors={errors}>
 			{items.length > 0 && (
-				<ol className="flex flex-col gap-3">
+				<ol className="cms:flex cms:flex-col cms:gap-3">
 					{items.map((item, index) => {
 						const label = getLabel(index);
 
@@ -533,16 +535,16 @@ function ArrayControl(
 									sortable={sortable}
 									position={index}
 									label={`before ${label}`}
-									className="mbe-3"
+									className="cms:mbe-3"
 								/>
 								{/* The item actions go below the field on narrow viewports, where they would leave it too little room. */}
 								<div
-									className={`grid grid-cols-[auto_minmax(0,1fr)] items-end gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${sortable.dragging === index ? "opacity-50" : ""}`}
+									className={`cms:grid cms:grid-cols-[auto_minmax(0,1fr)] cms:items-end cms:gap-2 cms:sm:grid-cols-[auto_minmax(0,1fr)_auto] ${sortable.dragging === index ? "cms:opacity-50" : ""}`}
 								>
-									<div className="pbe-1">
+									<div className="cms:pbe-1">
 										<DragHandle sortable={sortable} index={index} label={label} />
 									</div>
-									<div className="flex-1 min-inline-0">
+									<div className="cms:flex-1 cms:min-inline-0">
 										<FieldControl
 											field={{ ...field.item, label }}
 											path={[...path, index]}
@@ -552,7 +554,7 @@ function ArrayControl(
 											}}
 										/>
 									</div>
-									<div className="col-start-2 justify-self-end pbe-1 sm:col-start-auto">
+									<div className="cms:col-start-2 cms:justify-self-end cms:pbe-1 cms:sm:col-start-auto">
 										<ItemActions label={label} index={index} sortable={sortable} />
 									</div>
 								</div>
@@ -561,7 +563,7 @@ function ArrayControl(
 										sortable={sortable}
 										position={items.length}
 										label="at the end"
-										className="mbs-3"
+										className="cms:mbs-3"
 									/>
 								)}
 							</li>
@@ -663,7 +665,7 @@ function BlockTranslationControl(props: {
 					onChange={update}
 				/>
 			) : entryLocales.includes(locale) ? (
-				<div className="flex flex-wrap items-center gap-2">
+				<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2">
 					<Text>This section is not translated to {label} yet.</Text>
 					<Button
 						intent="outline"
@@ -708,12 +710,12 @@ function BlockItem(props: {
 				sortable={sortable}
 				position={index}
 				label={`before ${label}`}
-				className="mbe-3"
+				className="cms:mbe-3"
 			/>
 			<div
-				className={`rounded-lg border border-border bg-bg p-2 shadow-xs ${sortable.dragging === index ? "opacity-50" : ""}`}
+				className={`cms:rounded-lg cms:border cms:border-border cms:bg-bg cms:p-2 cms:shadow-xs ${sortable.dragging === index ? "cms:opacity-50" : ""}`}
 			>
-				<div className="flex items-center gap-1">
+				<div className="cms:flex cms:items-center cms:gap-1">
 					<DragHandle sortable={sortable} index={index} label={label} />
 					<Button
 						intent="plain"
@@ -721,28 +723,30 @@ function BlockItem(props: {
 						aria-expanded={!isCollapsed}
 						aria-controls={contentId}
 						onPress={onToggle}
-						className="flex-1 justify-start min-inline-0"
+						className="cms:flex-1 cms:justify-start cms:min-inline-0"
 					>
 						<ChevronDown
 							aria-hidden={true}
-							className={`shrink-0 transition-transform block-4 inline-4 ${isCollapsed ? "-rotate-90" : ""}`}
+							className={`cms:shrink-0 cms:transition-transform cms:block-4 cms:inline-4 ${isCollapsed ? "cms:-rotate-90" : ""}`}
 						/>
-						<span className="shrink-0">{label}</span>
+						<span className="cms:shrink-0">{label}</span>
 						{isCollapsed && summary != null && (
-							<span className="truncate font-normal text-muted-fg min-inline-0">{summary}</span>
+							<span className="cms:truncate cms:font-normal cms:text-muted-fg cms:min-inline-0">
+								{summary}
+							</span>
 						)}
 					</Button>
 					{isCollapsed && hasErrors && (
-						<Badge intent="danger" className="shrink-0">
+						<Badge intent="danger" className="cms:shrink-0">
 							<AlertCircle aria-hidden={true} data-slot="icon" />
 							Has errors
 						</Badge>
 					)}
 					<ItemActions label={label} index={index} sortable={sortable} />
 				</div>
-				<div id={contentId} hidden={isCollapsed} className="px-2 pbs-4 pbe-2">
+				<div id={contentId} hidden={isCollapsed} className="cms:px-2 cms:pbs-4 cms:pbe-2">
 					{block != null ? (
-						<div className="flex flex-col gap-6">
+						<div className="cms:flex cms:flex-col cms:gap-6">
 							{block.translatedFields != null && (
 								<BlockTranslationControl
 									block={block}
@@ -765,12 +769,17 @@ function BlockItem(props: {
 							)}
 						</div>
 					) : (
-						<Text className="text-danger-subtle-fg">Unknown block type "{item.type}".</Text>
+						<Text className="cms:text-danger-subtle-fg">Unknown block type "{item.type}".</Text>
 					)}
 				</div>
 			</div>
 			{index === count - 1 && (
-				<InsertionZone sortable={sortable} position={count} label="at the end" className="mbs-3" />
+				<InsertionZone
+					sortable={sortable}
+					position={count}
+					label="at the end"
+					className="cms:mbs-3"
+				/>
 			)}
 		</li>
 	);
@@ -798,7 +807,7 @@ function BlocksControl(
 	return (
 		<Fieldset legend={field.label} description={field.description} errors={errors}>
 			{items.length > 0 && (
-				<ol className="flex flex-col gap-3">
+				<ol className="cms:flex cms:flex-col cms:gap-3">
 					{items.map((item, index) => {
 						const key = sortable.keys[index]!;
 
@@ -827,7 +836,7 @@ function BlocksControl(
 				</ol>
 			)}
 			<SortableAnnouncer sortable={sortable} />
-			<div className="flex flex-wrap items-center justify-between gap-2">
+			<div className="cms:flex cms:flex-wrap cms:items-center cms:justify-between cms:gap-2">
 				<Menu>
 					<MenuTrigger className={buttonStyles({ intent: "outline", size: "sm" })}>
 						<Plus aria-hidden={true} />

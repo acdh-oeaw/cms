@@ -14,12 +14,12 @@ export function PageHeader(props: PageHeaderProps): ReactNode {
 	const { title, description, children } = props;
 
 	return (
-		<div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-			<div className="flex flex-col gap-1">
+		<div className="cms:mb-8 cms:flex cms:flex-wrap cms:items-end cms:justify-between cms:gap-4">
+			<div className="cms:flex cms:flex-col cms:gap-1">
 				<Heading>{title}</Heading>
 				{description != null && <Text>{description}</Text>}
 			</div>
-			<div className="flex items-center gap-2">{children}</div>
+			<div className="cms:flex cms:items-center cms:gap-2">{children}</div>
 		</div>
 	);
 }

@@ -72,9 +72,9 @@ function BrandLink(props: { brand: Brand }): ReactNode {
 	const { brand } = props;
 
 	return (
-		<Link href="/admin" className="flex items-center gap-2 rounded-sm text-fg">
-			{brand.logo != null && <img src={brand.logo} alt="" className="block-6 inline-6" />}
-			<span className="font-semibold">{brand.name}</span>
+		<Link href="/admin" className="cms:flex cms:items-center cms:gap-2 cms:rounded-sm cms:text-fg">
+			{brand.logo != null && <img src={brand.logo} alt="" className="cms:block-6 cms:inline-6" />}
+			<span className="cms:font-semibold">{brand.name}</span>
 		</Link>
 	);
 }
@@ -90,8 +90,8 @@ export function AdminNavigation(props: AdminNavigationProps): ReactNode {
 
 	return (
 		<I18nProvider locale="en-GB">
-			<SidebarProvider className="sticky inset-bs-0 z-30 flex-col md:@container-normal md:static md:shrink-0 md:inline-auto">
-				<header className="flex items-center gap-2 border-be border-border bg-navbar px-2 block-14 md:hidden">
+			<SidebarProvider className="cms:sticky cms:inset-bs-0 cms:z-30 cms:flex-col cms:md:@container-normal cms:md:static cms:md:shrink-0 cms:md:inline-auto">
+				<header className="cms:flex cms:items-center cms:gap-2 cms:border-be cms:border-border cms:bg-navbar cms:px-2 cms:block-14 cms:md:hidden">
 					<SidebarTrigger aria-label="Open navigation" />
 					<BrandLink brand={brand} />
 				</header>
@@ -103,7 +103,7 @@ export function AdminNavigation(props: AdminNavigationProps): ReactNode {
 						{sections.map((section) => (
 							<SidebarSection
 								key={section.id}
-								className="py-2"
+								className="cms:py-2"
 								{...(section.title != null ? { label: section.title } : {})}
 							>
 								{section.items.map((item) => {
@@ -123,10 +123,10 @@ export function AdminNavigation(props: AdminNavigationProps): ReactNode {
 							</SidebarSection>
 						))}
 					</SidebarContent>
-					<SidebarFooter className="justify-between gap-2 border-bs border-sidebar-border">
-						<div className="flex items-center gap-2 min-inline-0">
+					<SidebarFooter className="cms:justify-between cms:gap-2 cms:border-bs cms:border-sidebar-border">
+						<div className="cms:flex cms:items-center cms:gap-2 cms:min-inline-0">
 							{userName != null && <Avatar size="sm" initials={getInitials(userName)} />}
-							<span className="truncate text-sm">{userName}</span>
+							<span className="cms:truncate cms:text-sm">{userName}</span>
 						</div>
 						<form method="post" action="/api/cms/auth/logout">
 							<Tooltip>

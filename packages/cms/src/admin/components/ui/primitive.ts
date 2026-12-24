@@ -1,5 +1,7 @@
 import { composeRenderProps } from "react-aria-components/composeRenderProps";
-import { type ClassNameValue, twMerge } from "tailwind-merge";
+import type { ClassNameValue } from "tailwind-merge";
+
+import { twMerge } from "./class-names.ts";
 
 type Render<T> = string | ((v: T) => string) | undefined;
 

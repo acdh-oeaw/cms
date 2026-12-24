@@ -4,8 +4,8 @@ import { Button as PrimitiveButton } from "react-aria-components/Button";
 import { Dialog as PrimitiveDialog } from "react-aria-components/Dialog";
 import { Heading, type HeadingProps } from "react-aria-components/Heading";
 import type { TextProps } from "react-aria-components/Text";
-import { twMerge } from "tailwind-merge";
 
+import { twMerge } from "./class-names.ts";
 import { Button, type ButtonProps } from "./button.tsx";
 import { cx } from "./primitive.ts";
 
@@ -18,7 +18,7 @@ const Dialog = ({
 		data-slot="dialog"
 		role={role}
 		className={twMerge(
-			"peer/dialog group/dialog relative flex flex-col overflow-hidden outline-hidden [--gutter:--spacing(6)] max-block-[calc(var(--visual-viewport-height)-var(--visual-viewport-vertical-padding))] sm:[--gutter:--spacing(8)]",
+			"cms:peer/dialog cms:group/dialog cms:relative cms:flex cms:flex-col cms:overflow-hidden cms:outline-hidden cms:[--gutter:--spacing(6)] cms:max-block-[calc(var(--visual-viewport-height)-var(--visual-viewport-vertical-padding))] cms:sm:[--gutter:--spacing(8)]",
 			className,
 		)}
 		{...props}
@@ -26,7 +26,7 @@ const Dialog = ({
 );
 
 const DialogTrigger = ({ className, ...props }: ButtonProps): ReactNode => (
-	<PrimitiveButton className={cx("cursor-pointer", className)} {...props} />
+	<PrimitiveButton className={cx("cms:cursor-pointer", className)} {...props} />
 );
 
 interface DialogTitleProps extends HeadingProps {
@@ -36,7 +36,10 @@ const DialogTitle = ({ className, ref, ...props }: DialogTitleProps): ReactNode 
 	<Heading
 		slot="title"
 		ref={ref}
-		className={twMerge("text-lg/6 font-semibold text-balance text-fg sm:text-base/6", className)}
+		className={twMerge(
+			"cms:text-lg/6 cms:font-semibold cms:text-balance cms:text-fg cms:sm:text-base/6",
+			className,
+		)}
 		{...props}
 	/>
 );
@@ -48,7 +51,7 @@ const DialogDescription = ({ className, ref, ...props }: DialogDescriptionProps)
 	<p
 		data-slot="description"
 		className={twMerge(
-			"text-base/6 text-pretty text-muted-fg group-disabled:opacity-50 sm:text-sm/6",
+			"cms:text-base/6 cms:text-pretty cms:text-muted-fg cms:group-disabled:opacity-50 cms:sm:text-sm/6",
 			className,
 		)}
 		ref={ref}
@@ -65,7 +68,7 @@ const DialogHeader = ({ className, ...props }: DialogHeaderProps): ReactNode => 
 	<div
 		data-slot="dialog-header"
 		className={twMerge(
-			"relative space-y-1 p-(--gutter) pbe-[calc(var(--gutter)-(--spacing(3)))]",
+			"cms:relative cms:space-y-1 cms:p-(--gutter) cms:pbe-[calc(var(--gutter)-(--spacing(3)))]",
 			className,
 		)}
 	>
@@ -86,8 +89,8 @@ const DialogBody = ({ className, ...props }: DialogBodyProps): ReactNode => (
 	<div
 		data-slot="dialog-body"
 		className={twMerge(
-			"isolate flex flex-1 flex-col overflow-auto px-(--gutter) py-1 min-block-0",
-			"**:data-[slot=dialog-footer]:px-0 **:data-[slot=dialog-footer]:pbs-0",
+			"cms:isolate cms:flex cms:flex-1 cms:flex-col cms:overflow-auto cms:px-(--gutter) cms:py-1 cms:min-block-0",
+			"cms:**:data-[slot=dialog-footer]:px-0 cms:**:data-[slot=dialog-footer]:pbs-0",
 			className,
 		)}
 		{...props}
@@ -99,7 +102,7 @@ const DialogFooter = ({ className, ...props }: DialogFooterProps): ReactNode => 
 	<div
 		data-slot="dialog-footer"
 		className={twMerge(
-			"isolate mbs-auto flex flex-col-reverse justify-end gap-3 p-(--gutter) pbs-[calc(var(--gutter)-(--spacing(2)))] sm:flex-row group-not-has-data-[slot=dialog-body]/dialog:pbs-0 group-not-has-data-[slot=dialog-body]/popover:pbs-0",
+			"cms:isolate cms:mbs-auto cms:flex cms:flex-col-reverse cms:justify-end cms:gap-3 cms:p-(--gutter) cms:pbs-[calc(var(--gutter)-(--spacing(2)))] cms:sm:flex-row cms:group-not-has-data-[slot=dialog-body]/dialog:pbs-0 cms:group-not-has-data-[slot=dialog-body]/popover:pbs-0",
 			className,
 		)}
 		{...props}
@@ -120,11 +123,11 @@ const DialogCloseIcon = ({ className, ...props }: CloseButtonIndicatorProps): Re
 		<PrimitiveButton
 			slot="close"
 			className={cx(
-				"absolute inset-e-1 inset-bs-1 z-50 grid place-content-center rounded-xl block-8 inline-8 hover:bg-secondary focus:bg-secondary focus:outline-hidden focus-visible:ring-1 focus-visible:ring-primary sm:inset-e-2 sm:inset-bs-2 sm:rounded-md sm:block-7 sm:inline-7",
+				"cms:absolute cms:inset-e-1 cms:inset-bs-1 cms:z-50 cms:grid cms:place-content-center cms:rounded-xl cms:block-8 cms:inline-8 cms:hover:bg-secondary cms:focus:bg-secondary cms:focus:outline-hidden cms:focus-visible:ring-1 cms:focus-visible:ring-primary cms:sm:inset-e-2 cms:sm:inset-bs-2 cms:sm:rounded-md cms:sm:block-7 cms:sm:inline-7",
 				className,
 			)}
 		>
-			<XIcon className="block-4 inline-4" />
+			<XIcon className="cms:block-4 cms:inline-4" />
 		</PrimitiveButton>
 	) : null;
 

@@ -27,23 +27,23 @@ export function Table(props: TableProps): ReactNode {
 
 	function getCellClass(index: number): string {
 		return columns[index]?.align === "end"
-			? "px-4 py-2 text-end tabular-nums"
-			: "px-4 py-2 text-start";
+			? "cms:px-4 cms:py-2 cms:text-end cms:tabular-nums"
+			: "cms:px-4 cms:py-2 cms:text-start";
 	}
 
 	return (
-		<Card className="gap-0 overflow-x-auto py-0">
-			<table aria-labelledby={labelledBy} className="w-full text-sm/6">
-				<thead className="border-b border-border bg-muted/50 text-muted-fg">
+		<Card className="cms:gap-0 cms:overflow-x-auto cms:py-0">
+			<table aria-labelledby={labelledBy} className="cms:w-full cms:text-sm/6">
+				<thead className="cms:border-b cms:border-border cms:bg-muted/50 cms:text-muted-fg">
 					<tr>
 						{columns.map((column, index) => (
-							<th key={index} scope="col" className={`${getCellClass(index)} font-medium`}>
+							<th key={index} scope="col" className={`${getCellClass(index)} cms:font-medium`}>
 								{column.label}
 							</th>
 						))}
 					</tr>
 				</thead>
-				<tbody className="divide-y divide-border">
+				<tbody className="cms:divide-y cms:divide-border">
 					{rows.map((row, rowIndex) => (
 						<tr key={rowIndex}>
 							{row.map((cell, index) =>
@@ -51,7 +51,7 @@ export function Table(props: TableProps): ReactNode {
 									<th
 										key={index}
 										scope="row"
-										className={`${getCellClass(index)} font-normal text-fg`}
+										className={`${getCellClass(index)} cms:font-normal cms:text-fg`}
 									>
 										{cell}
 									</th>
@@ -65,7 +65,7 @@ export function Table(props: TableProps): ReactNode {
 					))}
 				</tbody>
 				{footer != null && (
-					<tfoot className="border-t border-border font-medium text-fg">
+					<tfoot className="cms:border-t cms:border-border cms:font-medium cms:text-fg">
 						<tr>
 							{footer.map((cell, index) =>
 								index === 0 ? (

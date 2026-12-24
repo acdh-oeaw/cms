@@ -31,7 +31,7 @@ export function DashboardView(props: DashboardViewProps): ReactNode {
 				title="Dashboard"
 				description="Edit the website's content, and manage its media."
 			/>
-			<ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
+			<ul className="cms:grid cms:gap-4 cms:sm:grid-cols-2 cms:lg:grid-cols-3" role="list">
 				{[
 					...collections.map((collection) => {
 						return {
@@ -56,14 +56,16 @@ export function DashboardView(props: DashboardViewProps): ReactNode {
 						<li key={item.href}>
 							<a
 								href={item.href}
-								className="flex items-center gap-4 rounded-lg border border-border bg-card p-4 shadow-xs transition hover:border-input hover:bg-muted"
+								className="cms:flex cms:items-center cms:gap-4 cms:rounded-lg cms:border cms:border-border cms:bg-card cms:p-4 cms:shadow-xs cms:transition cms:hover:border-input cms:hover:bg-muted"
 							>
-								<span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-subtle-fg">
-									<Icon aria-hidden="true" className="size-5" />
+								<span className="cms:flex cms:size-10 cms:shrink-0 cms:items-center cms:justify-center cms:rounded-lg cms:bg-primary-subtle cms:text-primary-subtle-fg">
+									<Icon aria-hidden="true" className="cms:size-5" />
 								</span>
-								<span className="flex min-w-0 flex-col">
-									<span className="truncate text-sm/6 font-medium text-fg">{item.label}</span>
-									<span className="text-sm/6 text-muted-fg">{item.description}</span>
+								<span className="cms:flex cms:min-w-0 cms:flex-col">
+									<span className="cms:truncate cms:text-sm/6 cms:font-medium cms:text-fg">
+										{item.label}
+									</span>
+									<span className="cms:text-sm/6 cms:text-muted-fg">{item.description}</span>
 								</span>
 							</a>
 						</li>
@@ -71,9 +73,9 @@ export function DashboardView(props: DashboardViewProps): ReactNode {
 				})}
 			</ul>
 
-			<section aria-labelledby="drafts-heading" className="mt-12">
-				<div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-					<div className="flex flex-wrap items-center gap-3">
+			<section aria-labelledby="drafts-heading" className="cms:mt-12">
+				<div className="cms:mb-4 cms:flex cms:flex-wrap cms:items-center cms:justify-between cms:gap-4">
+					<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-3">
 						<Heading level={2} id="drafts-heading">
 							Unpublished drafts
 						</Heading>
@@ -94,31 +96,33 @@ export function DashboardView(props: DashboardViewProps): ReactNode {
 					)}
 				</div>
 				{drafts.length === 0 ? (
-					<div className="rounded-lg border border-dashed border-input p-8 text-center text-sm text-muted-fg">
+					<div className="cms:rounded-lg cms:border cms:border-dashed cms:border-input cms:p-8 cms:text-center cms:text-sm cms:text-muted-fg">
 						There are no unpublished drafts.
 					</div>
 				) : (
-					<Card className="gap-0 overflow-hidden py-0">
-						<ul className="divide-y divide-border" role="list">
+					<Card className="cms:gap-0 cms:overflow-hidden cms:py-0">
+						<ul className="cms:divide-y cms:divide-border" role="list">
 							{drafts.map((link) => {
 								return (
 									<li key={link.href}>
 										<a
 											href={link.href}
-											className="flex items-center justify-between gap-4 px-4 py-3 -outline-offset-2 hover:bg-muted"
+											className="cms:flex cms:items-center cms:justify-between cms:gap-4 cms:px-4 cms:py-3 cms:-outline-offset-2 cms:hover:bg-muted"
 										>
-											<span className="flex min-w-0 flex-col">
-												<span className="truncate text-sm/6 font-medium text-fg">{link.label}</span>
+											<span className="cms:flex cms:min-w-0 cms:flex-col">
+												<span className="cms:truncate cms:text-sm/6 cms:font-medium cms:text-fg">
+													{link.label}
+												</span>
 												{link.review != null && (
-													<span className="truncate text-sm/6 text-muted-fg">
+													<span className="cms:truncate cms:text-sm/6 cms:text-muted-fg">
 														{`Review requested by ${link.review.requestedBy}, ${link.review.requestedAt}`}
 													</span>
 												)}
 											</span>
-											<span className="flex shrink-0 items-center gap-2">
+											<span className="cms:flex cms:shrink-0 cms:items-center cms:gap-2">
 												{link.review != null && <Badge intent="info">Ready for review</Badge>}
 												<Badge intent="secondary">{link.section}</Badge>
-												<ChevronRight aria-hidden="true" className="size-4 text-muted-fg" />
+												<ChevronRight aria-hidden="true" className="cms:size-4 cms:text-muted-fg" />
 											</span>
 										</a>
 									</li>

@@ -1,8 +1,8 @@
 import { FileText, ImageIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
-import { tv } from "tailwind-variants";
 
+import { tv } from "./ui/class-names.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { MediaUploader } from "./media-uploader.tsx";
 import type { Option } from "./options.ts";
@@ -20,19 +20,19 @@ import { SearchField, SearchInput } from "./ui/search-field.tsx";
 import { Text } from "./ui/text.tsx";
 
 function Thumbnail(props: { option: Option; className?: string }): ReactNode {
-	const { option, className = "size-24" } = props;
+	const { option, className = "cms:size-24" } = props;
 
 	return option.thumbnailUrl != null ? (
 		<img
 			src={option.thumbnailUrl}
 			alt=""
-			className={`${className} rounded-md bg-muted object-contain`}
+			className={`${className} cms:rounded-md cms:bg-muted cms:object-contain`}
 		/>
 	) : (
 		<span
-			className={`${className} flex flex-col items-center justify-center gap-1 rounded-md bg-muted text-xs text-muted-fg uppercase`}
+			className={`${className} cms:flex cms:flex-col cms:items-center cms:justify-center cms:gap-1 cms:rounded-md cms:bg-muted cms:text-xs cms:text-muted-fg cms:uppercase`}
 		>
-			<FileText aria-hidden={true} className="block-5 inline-5" />
+			<FileText aria-hidden={true} className="cms:block-5 cms:inline-5" />
 			{option.contentType?.split("/")[1] ?? "file"}
 		</span>
 	);
@@ -43,14 +43,14 @@ function Thumbnail(props: { option: Option; className?: string }): ReactNode {
  * not as tiles of a grid.
  */
 const optionStyles = tv({
-	base: "flex cursor-default flex-col items-center gap-2 rounded-lg border p-2 text-xs text-fg -outline-offset-2 outline-ring",
+	base: "cms:flex cms:cursor-default cms:flex-col cms:items-center cms:gap-2 cms:rounded-lg cms:border cms:p-2 cms:text-xs cms:text-fg cms:-outline-offset-2 cms:outline-ring",
 	variants: {
 		isSelected: {
-			false: "border-border hover:bg-muted",
-			true: "border-primary bg-primary-subtle ring-1 ring-primary",
+			false: "cms:border-border cms:hover:bg-muted",
+			true: "cms:border-primary cms:bg-primary-subtle cms:ring-1 cms:ring-primary",
 		},
 		isFocusVisible: {
-			true: "outline-2",
+			true: "cms:outline-2",
 		},
 	},
 });
@@ -83,7 +83,7 @@ export function ImageControl(props: {
 			role="group"
 			aria-labelledby={labelId}
 			aria-describedby={description != null ? descriptionId : undefined}
-			className="flex flex-col gap-1"
+			className="cms:flex cms:flex-col cms:gap-1"
 		>
 			<FieldLabel
 				label={label}
@@ -94,17 +94,19 @@ export function ImageControl(props: {
 				elementType="span"
 			/>
 			<div
-				className={`mbs-1 flex items-center gap-4 rounded-lg border p-2 ${errors.length > 0 ? "border-danger-subtle-fg/70" : "border-input"}`}
+				className={`cms:mbs-1 cms:flex cms:items-center cms:gap-4 cms:rounded-lg cms:border cms:p-2 ${errors.length > 0 ? "cms:border-danger-subtle-fg/70" : "cms:border-input"}`}
 			>
 				{selected != null ? (
 					<>
-						<Thumbnail option={selected} className="block-16 inline-16" />
-						<span className="flex-1 truncate text-sm/6 text-fg min-inline-0">{selected.label}</span>
+						<Thumbnail option={selected} className="cms:block-16 cms:inline-16" />
+						<span className="cms:flex-1 cms:truncate cms:text-sm/6 cms:text-fg cms:min-inline-0">
+							{selected.label}
+						</span>
 					</>
 				) : (
-					<span className="flex flex-1 items-center gap-3 text-sm/6 text-muted-fg">
-						<span className="flex items-center justify-center rounded-md bg-muted block-16 inline-16">
-							<ImageIcon aria-hidden={true} className="block-5 inline-5" />
+					<span className="cms:flex cms:flex-1 cms:items-center cms:gap-3 cms:text-sm/6 cms:text-muted-fg">
+						<span className="cms:flex cms:items-center cms:justify-center cms:rounded-md cms:bg-muted cms:block-16 cms:inline-16">
+							<ImageIcon aria-hidden={true} className="cms:block-5 cms:inline-5" />
 						</span>
 						{value !== "" ? `Missing media "${value}"` : "No image selected."}
 					</span>
@@ -117,7 +119,7 @@ export function ImageControl(props: {
 						<ModalHeader>
 							<ModalTitle>Choose {label.toLowerCase()}</ModalTitle>
 						</ModalHeader>
-						<ModalBody className="gap-4">
+						<ModalBody className="cms:gap-4">
 							<MediaUploader
 								allowsMultiple={false}
 								onUploaded={(option) => {
@@ -143,13 +145,15 @@ export function ImageControl(props: {
 										setOpen(false);
 									}
 								}}
-								renderEmptyState={() => <Text className="col-span-full">No media found.</Text>}
-								className="grid grid-cols-2 gap-3 overflow-auto p-0.5 outline-0 max-block-96 sm:grid-cols-4"
+								renderEmptyState={() => <Text className="cms:col-span-full">No media found.</Text>}
+								className="cms:grid cms:grid-cols-2 cms:gap-3 cms:overflow-auto cms:p-0.5 cms:outline-0 cms:max-block-96 cms:sm:grid-cols-4"
 							>
 								{(option) => (
 									<ListBoxItem id={option.id} textValue={option.label} className={optionStyles}>
 										<Thumbnail option={option} />
-										<span className="truncate text-center inline-full">{option.label}</span>
+										<span className="cms:truncate cms:text-center cms:inline-full">
+											{option.label}
+										</span>
 									</ListBoxItem>
 								)}
 							</ListBox>
@@ -171,7 +175,9 @@ export function ImageControl(props: {
 					</Button>
 				)}
 			</div>
-			{errors.length > 0 && <Text className="mbs-1 text-danger-subtle-fg">{errors.join(" ")}</Text>}
+			{errors.length > 0 && (
+				<Text className="cms:mbs-1 cms:text-danger-subtle-fg">{errors.join(" ")}</Text>
+			)}
 		</div>
 	);
 }

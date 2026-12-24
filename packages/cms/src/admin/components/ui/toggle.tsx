@@ -1,70 +1,71 @@
 import type { ReactNode } from "react";
 import { composeRenderProps } from "react-aria-components/composeRenderProps";
 import { ToggleButton, type ToggleButtonProps } from "react-aria-components/ToggleButton";
-import { twMerge } from "tailwind-merge";
-import { type VariantProps, tv } from "tailwind-variants";
+import type { VariantProps } from "tailwind-variants";
+
+import { tv, twMerge } from "./class-names.ts";
 
 export const toggleStyles = tv({
 	base: [
-		"[--toggle-icon-active:var(--secondary-fg)] [--toggle-icon:color-mix(in_oklab,var(--secondary-fg)_50%,var(--secondary))]",
-		"relative isolate inline-flex items-center justify-center border font-medium",
-		"focus-visible:ring-2 focus-visible:ring-offset-3 focus-visible:ring-offset-bg focus-visible:outline focus-visible:outline-offset-2",
-		"*:[svg]:-mx-0.5 *:[svg]:my-0.5 *:[svg]:shrink-0 *:[svg]:self-center *:[svg]:text-(--toggle-icon) sm:*:[svg]:my-1",
-		"focus-visible:*:[svg]:text-(--toggle-icon-active)",
-		"selected:*:[svg]:text-(--toggle-icon-active)",
-		"hover:*:[svg]:text-(--toggle-icon-active)",
-		"forced-colors:[--toggle-icon:ButtonText] forced-colors:hover:[--toggle-icon:ButtonText] *:[svg]:-mx-0.5 *:[svg]:shrink-0 *:[svg]:self-center *:[svg]:text-(--toggle-icon) hover:*:[svg]:text-(--toggle-icon-active)/90 focus-visible:*:[svg]:text-(--toggle-icon-active)/80 pressed:*:[svg]:text-(--toggle-icon-active)",
-		"forced-colors:[--toggle-icon:ButtonText] forced-colors:hover:[--toggle-icon:ButtonText]",
+		"cms:[--toggle-icon-active:var(--secondary-fg)] cms:[--toggle-icon:color-mix(in_oklab,var(--secondary-fg)_50%,var(--secondary))]",
+		"cms:relative cms:isolate cms:inline-flex cms:items-center cms:justify-center cms:border cms:font-medium",
+		"cms:focus-visible:ring-2 cms:focus-visible:ring-offset-3 cms:focus-visible:ring-offset-bg cms:focus-visible:outline cms:focus-visible:outline-offset-2",
+		"cms:*:[svg]:-mx-0.5 cms:*:[svg]:my-0.5 cms:*:[svg]:shrink-0 cms:*:[svg]:self-center cms:*:[svg]:text-(--toggle-icon) cms:sm:*:[svg]:my-1",
+		"cms:focus-visible:*:[svg]:text-(--toggle-icon-active)",
+		"cms:selected:*:[svg]:text-(--toggle-icon-active)",
+		"cms:hover:*:[svg]:text-(--toggle-icon-active)",
+		"cms:forced-colors:[--toggle-icon:ButtonText] cms:forced-colors:hover:[--toggle-icon:ButtonText] cms:*:[svg]:-mx-0.5 cms:*:[svg]:shrink-0 cms:*:[svg]:self-center cms:*:[svg]:text-(--toggle-icon) cms:hover:*:[svg]:text-(--toggle-icon-active)/90 cms:focus-visible:*:[svg]:text-(--toggle-icon-active)/80 cms:pressed:*:[svg]:text-(--toggle-icon-active)",
+		"cms:forced-colors:[--toggle-icon:ButtonText] cms:forced-colors:hover:[--toggle-icon:ButtonText]",
 	],
 	variants: {
 		intent: {
 			outline: [
-				"bg-transparent ring-secondary-fg/25 outline-secondary-fg hover:bg-secondary selected:bg-secondary",
+				"cms:bg-transparent cms:ring-secondary-fg/25 cms:outline-secondary-fg cms:hover:bg-secondary cms:selected:bg-secondary",
 			],
 			plain: [
-				"border-transparent bg-transparent ring-secondary-fg/25 outline-secondary-fg hover:bg-secondary selected:bg-secondary",
+				"cms:border-transparent cms:bg-transparent cms:ring-secondary-fg/25 cms:outline-secondary-fg cms:hover:bg-secondary cms:selected:bg-secondary",
 			],
 		},
 		size: {
 			xs: [
-				"gap-x-1.5 px-[calc(--spacing(3)-1px)] py-[calc(--spacing(1.5)-1px)] text-sm min-block-8 sm:px-2 sm:py-[calc(--spacing(1.5)-1px)] sm:text-xs/4 sm:min-block-7",
-				"*:[svg]:-mx-px *:[svg]:block-3.5 *:[svg]:inline-3.5 sm:*:[svg]:block-3 sm:*:[svg]:inline-3",
+				"cms:gap-x-1.5 cms:px-[calc(--spacing(3)-1px)] cms:py-[calc(--spacing(1.5)-1px)] cms:text-sm cms:min-block-8 cms:sm:px-2 cms:sm:py-[calc(--spacing(1.5)-1px)] cms:sm:text-xs/4 cms:sm:min-block-7",
+				"cms:*:[svg]:-mx-px cms:*:[svg]:block-3.5 cms:*:[svg]:inline-3.5 cms:sm:*:[svg]:block-3 cms:sm:*:[svg]:inline-3",
 			],
 			sm: [
-				"gap-x-1.5 px-3 py-[calc(--spacing(2)-1px)] min-block-9 sm:px-[calc(--spacing(3)-1px)] sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/5 sm:min-block-8",
-				"*:[svg]:block-4.5 *:[svg]:inline-4.5 sm:*:[svg]:block-4 sm:*:[svg]:inline-4",
+				"cms:gap-x-1.5 cms:px-3 cms:py-[calc(--spacing(2)-1px)] cms:min-block-9 cms:sm:px-[calc(--spacing(3)-1px)] cms:sm:py-[calc(--spacing(1.5)-1px)] cms:sm:text-sm/5 cms:sm:min-block-8",
+				"cms:*:[svg]:block-4.5 cms:*:[svg]:inline-4.5 cms:sm:*:[svg]:block-4 cms:sm:*:[svg]:inline-4",
 			],
 			md: [
-				"gap-x-2 px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] min-block-10 sm:px-3 sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/6 sm:min-block-9",
-				"*:[svg]:block-5 *:[svg]:inline-5 sm:*:[svg]:block-4 sm:*:[svg]:inline-4",
+				"cms:gap-x-2 cms:px-[calc(--spacing(3.5)-1px)] cms:py-[calc(--spacing(2.5)-1px)] cms:min-block-10 cms:sm:px-3 cms:sm:py-[calc(--spacing(1.5)-1px)] cms:sm:text-sm/6 cms:sm:min-block-9",
+				"cms:*:[svg]:block-5 cms:*:[svg]:inline-5 cms:sm:*:[svg]:block-4 cms:sm:*:[svg]:inline-4",
 			],
 			lg: [
-				"gap-x-2 px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(3)-1px)] min-block-10 sm:px-3 sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/7 sm:min-block-9",
-				"*:[svg]:block-5 *:[svg]:inline-5 sm:*:[svg]:block-4.5 sm:*:[svg]:inline-4.5",
+				"cms:gap-x-2 cms:px-[calc(--spacing(3.5)-1px)] cms:py-[calc(--spacing(3)-1px)] cms:min-block-10 cms:sm:px-3 cms:sm:py-[calc(--spacing(1.5)-1px)] cms:sm:text-sm/7 cms:sm:min-block-9",
+				"cms:*:[svg]:block-5 cms:*:[svg]:inline-5 cms:sm:*:[svg]:block-4.5 cms:sm:*:[svg]:inline-4.5",
 			],
 			"sq-xs": [
-				"touch-target shrink-0 block-8 inline-8 sm:block-7 sm:inline-7",
-				"*:[svg]:block-3.5 *:[svg]:inline-3.5 sm:*:[svg]:block-3 sm:*:[svg]:inline-3",
+				"cms:touch-target cms:shrink-0 cms:block-8 cms:inline-8 cms:sm:block-7 cms:sm:inline-7",
+				"cms:*:[svg]:block-3.5 cms:*:[svg]:inline-3.5 cms:sm:*:[svg]:block-3 cms:sm:*:[svg]:inline-3",
 			],
 			"sq-sm": [
-				"touch-target shrink-0 block-10 inline-10 sm:block-8 sm:inline-8",
-				"*:[svg]:block-4.5 *:[svg]:inline-4.5 sm:*:[svg]:block-4 sm:*:[svg]:inline-4",
+				"cms:touch-target cms:shrink-0 cms:block-10 cms:inline-10 cms:sm:block-8 cms:sm:inline-8",
+				"cms:*:[svg]:block-4.5 cms:*:[svg]:inline-4.5 cms:sm:*:[svg]:block-4 cms:sm:*:[svg]:inline-4",
 			],
 			"sq-md": [
-				"touch-target shrink-0 block-11 inline-11 sm:block-9 sm:inline-9",
-				"*:[svg]:block-5 *:[svg]:inline-5 sm:*:[svg]:block-4.5 sm:*:[svg]:inline-4.5",
+				"cms:touch-target cms:shrink-0 cms:block-11 cms:inline-11 cms:sm:block-9 cms:sm:inline-9",
+				"cms:*:[svg]:block-5 cms:*:[svg]:inline-5 cms:sm:*:[svg]:block-4.5 cms:sm:*:[svg]:inline-4.5",
 			],
 			"sq-lg": [
-				"touch-target shrink-0 block-12 inline-12 sm:block-10 sm:inline-10",
-				"*:[svg]:block-6 *:[svg]:inline-6 sm:*:[svg]:block-5 sm:*:[svg]:inline-5",
+				"cms:touch-target cms:shrink-0 cms:block-12 cms:inline-12 cms:sm:block-10 cms:sm:inline-10",
+				"cms:*:[svg]:block-6 cms:*:[svg]:inline-6 cms:sm:*:[svg]:block-5 cms:sm:*:[svg]:inline-5",
 			],
 		},
 		isCircle: {
-			true: "rounded-full",
-			false: "rounded-[calc(var(--radius-lg)-1px)]",
+			true: "cms:rounded-full",
+			false: "cms:rounded-[calc(var(--cms-radius-lg)-1px)]",
 		},
 		isDisabled: {
-			true: "border-0 opacity-50 forced-colors:text-[GrayText]",
+			true: "cms:border-0 cms:opacity-50 cms:forced-colors:text-[GrayText]",
 		},
 	},
 	defaultVariants: {
