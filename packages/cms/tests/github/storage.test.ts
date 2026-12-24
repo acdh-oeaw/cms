@@ -74,7 +74,8 @@ describe("github storage", () => {
 		await storage.list(first, "content/news");
 
 		expect(count(github.requests, "GET /git/trees/")).toBe(1);
-		expect(count(github.requests, "GET /git/blobs/")).toBe(2);
+		expect(count(github.requests, "POST /graphql")).toBe(1);
+		expect(count(github.requests, "GET /git/blobs/")).toBe(0);
 
 		const second = github.push("main", {
 			"content/news/b/index.json": JSON.stringify({ title: "B2" }),
@@ -83,7 +84,35 @@ describe("github storage", () => {
 		expect(await storage.read(second, "content/news/a")).toEqual({ title: "A" });
 		expect(await storage.read(second, "content/news/b")).toEqual({ title: "B2" });
 		expect(count(github.requests, "GET /git/trees/")).toBe(2);
-		expect(count(github.requests, "GET /git/blobs/")).toBe(3);
+		expect(count(github.requests, "GET /git/blobs/")).toBe(1);
+	});
+
+	test("reads many entries in batches, and large ones on their own", async () => {
+		const large = "x".repeat(600_000);
+		const ids = Array.from({ length: 250 }, (_, index) => `entry-${String(index)}`);
+		const github = createFakeGitHub({
+			files: {
+				...Object.fromEntries(
+					ids.map((id) => [`content/news/${id}/index.json`, JSON.stringify({ title: id })]),
+				),
+				"content/news/large/index.json": JSON.stringify({ title: large }),
+			},
+		});
+		const client = createGitHubClient({
+			repository: "owner/repo",
+			auth: createStaticTokenProvider("token"),
+			fetch: github.fetch,
+		});
+		const storage = createGitHubStorage({ client });
+		const revision = (await storage.resolve("main"))!;
+
+		const entries = await Promise.all(
+			[...ids, "large"].map((id) => storage.read(revision, `content/news/${id}`)),
+		);
+
+		expect(entries).toEqual([...ids, large].map((title) => ({ title })));
+		expect(count(github.requests, "POST /graphql")).toBe(3);
+		expect(count(github.requests, "GET /git/blobs/")).toBe(1);
 	});
 
 	test("commits changes atomically, with the editor as author", async () => {

@@ -1,6 +1,7 @@
 import { Result } from "better-result";
 
 import { createPromiseCache } from "../../lru.ts";
+import { createBlobLoader } from "./blob-loader.ts";
 import { GitHubApiError, type GitHubClient } from "./client.ts";
 import {
 	type Author,
@@ -25,12 +26,14 @@ interface Tree {
 	sha: string;
 	/** Maps file paths to blob shas. */
 	files: Map<string, string>;
+	/** Maps blob shas to their size, in bytes. */
+	sizes: Map<string, number>;
 }
 
 interface GitTreeResponse {
 	sha: string;
 	truncated: boolean;
-	tree: Array<{ path: string; type: "blob" | "commit" | "tree"; sha: string }>;
+	tree: Array<{ path: string; type: "blob" | "commit" | "tree"; sha: string; size?: number }>;
 }
 
 interface GitRefResponse {
@@ -67,8 +70,8 @@ function isRefWriteFailure(error: unknown): error is GitHubApiError {
 
 /**
  * Reads content via the git data api, by revision: a revision's tree is fetched once, with all file paths and blob
- * shas, and blobs are cached by sha. A new revision therefore only costs one tree request, plus one request per changed
- * file - which keeps well within rate limits even when every page of the site is re-rendered.
+ * shas, and blobs are cached by sha. A new revision therefore only costs one tree request, plus requests for the changed
+ * files, in batches - which keeps well within rate limits even when every page of the site is re-rendered.
  *
  * Commits are created as blobs, tree, and commit, followed by a fast-forward-only ref update, so that concurrent
  * commits conflict instead of overwriting each other.
@@ -108,6 +111,7 @@ export function createGitHubStorage(params: {
 	const refs = new Map<Ref, { state: Promise<RefState>; expiresAt: number }>();
 	const trees = createPromiseCache<Tree>({ max: maxCachedTrees });
 	const blobs = createPromiseCache<string>({ max: maxCachedBlobs });
+	const loadBlob = createBlobLoader(client);
 
 	function getTree(revision: Revision): Promise<Tree> {
 		return trees.get(revision, async () => {
@@ -125,26 +129,16 @@ export function createGitHubStorage(params: {
 			}
 
 			const files = new Map<string, string>();
+			const sizes = new Map<string, number>();
 
 			for (const item of response.tree) {
 				if (item.type === "blob") {
 					files.set(item.path, item.sha);
+					sizes.set(item.sha, item.size ?? 0);
 				}
 			}
 
-			return { sha: response.sha, files };
-		});
-	}
-
-	function getBlob(sha: string): Promise<string> {
-		return blobs.get(sha, async () => {
-			const text = await client.request<string>({ path: `/git/blobs/${sha}`, raw: true });
-
-			if (text == null) {
-				throw new Error(`Blob "${sha}" does not exist.`);
-			}
-
-			return text;
+			return { sha: response.sha, files, sizes };
 		});
 	}
 
@@ -222,7 +216,9 @@ export function createGitHubStorage(params: {
 				return undefined;
 			}
 
-			return JSON.parse(await getBlob(sha)) as unknown;
+			const text = await blobs.get(sha, () => loadBlob(sha, tree.sizes.get(sha) ?? 0));
+
+			return JSON.parse(text) as unknown;
 		},
 
 		async readFile(revision, path) {

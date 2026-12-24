@@ -3,6 +3,7 @@ import { setTimeout } from "node:timers/promises";
 
 import { TaggedError } from "better-result";
 
+import { createLimiter } from "../../concurrency.ts";
 import { RateLimitError } from "../types.ts";
 
 /** Narrower than `typeof fetch`, so that tests can pass a plain function. */
@@ -16,6 +17,11 @@ const defaultHeaders = {
 /** Appends instead of resolving the path, which would drop a base path, e.g. github enterprise server's `/api/v3`. */
 function createUrl(baseUrl: string, path: string): URL {
 	return new URL(`${baseUrl.replace(/\/+$/, "")}${path}`);
+}
+
+/** `https://api.github.com/graphql`, or `/api/graphql` next to github enterprise server's `/api/v3`. */
+function createGraphqlUrl(baseUrl: string): URL {
+	return createUrl(baseUrl.replace(/\/+$/, "").replace(/\/v3$/, ""), "/graphql");
 }
 
 export class GitHubApiError extends TaggedError("GitHubApiError")<{
@@ -137,7 +143,10 @@ export interface RateLimitStatus {
  * @see {@link https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#rate-limit-errors}
  */
 function getRateLimitDelay(response: Response, body: string, now: number): number | undefined {
-	if (response.status !== 403 && response.status !== 429) {
+	/** The graphql api responds with 200, and an error of this type. */
+	const isGraphqlError = response.status === 200 && body.includes('"RATE_LIMITED"');
+
+	if (response.status !== 403 && response.status !== 429 && !isGraphqlError) {
 		return undefined;
 	}
 
@@ -154,7 +163,7 @@ function getRateLimitDelay(response: Response, body: string, now: number): numbe
 	}
 
 	/** Secondary rate limits without `retry-after`: github asks to wait at least a minute. */
-	if (/secondary rate limit/i.test(body)) {
+	if (isGraphqlError || /secondary rate limit/i.test(body)) {
 		return 60_000;
 	}
 
@@ -205,6 +214,11 @@ export interface GitHubClient {
 		path: string;
 		etag: string | undefined;
 	}) => Promise<ConditionalResponse<T>>;
+	/**
+	 * Reads the text of many blobs with one request, by sha. Leaves out blobs which do not exist, are binary, or too large
+	 * for the graphql api, which have to be requested one by one.
+	 */
+	readBlobs: (shas: ReadonlyArray<string>) => Promise<Map<string, string>>;
 }
 
 export function createGitHubClient(params: {
@@ -215,6 +229,8 @@ export function createGitHubClient(params: {
 	fetch?: Fetch;
 	/** Rate-limited requests are retried once, if github asks to wait at most this long, in milliseconds. */
 	maxRetryDelay?: number;
+	/** Github allows 100 at a time, for everything which uses the same account, or installation. */
+	maxConcurrentRequests?: number;
 	/** Called - at most once per rate limit window - when less than 10% of the primary rate limit remains. */
 	onRateLimitWarning?: (status: RateLimitStatus) => void;
 	now?: () => number;
@@ -226,6 +242,7 @@ export function createGitHubClient(params: {
 		baseUrl = "https://api.github.com",
 		fetch = globalThis.fetch,
 		maxRetryDelay = 3000,
+		maxConcurrentRequests = 20,
 		onRateLimitWarning,
 		now = Date.now,
 		sleep = (milliseconds: number) => setTimeout(milliseconds),
@@ -239,35 +256,53 @@ export function createGitHubClient(params: {
 
 	const repositoryPath = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
-	let lastWarnedResetAt: number | undefined;
+	const limit = createLimiter(maxConcurrentRequests);
+
+	/** By resource, since e.g. the graphql api has a rate limit of its own. */
+	const lastWarnedResetAt = new Map<string | null, number>();
 
 	function observeRateLimit(response: Response): void {
 		const status = getRateLimitStatus(response);
+		const resource = response.headers.get("x-ratelimit-resource");
 
 		if (
 			status == null ||
 			status.remaining >= status.limit * 0.1 ||
-			lastWarnedResetAt === status.resetAt.getTime()
+			lastWarnedResetAt.get(resource) === status.resetAt.getTime()
 		) {
 			return;
 		}
 
-		lastWarnedResetAt = status.resetAt.getTime();
+		lastWarnedResetAt.set(resource, status.resetAt.getTime());
 		onRateLimitWarning?.(status);
 	}
 
-	/** Resolves with the response for 2xx, 304, and 404 - and throws for everything else. */
-	async function send(params: {
+	interface SendParams {
 		method: "DELETE" | "GET" | "PATCH" | "POST";
 		path: string;
+		/** Defaults to `path`, relative to the repository. */
+		url?: URL;
 		body?: unknown;
 		headers?: Record<string, string>;
-	}): Promise<Response> {
-		const { method, path, body, headers } = params;
+	}
+
+	/** Resolves with the response for 2xx, 304, and 404 - and throws for everything else. */
+	function send(params: SendParams): Promise<Response> {
+		return limit(() => sendNow(params));
+	}
+
+	async function sendNow(params: SendParams): Promise<Response> {
+		const {
+			method,
+			path,
+			url = createUrl(baseUrl, `${repositoryPath}${path}`),
+			body,
+			headers,
+		} = params;
 
 		for (let attempt = 1; ; attempt++) {
 			// oxlint-disable-next-line no-await-in-loop
-			const response = await fetch(createUrl(baseUrl, `${repositoryPath}${path}`), {
+			const response = await fetch(url, {
 				method,
 				headers: {
 					...defaultHeaders,
@@ -370,6 +405,63 @@ export function createGitHubClient(params: {
 				data: (await response.json()) as T,
 				etag: response.headers.get("etag") ?? undefined,
 			} as const;
+		},
+
+		async readBlobs(shas) {
+			const path = "/graphql";
+			const response = await send({
+				method: "POST",
+				path,
+				url: createGraphqlUrl(baseUrl),
+				body: {
+					query: `query ($owner: String!, $repo: String!, ${shas.map((_, index) => `$sha${String(index)}: GitObjectID!`).join(", ")}) {
+						repository(owner: $owner, name: $repo) {
+							${shas.map((_, index) => `blob${String(index)}: object(oid: $sha${String(index)}) { ... on Blob { text isTruncated } }`).join("\n")}
+						}
+					}`,
+					variables: {
+						owner,
+						repo,
+						...Object.fromEntries(shas.map((sha, index) => [`sha${String(index)}`, sha])),
+					},
+				},
+			});
+			const text = await response.text();
+			const delay = getRateLimitDelay(response, text, now());
+
+			if (delay != null) {
+				throw new RateLimitError({
+					message: "GitHub graphql api request was rate limited.",
+					retryAt: new Date(now() + delay),
+				});
+			}
+
+			const { data } = JSON.parse(text) as {
+				data?: {
+					repository: Record<string, { text?: string | null; isTruncated?: boolean } | null> | null;
+				} | null;
+			};
+
+			if (data?.repository == null) {
+				throw new GitHubApiError({
+					message: `GitHub graphql api request failed: ${text}`,
+					method: "POST",
+					path,
+					status: response.status,
+				});
+			}
+
+			const blobs = new Map<string, string>();
+
+			for (const [index, sha] of shas.entries()) {
+				const blob = data.repository[`blob${String(index)}`];
+
+				if (blob?.text != null && blob.isTruncated === false) {
+					blobs.set(sha, blob.text);
+				}
+			}
+
+			return blobs;
 		},
 	};
 }
