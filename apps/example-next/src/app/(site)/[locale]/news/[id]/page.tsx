@@ -58,7 +58,7 @@ async function Article(props: { id: string }): Promise<ReactNode> {
 			<p>{[data.publicationDate, ...authors.map((author) => author.data.name)].join(", ")}</p>
 			<p>{data.summary}</p>
 			{data.image != null && <CmsImage id={data.image} sizes="45rem" loading="eager" />}
-			<Content value={data.content} />
+			<Content value={await content.resolveLinks(data.content)} />
 			<LanguageLinks path={`/news/${entry.id}`} available={entry.locales} />
 		</>
 	);

@@ -13,7 +13,10 @@ if (page == null) {
 }
 
 /** Numbered across all sections. */
-const { value: sections, blocks: footnotes } = numberBlocks(page.data.sections, { footnote });
+const { value: sections, blocks: footnotes } = numberBlocks(
+	await Astro.locals.content.resolveLinks(page.data.sections),
+	{ footnote },
+);
 ---
 
 <Layout title={page.data.title}>

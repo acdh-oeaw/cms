@@ -15,7 +15,10 @@ if (entry == null) {
 
 const { data } = entry;
 const authors = await Astro.locals.content.entries("people", data.authors);
-const { value: content, blocks: footnotes } = numberBlocks(data.content, { footnote });
+const { value: content, blocks: footnotes } = numberBlocks(
+	await Astro.locals.content.resolveLinks(data.content),
+	{ footnote },
+);
 ---
 
 <Layout title={data.title}>

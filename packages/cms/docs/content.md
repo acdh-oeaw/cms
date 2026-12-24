@@ -130,6 +130,27 @@ const button = block({
 const content = fields.richText({ label: "Content", inlineBlocks: { button } });
 ```
 
+With `linkCollections`, links can lead to entries, and with `media` to files, besides URLs:
+
+```ts
+const content = fields.richText({
+	label: "Content",
+	marks: ["link"],
+	linkCollections: ["news", "media"],
+});
+```
+
+They are stored as `entry:news/hello-world` instead of a URL, so pass the content through `resolveLinks()` of the
+[reader](#reading-content) before rendering it, otherwise `RichText` throws an error:
+
+```ts
+const value = await content.resolveLinks(entry.data.content);
+```
+
+The path of an entry is its `preview`, in the locale of the reader. Links to entries which do not exist, or are not
+translated to the locale, are shown as plain text. The CMS does not check for links when an entry is deleted, only when a
+file is.
+
 For numbered elements, e.g. footnotes, use `numberBlocks` from `@acdh-oeaw/cms/schema`. It numbers them in reading order, and
 returns the content for `RichText`, where their component gets the prop `number`, and a list of them. To number across all
 sections of a page, pass these instead of the value of a single field:

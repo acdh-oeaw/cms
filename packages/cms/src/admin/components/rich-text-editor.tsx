@@ -48,7 +48,9 @@ import { Form } from "react-aria-components/Form";
 import { groupIssues, validate } from "./data.ts";
 import { FieldsControl, FormContext } from "./field-control.tsx";
 import { FieldLabel } from "./field-label.tsx";
+import type { Option } from "./options.ts";
 import { Button, buttonStyles } from "./ui/button.tsx";
+import { ComboBox, ComboBoxContent, ComboBoxInput, ComboBoxItem } from "./ui/combo-box.tsx";
 import { Dialog } from "./ui/dialog.tsx";
 import { FieldError, Label } from "./ui/field.tsx";
 import { Input } from "./ui/input.tsx";
@@ -63,9 +65,12 @@ import {
 	type RichTextDocument,
 	type RichTextField,
 	type RichTextMarkType,
+	createEntryLink,
 	getCustomNodes,
 	hasRichTextContent,
+	isAllowedLink,
 	isSafeHref,
+	parseEntryLink,
 } from "../../schema/rich-text.ts";
 import { extractText } from "../../search/text.ts";
 
@@ -325,7 +330,11 @@ function createExtensions(field: RichTextField): Extensions {
 						autolink: true,
 						defaultProtocol: "https",
 						isAllowedUri(url, { defaultValidate }) {
-							return defaultValidate(url) && isSafeHref(url);
+							/** Tiptap does not know the protocol of links to entries. */
+							return (
+								(parseEntryLink(url) != null || defaultValidate(url)) &&
+								isAllowedLink(field.linkCollections, url)
+							);
 						},
 					}
 				: false,
@@ -438,7 +447,11 @@ function EditorToolbar(props: { editor: Editor; field: RichTextField; label: str
 						});
 					})}
 				{field.marks.includes("link") && (
-					<LinkButton editor={editor} isActive={state.marks.link === true} />
+					<LinkButton
+						editor={editor}
+						linkCollections={field.linkCollections}
+						isActive={state.marks.link === true}
+					/>
 				)}
 			</ToolbarGroup>
 			<ToolbarSeparator />
@@ -537,18 +550,41 @@ function EditorToolbar(props: { editor: Editor; field: RichTextField; label: str
 	);
 }
 
-function LinkButton(props: { editor: Editor; isActive: boolean }): ReactNode {
-	const { editor, isActive } = props;
+/** The option for a url in the select for what to link to, which cannot clash with the name of a collection. */
+const urlOption = "\u0000url";
+
+function LinkButton(props: {
+	editor: Editor;
+	linkCollections: ReadonlyArray<string>;
+	isActive: boolean;
+}): ReactNode {
+	const { editor, linkCollections, isActive } = props;
+	const { referenceOptions, collectionLabels } = use(FormContext);
 	const [isOpen, setOpen] = useState(false);
+	const [target, setTarget] = useState(urlOption);
 	const [href, setHref] = useState("");
+	const [entryId, setEntryId] = useState<string>();
 	const [error, setError] = useState<string>();
+
+	const options = referenceOptions[target] ?? [];
+	const targets = [
+		{ id: urlOption, label: "Url" },
+		...linkCollections.map((name) => {
+			return { id: name, label: collectionLabels[name] ?? name };
+		}),
+	];
 
 	return (
 		<Popover
 			isOpen={isOpen}
 			onOpenChange={(isOpen) => {
 				if (isOpen) {
-					setHref((editor.getAttributes("link") as { href?: string }).href ?? "");
+					const href = (editor.getAttributes("link") as { href?: string }).href ?? "";
+					const entry = parseEntryLink(href);
+
+					setTarget(entry?.collection ?? urlOption);
+					setEntryId(entry?.id);
+					setHref(entry != null ? "" : href);
 					setError(undefined);
 				}
 				setOpen(isOpen);
@@ -565,11 +601,25 @@ function LinkButton(props: { editor: Editor; isActive: boolean }): ReactNode {
 							event.preventDefault();
 							/** React events bubble through portals, so this would also submit the form of the entry, i.e. save it. */
 							event.stopPropagation();
-							const url = href.trim();
+							let url = href.trim();
+							/** Inserted if no text is selected. */
+							let text = url;
 
-							if (!isSafeHref(url)) {
-								setError("Enter an http(s), mailto, tel, or relative url.");
-								return;
+							if (target === urlOption) {
+								if (!isSafeHref(url)) {
+									setError("Enter an http(s), mailto, tel, or relative url.");
+									return;
+								}
+							} else {
+								const entry = options.find((option) => option.id === entryId);
+
+								if (entry == null) {
+									setError("Choose an entry.");
+									return;
+								}
+
+								url = createEntryLink(target, entry.id);
+								text = entry.label;
 							}
 
 							const chain = editor.chain().focus().extendMarkRange("link");
@@ -578,7 +628,7 @@ function LinkButton(props: { editor: Editor; isActive: boolean }): ReactNode {
 								chain
 									.insertContent({
 										type: "text",
-										text: url,
+										text,
 										marks: [{ type: "link", attrs: { href: url } }],
 									})
 									.run();
@@ -589,17 +639,55 @@ function LinkButton(props: { editor: Editor; isActive: boolean }): ReactNode {
 							setOpen(false);
 						}}
 					>
-						<TextField
-							value={href}
-							onChange={setHref}
-							isInvalid={error != null}
-							validationBehavior="aria"
-							autoFocus={true}
-						>
-							<Label>Url</Label>
-							<Input placeholder="https://" />
-							<FieldError>{error}</FieldError>
-						</TextField>
+						{linkCollections.length > 0 && (
+							<Select
+								value={target}
+								onChange={(key) => {
+									setTarget(String(key));
+									setEntryId(undefined);
+									setError(undefined);
+								}}
+							>
+								<Label>Link to</Label>
+								<SelectTrigger />
+								<SelectContent items={targets}>
+									{(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
+								</SelectContent>
+							</Select>
+						)}
+						{target === urlOption ? (
+							<TextField
+								value={href}
+								onChange={setHref}
+								isInvalid={error != null}
+								validationBehavior="aria"
+								autoFocus={true}
+							>
+								<Label>Url</Label>
+								<Input placeholder="https://" />
+								<FieldError>{error}</FieldError>
+							</TextField>
+						) : (
+							<ComboBox
+								/** Items are only read once. */
+								key={target}
+								defaultItems={options}
+								menuTrigger="focus"
+								value={entryId ?? null}
+								onChange={(key) => {
+									setEntryId(key != null ? String(key) : undefined);
+								}}
+								isInvalid={error != null}
+								validationBehavior="aria"
+							>
+								<Label>Entry</Label>
+								<ComboBoxInput placeholder="Search…" />
+								<FieldError>{error}</FieldError>
+								<ComboBoxContent>
+									{(option: Option) => <ComboBoxItem id={option.id}>{option.label}</ComboBoxItem>}
+								</ComboBoxContent>
+							</ComboBox>
+						)}
 						<div className="cms:flex cms:justify-end cms:gap-2">
 							{isActive && (
 								<Button

@@ -12,7 +12,10 @@ if (home == null) {
 	return new Response(null, { status: 404 });
 }
 
-const { value: sections, blocks: footnotes } = numberBlocks(home.sections, { footnote });
+const { value: sections, blocks: footnotes } = numberBlocks(
+	await Astro.locals.content.resolveLinks(home.sections),
+	{ footnote },
+);
 ---
 
 <Layout title={home.title}>

@@ -2,6 +2,7 @@ import { TaggedError } from "better-result";
 import * as v from "valibot";
 
 import { cacheTags } from "./cache.ts";
+import { type MediaEntryData, getMediaUrl, mediaCollectionName } from "./media/collection.ts";
 import type {
 	AnyCollection,
 	CollectionName,
@@ -13,7 +14,14 @@ import type {
 	SingletonName,
 } from "./schema/config.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
-import { getEntryLocales, getFieldValue, getLocales, localize } from "./schema/translations.ts";
+import { resolveEntryLinks } from "./schema/resolve-links.ts";
+import {
+	getEntryLocales,
+	getEntryPath,
+	getFieldValue,
+	getLocales,
+	localize,
+} from "./schema/translations.ts";
 import {
 	type ContentStorage,
 	type Ref,
@@ -106,6 +114,12 @@ export interface Reader<TConfig extends Config> {
 	singleton: <TName extends SingletonName<TConfig>>(
 		name: TName,
 	) => Promise<SingletonData<TConfig, TName> | undefined>;
+	/**
+	 * Replaces links to entries in rich text, see `linkCollections`, with their paths, i.e. their `preview`, or the url of the
+	 * file for media. Takes the value of a field, or anything which contains rich text, e.g. all sections of a page. Links to
+	 * entries which do not exist become plain text.
+	 */
+	resolveLinks: <TValue>(value: TValue) => Promise<TValue>;
 	/** Reads the same content in one locale, i.e. with plain values for translated fields. */
 	withLocale: <TLocale extends LocaleName<TConfig>>(locale: TLocale) => LocalizedReader<TConfig>;
 }
@@ -139,6 +153,12 @@ export interface LocalizedReader<TConfig extends Config> {
 	singleton: <TName extends SingletonName<TConfig>>(
 		name: TName,
 	) => Promise<LocalizedSingleton<TConfig, TName> | undefined>;
+	/**
+	 * Replaces links to entries in rich text, see `linkCollections`, with their paths, i.e. their `preview`, or the url of the
+	 * file for media. Takes the value of a field, or anything which contains rich text, e.g. all sections of a page. Links to
+	 * entries which do not exist, or are not translated, become plain text.
+	 */
+	resolveLinks: <TValue>(value: TValue) => Promise<TValue>;
 }
 
 /**
@@ -268,12 +288,42 @@ export function createReader<TConfig extends Config>(params: {
 			return readAndParse(singleton.schema, singleton.path);
 		},
 
+		resolveLinks(value) {
+			/** Paths differ by locale. */
+			if (getLocales(config).length > 0) {
+				return Promise.reject(
+					new Error("Links can only be resolved in a locale, use `withLocale()` of the reader."),
+				);
+			}
+
+			return resolveEntryLinks(value, (name, id) => getLinkPath(config, reader, { name, id }));
+		},
+
 		withLocale(locale) {
 			return createLocalizedReader(config, reader, locale);
 		},
 	};
 
 	return reader;
+}
+
+async function getLinkPath<TConfig extends Config>(
+	config: TConfig,
+	reader: Reader<TConfig>,
+	link: { name: CollectionName<TConfig>; id: string },
+	locale?: string,
+): Promise<string | undefined> {
+	const { name, id } = link;
+	const collection = config.collections[name];
+	const entry = collection != null ? await reader.entry(name, id) : undefined;
+
+	if (entry == null) {
+		return undefined;
+	}
+
+	return name === mediaCollectionName
+		? getMediaUrl(id, entry.data as Pick<MediaEntryData, "key">)
+		: getEntryPath(config, collection!, entry, locale);
 }
 
 function createLocalizedReader<TConfig extends Config>(
@@ -354,6 +404,12 @@ function createLocalizedReader<TConfig extends Config>(
 			const data: unknown = await reader.singleton(name);
 
 			return data !== undefined ? localizeData(singleton, data) : undefined;
+		},
+
+		resolveLinks<TValue>(value: TValue) {
+			return resolveEntryLinks(value, (name, id) => {
+				return getLinkPath(config, reader, { name, id }, locale);
+			});
 		},
 	} as LocalizedReader<TConfig>;
 }

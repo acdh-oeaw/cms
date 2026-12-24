@@ -4,6 +4,7 @@ import {
 	type RichTextDocument,
 	type RichTextMark,
 	type RichTextNode,
+	getLinkHref,
 	isTextNode,
 } from "../schema/rich-text.ts";
 
@@ -36,7 +37,7 @@ function renderText(text: string, textMarks: ReadonlyArray<RichTextMark>): React
 		}
 
 		return Element === "a" ? (
-			<a href={mark.attrs?.href as string}>{children}</a>
+			<a href={getLinkHref(mark)}>{children}</a>
 		) : (
 			<Element>{children}</Element>
 		);
