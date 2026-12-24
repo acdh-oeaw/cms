@@ -1,7 +1,7 @@
 import { type CmsImageProps, createCmsImage, createGetContent } from "@acdh-oeaw/cms/next";
+import { getLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
-import { getLocale } from "../i18n/server.ts";
 import { cms } from "./server.ts";
 
 const getAllContent = createGetContent(cms);

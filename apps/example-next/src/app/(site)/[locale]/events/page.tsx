@@ -1,18 +1,16 @@
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import { type ReactNode, Suspense } from "react";
 
 import { getContent } from "../../../../cms/content.tsx";
 import { LanguageLinks } from "../../../../components/language-links.tsx";
 import { getAlternates } from "../../../../i18n/metadata.ts";
-import { messages } from "../../../../i18n/messages.ts";
-import { getLocale } from "../../../../i18n/server.ts";
 
 export async function generateMetadata(): Promise<Metadata> {
-	return {
-		title: messages[await getLocale()].upcomingEvents,
-		alternates: getAlternates("/events"),
-	};
+	const t = await getTranslations("EventsPage");
+
+	return { title: t("title"), alternates: getAlternates("/events") };
 }
 
 const day = 24 * 60 * 60 * 1000;
@@ -43,11 +41,11 @@ async function UpcomingEvents(): Promise<ReactNode> {
 }
 
 export default async function EventsPage(): Promise<ReactNode> {
-	const t = messages[await getLocale()];
+	const t = await getTranslations("EventsPage");
 
 	return (
 		<>
-			<h1>{t.upcomingEvents}</h1>
+			<h1>{t("title")}</h1>
 			{/* Not prerendered shortly before midnight, when it would be outdated right away. */}
 			<Suspense>
 				<UpcomingEvents />

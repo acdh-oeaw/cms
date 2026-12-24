@@ -26,7 +26,7 @@ import {
 } from "@acdh-oeaw/cms/storage/github";
 import { createGitHubWebhook } from "@acdh-oeaw/cms/webhooks/github";
 
-import { getLocalizedPath, localeNames } from "../i18n/locales.ts";
+import { getLocalizedPath, routing } from "../i18n/routing.ts";
 import { config } from "./config.ts";
 
 /** Picks an implementation for each layer. A real app would usually only need the ones it deploys with. */
@@ -136,7 +136,7 @@ function create() {
 			async loadDocuments(reader) {
 				/** One document per language, which only has the entries translated to it. */
 				const documents = await Promise.all(
-					localeNames.map(async (locale) => {
+					routing.locales.map(async (locale) => {
 						const news = await reader.withLocale(locale).list("news");
 
 						return news.map(({ id, data }) => {

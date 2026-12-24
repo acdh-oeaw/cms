@@ -1,8 +1,8 @@
+import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
-import { getLocalizedPath, localeNames, locales } from "../i18n/locales.ts";
-import { messages } from "../i18n/messages.ts";
-import { getLocale } from "../i18n/server.ts";
+import { Link } from "../i18n/navigation.ts";
+import { locales, routing } from "../i18n/routing.ts";
 
 interface LanguageLinksProps {
 	/** Of the page, without the language. */
@@ -13,21 +13,24 @@ interface LanguageLinksProps {
 
 /** Links to the same page in other languages - rendered by pages, since layouts do not know what is translated. */
 export async function LanguageLinks(props: LanguageLinksProps): Promise<ReactNode> {
-	const { path, available = localeNames } = props;
+	const { path, available = routing.locales } = props;
 
 	const current = await getLocale();
-	const others = localeNames.filter((locale) => locale !== current && available.includes(locale));
+	const t = await getTranslations("LanguageLinks");
+	const others = routing.locales.filter(
+		(locale) => locale !== current && available.includes(locale),
+	);
 
 	if (others.length === 0) {
 		return null;
 	}
 
 	return (
-		<nav aria-label={messages[current].languages}>
+		<nav aria-label={t("label")}>
 			{others.map((locale) => (
-				<a key={locale} href={getLocalizedPath(locale, path)} hrefLang={locale} lang={locale}>
+				<Link key={locale} href={path} locale={locale} lang={locale}>
 					{locales[locale].label}
-				</a>
+				</Link>
 			))}
 		</nav>
 	);
