@@ -1,12 +1,5 @@
-import type {
-	ArrayField,
-	Blocks,
-	BlocksField,
-	Field,
-	Fields,
-	ObjectField,
-} from "../schema/fields.ts";
-import type { RichTextField, RichTextNode } from "../schema/rich-text.ts";
+import type { ArrayField, BlocksField, Field, Fields, ObjectField } from "../schema/fields.ts";
+import type { RichTextBlocks, RichTextField, RichTextNode } from "../schema/rich-text.ts";
 
 /**
  * Collects the human-readable text of an entry, guided by its fields: text, textarea, and rich text - including the
@@ -90,7 +83,11 @@ function collectField(field: Field, value: unknown, context: Context): void {
 
 				for (const item of value) {
 					if (isRecord(item) && typeof item.type === "string" && Object.hasOwn(blocks, item.type)) {
-						collectFields(blocks[item.type]!.fields, item.data, context);
+						collectFields(
+							{ ...blocks[item.type]!.fields, ...blocks[item.type]!.translatedFields },
+							item.data,
+							context,
+						);
 					}
 				}
 			}
@@ -100,7 +97,11 @@ function collectField(field: Field, value: unknown, context: Context): void {
 }
 
 /** Text nodes of one block-level node are joined, so that e.g. a bold word stays part of its sentence. */
-function collectNodes(nodes: ReadonlyArray<RichTextNode>, blocks: Blocks, context: Context): void {
+function collectNodes(
+	nodes: ReadonlyArray<RichTextNode>,
+	blocks: RichTextBlocks,
+	context: Context,
+): void {
 	for (const node of nodes) {
 		if (Object.hasOwn(blocks, node.type) && "attrs" in node) {
 			collectFields(blocks[node.type]!.fields, node.attrs, context);

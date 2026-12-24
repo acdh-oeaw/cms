@@ -6,17 +6,27 @@ import { getCmsFixture } from "./translations-fixture.ts";
 import { listEntrySummaries } from "../src/admin/server.ts";
 import { getImageData } from "../src/media/entry.ts";
 import { getContentAlternates, getContentPaths } from "../src/paths.ts";
-import { ContentValidationError } from "../src/reader.ts";
+import { ContentValidationError, createReader } from "../src/reader.ts";
 import {
 	type InferEntry,
+	block,
 	collection,
 	createMediaCollection,
 	defineConfig,
 	fields,
+	optional,
 } from "../src/schema/public.ts";
-import { getEntryPath } from "../src/schema/translations.ts";
+import {
+	addTranslation,
+	getEntryPath,
+	getPathLocale,
+	localize,
+	removeTranslation,
+} from "../src/schema/translations.ts";
+import { extractText } from "../src/search/text.ts";
 import { createMemorySearchBackend } from "../src/search/memory.ts";
 import { getRejection } from "./helpers.ts";
+import { createMemoryStorage } from "./memory-storage.ts";
 
 const author = { name: "Jane", email: "jane@example.org" };
 
@@ -400,4 +410,168 @@ test("search only returns, and counts, results in the locale", async () => {
 	]);
 	expect(results).toMatchObject({ total: 1, counts: { news: 1 } });
 	expect((await backend.search({ query: "digital", page: 1, perPage: 10 })).total).toBe(2);
+});
+
+describe("sections", () => {
+	const text = (label: string) => fields.text({ label, validation: [v.minLength(1)] });
+	const hero = block({
+		label: "Hero",
+		fields: { image: fields.image({ label: "Image" }) },
+		translatedFields: { title: text("Title") },
+	});
+	const divider = block({ label: "Divider", fields: { wide: fields.boolean({ label: "Wide" }) } });
+	const common = { label: "Pages", path: "content/pages", slug: { from: "title" } } as const;
+	const sections = optional(
+		fields.blocks({
+			label: "Sections",
+			blocks: { hero, divider },
+			validation: [v.maxLength(2, "Too many sections.") as never],
+		}),
+	);
+
+	const config = defineConfig({
+		locales,
+		collections: {
+			media: createMediaCollection(),
+			pages: collection({
+				...common,
+				fields: {
+					sections,
+					rows: fields.array(fields.object({ label: "Row", fields: { sections } }), {
+						label: "Rows",
+					}),
+				},
+				translatedFields: { title: text("Title") },
+			}),
+		},
+	});
+	const { pages } = config.collections;
+
+	const section = { type: "hero", data: { image: "photo", translations: { en: { title: "Hi" } } } };
+	const data = {
+		sections: [section, { type: "divider", data: { wide: true } }],
+		rows: [{ sections: [section] }],
+		translations: { en: { title: "Page" } },
+	};
+	const issues = (value: unknown) =>
+		v.safeParse(pages.schema, value).issues?.map((issue) => v.getDotPath(issue)) ?? [];
+
+	test("are read in the locale, at any depth", async () => {
+		const storage = createMemoryStorage({ "content/pages/a": data });
+		const reader = createReader({ config, storage });
+		const entry = await reader.withLocale("en").entry("pages", "a");
+
+		expect(entry?.data).toEqual({
+			sections: [
+				{ type: "hero", data: { image: "photo", title: "Hi" } },
+				{ type: "divider", data: { wide: true } },
+			],
+			rows: [{ sections: [{ type: "hero", data: { image: "photo", title: "Hi" } }] }],
+			title: "Page",
+		} as never);
+
+		if (entry?.isTranslated === true) {
+			const [first] = entry.data.sections ?? [];
+			const title: string | undefined = first?.type === "hero" ? first.data.title : undefined;
+
+			expect(title).toBe("Hi");
+		}
+
+		const untranslated = await reader.withLocale("de").entry("pages", "a");
+
+		expect(untranslated?.data).toEqual({ sections: data.sections, rows: data.rows } as never);
+
+		const stored = (await reader.entry("pages", "a"))?.data.sections?.[0];
+
+		expect(stored?.type === "hero" && stored.data.translations.en?.title).toBe("Hi");
+	});
+
+	test("need the translations of their entry, and keep the field's own validation", () => {
+		expect(issues(data)).toEqual([]);
+		expect(
+			issues({ ...data, translations: { ...data.translations, de: { title: "Seite" } } }),
+		).toEqual(["sections.0.data.translations.de", "rows.0.sections.0.data.translations.de"]);
+		expect(
+			issues({
+				...data,
+				sections: [{ type: "hero", data: { image: "photo", translations: { en: { title: "" } } } }],
+			}),
+		).toEqual(["sections.0.data.translations.en.title"]);
+		expect(issues({ ...data, sections: [section, section, section] })).toEqual(["sections"]);
+	});
+
+	test("are translated together with their entry", () => {
+		const copied = addTranslation(pages, data, "de", "en");
+
+		expect(issues(copied)).toEqual([]);
+		expect(localize(pages, copied, "de")).toEqual(localize(pages, data, "en"));
+		expect(removeTranslation(pages, copied, "de")).toEqual(data);
+		expect(issues(addTranslation(pages, data, "de"))).toContain(
+			"sections.0.data.translations.de.title",
+		);
+	});
+
+	test("are searched in the locale", () => {
+		expect(
+			extractText({ ...pages.fields, ...pages.translatedFields }, localize(pages, data, "en")),
+		).toBe("Hi\nHi\nPage");
+	});
+
+	test("rejects blocks which cannot be translated", () => {
+		const blocks = fields.blocks({ label: "Sections", blocks: { hero } });
+		const media = createMediaCollection();
+
+		expect(() =>
+			defineConfig({
+				locales,
+				collections: {
+					media,
+					pages: collection({ ...common, fields: { title: text("Title"), blocks } }),
+				},
+			}),
+		).toThrow("needs `translatedFields` too");
+		expect(() =>
+			defineConfig({
+				locales,
+				collections: {
+					media,
+					pages: collection({
+						...common,
+						fields: {},
+						translatedFields: { title: text("Title"), blocks },
+					}),
+				},
+			}),
+		).toThrow("of their own");
+		expect(() =>
+			defineConfig({
+				locales,
+				collections: {
+					media,
+					pages: collection({
+						...common,
+						fields: {
+							blocks: fields.blocks({
+								label: "Sections",
+								blocks: {
+									clash: block({
+										label: "A",
+										fields: { title: text("A") },
+										translatedFields: { title: text("A") },
+									}),
+								},
+							}),
+						},
+						translatedFields: { title: text("Title") },
+					}),
+				},
+			}),
+		).toThrow("clashes");
+	});
+});
+
+test("finds the locale of a path", () => {
+	expect(getPathLocale("translations.de-AT.title")).toBe("de-AT");
+	expect(getPathLocale("sections.0.data.translations.de.title")).toBe("de");
+	expect(getPathLocale("sections.0.data.image")).toBeUndefined();
 });

@@ -33,6 +33,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "./ui/select.ts
 import { TextField } from "./ui/text-field.tsx";
 import { Text } from "./ui/text.tsx";
 import { Textarea } from "./ui/textarea.tsx";
+import type { Locales } from "../../schema/config.ts";
+import { createDefaultValue } from "../../schema/fields.ts";
 import type {
 	ArrayField,
 	Block,
@@ -46,6 +48,7 @@ import type {
 	ObjectField,
 	ReferenceField,
 	SelectField as SelectFieldDescriptor,
+	TranslatedBlock,
 } from "../../schema/fields.ts";
 import type { RichTextField } from "../../schema/rich-text.ts";
 
@@ -54,6 +57,15 @@ export interface FormContextValue {
 	/** Issues are only shown once the editor tried to save, rather than while they are still typing. */
 	showIssues: boolean;
 	referenceOptions: Readonly<Record<string, ReadonlyArray<Option>>>;
+	/** For blocks with translated fields. Not set for entries which are not translated. */
+	translation?: {
+		locales: Locales;
+		/** The locale which is edited, in the whole form. */
+		locale: string;
+		onSelectLocale: (locale: string) => void;
+		/** What the entry is translated to. */
+		entryLocales: ReadonlyArray<string>;
+	};
 }
 
 export const FormContext = createContext<FormContextValue>({
@@ -498,12 +510,30 @@ interface BlockValue {
 	data: unknown;
 }
 
-/** The first text of a block, e.g. its title - to tell sections apart while they are collapsed. */
-function getBlockSummary(block: Block, data: unknown): string | undefined {
-	const values = data != null && typeof data === "object" ? (data as Record<string, unknown>) : {};
+type AnyBlock = Block | TranslatedBlock;
 
-	for (const [name, field] of Object.entries(block.fields)) {
-		const value = values[name];
+function toRecord(value: unknown): Record<string, unknown> {
+	return value != null && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+/** The first text of a block, e.g. its title - to tell sections apart while they are collapsed. */
+function getBlockSummary(
+	block: AnyBlock,
+	data: unknown,
+	locale: string | undefined,
+): string | undefined {
+	const values = toRecord(data);
+	const translations = toRecord(values.translations);
+	/** In another language, rather than none. */
+	const translation = toRecord(
+		(locale != null ? translations[locale] : undefined) ?? Object.values(translations)[0],
+	);
+
+	for (const [name, field] of [
+		...Object.entries(block.translatedFields ?? {}),
+		...Object.entries(block.fields),
+	]) {
+		const value = translation[name] ?? values[name];
 
 		if (
 			(field.kind === "text" || field.kind === "textarea") &&
@@ -517,9 +547,79 @@ function getBlockSummary(block: Block, data: unknown): string | undefined {
 	return undefined;
 }
 
+/** The translated fields of a block, in the locale which is edited - which can be switched here too. */
+function BlockTranslationControl(props: {
+	block: TranslatedBlock;
+	path: Path;
+	value: unknown;
+	onChange: (value: unknown) => void;
+}): ReactNode {
+	const { block, path, value, onChange } = props;
+	const { translation: context } = use(FormContext);
+
+	if (context == null) {
+		return null;
+	}
+
+	const { locales, locale, onSelectLocale, entryLocales } = context;
+	const { label } = locales[locale]!;
+	const data = toRecord(value);
+	const translations = toRecord(data.translations);
+
+	function update(translation: unknown): void {
+		onChange({ ...data, translations: { ...translations, [locale]: translation } });
+	}
+
+	return (
+		<div className="flex flex-col gap-4">
+			<div role="group" aria-label="Language" className="flex flex-wrap gap-1">
+				{Object.entries(locales).map(([name, option]) => (
+					<Button
+						key={name}
+						size="xs"
+						intent={name === locale ? "secondary" : "plain"}
+						aria-pressed={name === locale}
+						onPress={() => {
+							onSelectLocale(name);
+						}}
+					>
+						{option.label}
+					</Button>
+				))}
+			</div>
+			{translations[locale] != null ? (
+				/** Remounts, since e.g. the rich text editor keeps its own state. */
+				<FieldsControl
+					key={locale}
+					fields={block.translatedFields}
+					path={[...path, "translations", locale]}
+					value={translations[locale]}
+					onChange={update}
+				/>
+			) : entryLocales.includes(locale) ? (
+				<div className="flex flex-wrap items-center gap-2">
+					<Text>This section is not translated to {label} yet.</Text>
+					<Button
+						intent="outline"
+						size="sm"
+						onPress={() => {
+							update(createDefaultValue(block.translatedFields));
+						}}
+					>
+						<Plus aria-hidden={true} />
+						Add translation
+					</Button>
+				</div>
+			) : (
+				<Text>This entry is not translated to {label} yet. Add the translation above.</Text>
+			)}
+		</div>
+	);
+}
+
 function BlockItem(props: {
 	item: BlockValue;
-	block: Block | undefined;
+	block: AnyBlock | undefined;
 	index: number;
 	label: string;
 	path: Path;
@@ -532,7 +632,9 @@ function BlockItem(props: {
 	/** Collapsed sections hide their fields' errors, so they are summarised in the header instead. */
 	const hasErrors = useIssues([...path, index], true).length > 0;
 	const contentId = useId();
-	const summary = block != null ? getBlockSummary(block, item.data) : undefined;
+	const { translation } = use(FormContext);
+	const summary =
+		block != null ? getBlockSummary(block, item.data, translation?.locale) : undefined;
 
 	return (
 		<li>
@@ -574,14 +676,28 @@ function BlockItem(props: {
 				</div>
 				<div id={contentId} hidden={isCollapsed} className="px-2 pbs-4 pbe-2">
 					{block != null ? (
-						<FieldsControl
-							fields={block.fields}
-							path={[...path, index, "data"]}
-							value={item.data}
-							onChange={(data) => {
-								sortable.update(index, { ...item, data });
-							}}
-						/>
+						<div className="flex flex-col gap-6">
+							{block.translatedFields != null && (
+								<BlockTranslationControl
+									block={block}
+									path={[...path, index, "data"]}
+									value={item.data}
+									onChange={(data) => {
+										sortable.update(index, { ...item, data });
+									}}
+								/>
+							)}
+							{(block.translatedFields == null || Object.keys(block.fields).length > 0) && (
+								<FieldsControl
+									fields={block.fields}
+									path={[...path, index, "data"]}
+									value={item.data}
+									onChange={(data) => {
+										sortable.update(index, { ...item, data });
+									}}
+								/>
+							)}
+						</div>
 					) : (
 						<Text className="text-danger-subtle-fg">Unknown block type "{item.type}".</Text>
 					)}
@@ -600,6 +716,7 @@ function BlocksControl(
 	const { field, path, value, onChange, errors } = props;
 	const items = Array.isArray(value) ? (value as Array<BlockValue>) : [];
 	const blocks: Blocks = field.blocks;
+	const { translation } = use(FormContext);
 
 	function getLabel(index: number): string {
 		const item = items[index]!;
@@ -657,7 +774,25 @@ function BlocksControl(
 							return { id: type, label: block.label };
 						})}
 						onAction={(type) => {
-							sortable.add({ type: String(type), data: blocks[String(type)]!.defaultValue() });
+							const block = blocks[String(type)]!;
+
+							sortable.add({
+								type: String(type),
+								data: {
+									...block.defaultValue(),
+									/** To the same languages as the entry, which would not be valid otherwise. */
+									...(block.translatedFields != null
+										? {
+												translations: Object.fromEntries(
+													(translation?.entryLocales ?? []).map((locale) => [
+														locale,
+														createDefaultValue(block.translatedFields),
+													]),
+												),
+											}
+										: {}),
+								},
+							});
 						}}
 					>
 						{(item) => (

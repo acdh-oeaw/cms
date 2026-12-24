@@ -19,6 +19,11 @@ export interface Field<
 	readonly schema: TSchema;
 	/** Used when creating a new entry. May be invalid, e.g. an empty title, which the editor has to fill in. */
 	readonly defaultValue: () => v.InferOutput<TSchema>;
+	/**
+	 * Only set for fields which contain blocks with translated fields: returns the same field, for the locales of the
+	 * config, which are not known when a field is created.
+	 */
+	readonly withLocales?: (locales: ReadonlyArray<string>) => Field;
 }
 
 export type Fields = Readonly<Record<string, Field>>;
@@ -29,6 +34,40 @@ export type FieldsSchema<TFields extends Fields> = v.ObjectSchema<
 >;
 
 export type InferFields<TFields extends Fields> = v.InferOutput<FieldsSchema<TFields>>;
+
+type Simplify<T> = { [K in keyof T]: T[K] } & {};
+
+/** The value of a field in one locale. Only differs from the stored value for fields which contain blocks. */
+type LocalizedValue<TField extends Field> = "~localized" extends keyof TField
+	? TField["~localized"]
+	: v.InferOutput<TField["schema"]>;
+
+/** Like `InferFields`, but with the values of blocks' translated fields in one locale. */
+export type InferLocalizedFields<TFields extends Fields> = Simplify<
+	{
+		-readonly [
+			K in keyof TFields as undefined extends v.InferOutput<TFields[K]["schema"]> ? never : K
+		]: LocalizedValue<TFields[K]>;
+	} & {
+		-readonly [
+			K in keyof TFields as undefined extends v.InferOutput<TFields[K]["schema"]> ? K : never
+		]?: LocalizedValue<TFields[K]> | undefined;
+	}
+>;
+
+/** A field, or group of fields, whose value has translations somewhere below. */
+export function hasTranslations(fields: Fields): boolean {
+	return Object.values(fields).some((field) => field.withLocales != null);
+}
+
+export function withLocales<TFields extends Fields>(
+	fields: TFields,
+	locales: ReadonlyArray<string>,
+): TFields {
+	return Object.fromEntries(
+		Object.entries(fields).map(([name, field]) => [name, field.withLocales?.(locales) ?? field]),
+	) as unknown as TFields;
+}
 
 interface FieldParams<TValue> {
 	label: string;
@@ -70,13 +109,24 @@ export function optional<TField extends Field>(
 		optional: true,
 		schema: v.optional(field.schema),
 		defaultValue: () => undefined,
+		withLocales:
+			field.withLocales != null
+				? (locales) => optional(field.withLocales!(locales) as TField)
+				: undefined,
 	};
 }
 
 export function readOnly<TField extends Field>(
 	field: TField,
 ): TField & { readonly readOnly: true } {
-	return { ...field, readOnly: true };
+	return {
+		...field,
+		readOnly: true,
+		withLocales:
+			field.withLocales != null
+				? (locales: ReadonlyArray<string>) => readOnly(field.withLocales!(locales))
+				: undefined,
+	};
 }
 
 export type TextField = Field<"text", v.GenericSchema<string>>;
@@ -311,6 +361,8 @@ export interface ObjectField<TFields extends Fields = Fields> extends Field<
 	"object",
 	FieldsSchema<TFields>
 > {
+	/** Only exists in types. */
+	readonly "~localized"?: InferLocalizedFields<TFields>;
 	readonly fields: TFields;
 }
 
@@ -328,6 +380,9 @@ export function object<const TFields extends Fields>(params: {
 		fields,
 		schema: createFieldsSchema(fields),
 		defaultValue: () => createDefaultValue(fields),
+		withLocales: hasTranslations(fields)
+			? (locales) => object({ ...params, fields: withLocales(fields, locales) })
+			: undefined,
 	};
 }
 
@@ -335,6 +390,8 @@ export interface ArrayField<TItem extends Field = Field> extends Field<
 	"array",
 	v.GenericSchema<Array<v.InferOutput<TItem["schema"]>>>
 > {
+	/** Only exists in types. */
+	readonly "~localized"?: Array<NonNullable<LocalizedValue<TItem>>>;
 	readonly item: TItem;
 }
 
@@ -354,36 +411,133 @@ export function array<TItem extends Field>(
 			validation,
 		),
 		defaultValue: () => [],
+		withLocales:
+			item.withLocales != null
+				? (locales) => array(item.withLocales!(locales) as TItem, params)
+				: undefined,
 	};
 }
 
 /** A named group of fields, used as a section of a `blocks` field, or as a custom node in a `richText` field. */
 export interface Block<TFields extends Fields = Fields> {
+	/** Only exists in types. */
+	readonly "~localized"?: InferLocalizedFields<TFields>;
 	readonly label: string;
 	readonly fields: TFields;
+	readonly translatedFields?: undefined;
+	/** All fields, in the shape they are stored in, see `TranslatedBlock`. */
+	readonly storedFields: Fields;
 	readonly schema: FieldsSchema<TFields>;
 	readonly defaultValue: () => InferFields<TFields>;
 }
 
-export function block<const TFields extends Fields>(params: {
-	label: string;
-	fields: TFields;
-}): Block<TFields> {
-	const { label, fields } = params;
+/**
+ * A block with fields which are translated, for `blocks` fields which are not translated themselves: the blocks, and
+ * their order, are the same in all languages. Stored like entries, i.e. with `translations`, by locale.
+ */
+export interface TranslatedBlock<
+	TFields extends Fields = Fields,
+	TTranslatedFields extends Fields = Fields,
+> {
+	/** Only exists in types. */
+	readonly "~localized"?: Simplify<InferLocalizedFields<TFields> & InferFields<TTranslatedFields>>;
+	readonly label: string;
+	readonly fields: TFields;
+	readonly translatedFields: TTranslatedFields;
+	readonly storedFields: Fields;
+	readonly schema: v.GenericSchema<unknown, TranslatedData<TFields, TTranslatedFields>>;
+	readonly defaultValue: () => TranslatedData<TFields, TTranslatedFields>;
+}
+
+/** Fields of an entry, or block, some of which are translated, as stored. */
+export type TranslatedData<
+	TFields extends Fields,
+	TTranslatedFields extends Fields,
+> = InferFields<TFields> & {
+	translations: Partial<Record<string, InferFields<TTranslatedFields>>>;
+};
+
+export const translationsKey = "translations";
+
+/** Nests translated fields by locale, next to all others. */
+export function createStoredFields(
+	fields: Fields,
+	translatedFields: Fields,
+	locales: ReadonlyArray<string>,
+): Fields {
+	const translation = object({ label: "Translation", fields: translatedFields });
 
 	return {
-		label,
-		fields,
-		schema: createFieldsSchema(fields),
-		defaultValue: () => createDefaultValue(fields),
+		...withLocales(fields, locales),
+		[translationsKey]: object({
+			label: "Translations",
+			fields: Object.fromEntries(locales.map((locale) => [locale, optional(translation)])),
+		}),
 	};
 }
 
-export type Blocks = Readonly<Record<string, Block>>;
+export function block<
+	const TFields extends Fields,
+	const TTranslatedFields extends Fields,
+>(params: {
+	label: string;
+	/** Stored once, for all languages. */
+	fields: TFields;
+	/** Stored for each language. */
+	translatedFields: TTranslatedFields;
+}): TranslatedBlock<TFields, TTranslatedFields>;
+export function block<const TFields extends Fields>(params: {
+	label: string;
+	fields: TFields;
+}): Block<TFields>;
+export function block(params: {
+	label: string;
+	fields: Fields;
+	translatedFields?: Fields;
+}): Block | TranslatedBlock {
+	const { label, fields, translatedFields } = params;
+
+	return translatedFields != null
+		? createTranslatedBlock({ label, fields, translatedFields }, [])
+		: {
+				label,
+				fields,
+				storedFields: fields,
+				schema: createFieldsSchema(fields),
+				defaultValue: () => createDefaultValue(fields),
+			};
+}
+
+function createTranslatedBlock(
+	params: { label: string; fields: Fields; translatedFields: Fields },
+	locales: ReadonlyArray<string>,
+): TranslatedBlock {
+	const { label, fields, translatedFields } = params;
+	const storedFields = createStoredFields(fields, translatedFields, locales);
+
+	return {
+		label,
+		fields: withLocales(fields, locales),
+		translatedFields,
+		storedFields,
+		schema: createFieldsSchema(storedFields) as unknown as TranslatedBlock["schema"],
+		defaultValue: () => {
+			return { ...createDefaultValue(fields), [translationsKey]: {} };
+		},
+	};
+}
+
+export type Blocks = Readonly<Record<string, Block | TranslatedBlock>>;
 
 export type BlocksValue<TBlocks extends Blocks> = Array<
 	{
-		[K in keyof TBlocks & string]: { type: K; data: InferFields<TBlocks[K]["fields"]> };
+		[K in keyof TBlocks & string]: { type: K; data: v.InferOutput<TBlocks[K]["schema"]> };
+	}[keyof TBlocks & string]
+>;
+
+export type LocalizedBlocksValue<TBlocks extends Blocks> = Array<
+	{
+		[K in keyof TBlocks & string]: { type: K; data: NonNullable<TBlocks[K]["~localized"]> };
 	}[keyof TBlocks & string]
 >;
 
@@ -392,10 +546,12 @@ export interface BlocksField<TBlocks extends Blocks = Blocks> extends Field<
 	"blocks",
 	v.GenericSchema<BlocksValue<TBlocks>>
 > {
+	/** Only exists in types. */
+	readonly "~localized"?: LocalizedBlocksValue<TBlocks>;
 	readonly blocks: TBlocks;
 }
 
-export function blocks<const TBlocks extends Blocks>(
+function createBlocksField<const TBlocks extends Blocks>(
 	params: FieldParams<BlocksValue<TBlocks>> & { blocks: TBlocks },
 ): BlocksField<TBlocks> {
 	const { label, description, validation, blocks } = params;
@@ -418,8 +574,27 @@ export function blocks<const TBlocks extends Blocks>(
 			validation,
 		),
 		defaultValue: () => [],
+		withLocales: Object.values(blocks).some(
+			(block) => block.translatedFields != null || hasTranslations(block.fields),
+		)
+			? (locales) => {
+					return createBlocksField({
+						...params,
+						blocks: Object.fromEntries(
+							Object.entries(blocks).map(([type, item]) => [
+								type,
+								item.translatedFields != null
+									? createTranslatedBlock(item, locales)
+									: block({ label: item.label, fields: withLocales(item.fields, locales) }),
+							]),
+						) as unknown as TBlocks,
+					});
+				}
+			: undefined,
 	};
 }
+
+export { createBlocksField as blocks };
 
 export function createFieldsSchema<TFields extends Fields>(fields: TFields): FieldsSchema<TFields> {
 	const entries = Object.fromEntries(

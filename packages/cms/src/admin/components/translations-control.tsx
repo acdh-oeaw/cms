@@ -2,12 +2,12 @@ import { AlertCircle, Copy, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, use } from "react";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components/Tabs";
 
-import { getNestedIssues } from "./data.ts";
 import { FieldsControl, FormContext } from "./field-control.tsx";
 import { Button } from "./ui/button.tsx";
 import { Text } from "./ui/text.tsx";
 import type { Locales } from "../../schema/config.ts";
-import { type Fields, createDefaultValue } from "../../schema/fields.ts";
+import type { Fields } from "../../schema/fields.ts";
+import { getPathLocale } from "../../schema/translations.ts";
 
 export type Translations = Readonly<Record<string, unknown>>;
 
@@ -17,12 +17,15 @@ export function TranslationsControl(props: {
 	fields: Fields;
 	value: Translations;
 	onChange: (value: Translations) => void;
+	/** Empty, or as a copy of another translation - also for the sections of the entry. */
+	onAdd: (locale: string, source?: string) => void;
 	selectedLocale: string;
 	onSelectLocale: (locale: string) => void;
 	/** Asks for confirmation, since what was entered is lost. */
 	onRemove: (locale: string) => void;
 }): ReactNode {
-	const { locales, fields, value, onChange, selectedLocale, onSelectLocale, onRemove } = props;
+	const { locales, fields, value, onChange, onAdd, selectedLocale, onSelectLocale, onRemove } =
+		props;
 	const { issues, showIssues } = use(FormContext);
 
 	const translated = Object.keys(locales).filter((locale) => value[locale] != null);
@@ -39,7 +42,7 @@ export function TranslationsControl(props: {
 				{Object.entries(locales).map(([locale, { label }]) => {
 					const isMissing = value[locale] == null;
 					const hasIssues =
-						showIssues && getNestedIssues(issues, `translations.${locale}`).length > 0;
+						showIssues && [...issues.keys()].some((path) => getPathLocale(path) === locale);
 
 					return (
 						<Tab
@@ -71,7 +74,7 @@ export function TranslationsControl(props: {
 									<Button
 										intent="outline"
 										onPress={() => {
-											onChange({ ...value, [locale]: createDefaultValue(fields) });
+											onAdd(locale);
 										}}
 									>
 										<Plus aria-hidden={true} />
@@ -82,7 +85,7 @@ export function TranslationsControl(props: {
 											key={source}
 											intent="outline"
 											onPress={() => {
-												onChange({ ...value, [locale]: value[source] });
+												onAdd(locale, source);
 											}}
 										>
 											<Copy aria-hidden={true} />

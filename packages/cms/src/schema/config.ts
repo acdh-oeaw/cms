@@ -1,4 +1,4 @@
-import type * as v from "valibot";
+import * as v from "valibot";
 
 import {
 	type ArrayField,
@@ -8,15 +8,20 @@ import {
 	type Fields,
 	type FieldsSchema,
 	type InferFields,
+	type InferLocalizedFields,
 	type ObjectField,
+	type TranslatedData,
 	createDefaultValue,
 	createFieldsSchema,
+	createStoredFields,
+	hasTranslations,
 	isReferenceField,
-	object,
-	optional,
 	refine,
+	translationsKey,
+	withLocales,
 } from "./fields.ts";
 import type { RichTextField } from "./rich-text.ts";
+import { findMissingBlockTranslations } from "./translate-blocks.ts";
 
 export interface PreviewEntry<TFields extends Fields> {
 	id: string;
@@ -27,18 +32,10 @@ export interface PreviewEntry<TFields extends Fields> {
 
 export interface TranslatedPreviewEntry<TFields extends Fields, TTranslatedFields extends Fields> {
 	id: string;
-	data: InferFields<TFields> & InferFields<TTranslatedFields>;
+	data: InferLocalizedFields<TFields> & InferFields<TTranslatedFields>;
 	/** Only called for locales the entry is translated to. */
 	locale: string;
 }
-
-/** An entry with translated fields, as stored. */
-export type TranslatedEntryData<
-	TFields extends Fields,
-	TTranslatedFields extends Fields,
-> = InferFields<TFields> & {
-	translations: Partial<Record<string, InferFields<TTranslatedFields>>>;
-};
 
 /** Only exists in types, to infer them from: conditional types would make e.g. `Cms<MyConfig>` not assignable to `Cms`. */
 interface Types<TEntry, TShared> {
@@ -90,7 +87,7 @@ export interface TranslatedCollection<
 	"defaultValue" | "preview" | "schema" | "slug" | "sort" | "~types"
 > {
 	readonly "~types"?: Types<
-		InferFields<TFields> & InferFields<TTranslatedFields>,
+		InferLocalizedFields<TFields> & InferFields<TTranslatedFields>,
 		InferFields<TFields>
 	>;
 	readonly slug: { readonly from: keyof (TFields & TTranslatedFields) & string };
@@ -100,21 +97,52 @@ export interface TranslatedCollection<
 	};
 	/** Validated as a whole: an entry either is translated to a locale, with all required fields, or it is not. */
 	readonly translatedFields: TTranslatedFields;
-	readonly schema: v.GenericSchema<unknown, TranslatedEntryData<TFields, TTranslatedFields>>;
-	readonly defaultValue: () => TranslatedEntryData<TFields, TTranslatedFields>;
+	readonly schema: v.GenericSchema<unknown, TranslatedData<TFields, TTranslatedFields>>;
+	readonly defaultValue: () => TranslatedData<TFields, TTranslatedFields>;
 	readonly preview?: (entry: TranslatedPreviewEntry<TFields, TTranslatedFields>) => string;
 }
 
-const translationsKey = "translations";
+/** An entry is translated as a whole, so the blocks in it need the same translations. */
+function createEntrySchema(storedFields: Fields): v.GenericSchema {
+	const schema: v.GenericSchema = createFieldsSchema(storedFields);
+
+	if (!hasTranslations(storedFields)) {
+		return schema;
+	}
+
+	return v.pipe(
+		schema,
+		v.rawCheck(({ dataset, addIssue }) => {
+			if (!dataset.typed) {
+				return;
+			}
+
+			for (const path of findMissingBlockTranslations(storedFields, dataset.value)) {
+				let input: unknown = dataset.value;
+
+				addIssue({
+					message: "This section is not translated yet.",
+					path: path.map((key) => {
+						const item = { type: "unknown", origin: "value", input, key, value: undefined };
+						input = (input as Record<string, unknown> | undefined)?.[key];
+
+						return item as v.UnknownPathItem;
+					}) as [v.UnknownPathItem, ...Array<v.UnknownPathItem>],
+				});
+			}
+		}),
+	);
+}
 
 /** What is derived from an entry's fields. The locales are only known once the config is defined. */
 function deriveFromFields(
 	fields: Fields,
 	translatedFields: Fields | undefined,
 	locales: ReadonlyArray<string>,
-): StoredFields & { schema: v.GenericSchema; defaultValue: () => unknown } {
+): StoredFields & { fields: Fields; schema: v.GenericSchema; defaultValue: () => unknown } {
 	if (translatedFields == null) {
 		return {
+			fields,
 			storedFields: fields,
 			translationLocales: [],
 			schema: createFieldsSchema(fields),
@@ -122,25 +150,19 @@ function deriveFromFields(
 		};
 	}
 
-	const translation = object({ label: "Translation", fields: translatedFields });
-	const storedFields: Fields = {
-		...fields,
-		[translationsKey]: object({
-			label: "Translations",
-			fields: Object.fromEntries(locales.map((locale) => [locale, optional(translation)])),
-		}),
-	};
+	const storedFields = createStoredFields(fields, translatedFields, locales);
 
 	return {
 		storedFields,
 		translationLocales: locales,
-		schema: createFieldsSchema(storedFields),
+		fields: withLocales(fields, locales),
+		schema: createEntrySchema(storedFields),
 		/** Starts with a translation to the first locale, since an entry without any is not shown anywhere. */
 		defaultValue: () => {
 			return {
 				...createDefaultValue(fields),
 				[translationsKey]: Object.fromEntries(
-					locales.slice(0, 1).map((locale) => [locale, translation.defaultValue()]),
+					locales.slice(0, 1).map((locale) => [locale, createDefaultValue(translatedFields)]),
 				),
 			};
 		},
@@ -182,14 +204,14 @@ export interface TranslatedSingleton<
 	TTranslatedFields extends Fields = Fields,
 > extends Omit<Singleton<TFields>, "defaultValue" | "fields" | "preview" | "schema" | "~types"> {
 	readonly "~types"?: Types<
-		InferFields<TFields> & InferFields<TTranslatedFields>,
+		InferLocalizedFields<TFields> & InferFields<TTranslatedFields>,
 		InferFields<TFields>
 	>;
 	/** Fields which are the same in all locales, if there are any. */
 	readonly fields: TFields;
 	readonly translatedFields: TTranslatedFields;
-	readonly schema: v.GenericSchema<unknown, TranslatedEntryData<TFields, TTranslatedFields>>;
-	readonly defaultValue: () => TranslatedEntryData<TFields, TTranslatedFields>;
+	readonly schema: v.GenericSchema<unknown, TranslatedData<TFields, TTranslatedFields>>;
+	readonly defaultValue: () => TranslatedData<TFields, TTranslatedFields>;
 	readonly preview?: (
 		entry: Omit<TranslatedPreviewEntry<TFields, TTranslatedFields>, "id">,
 	) => string;
@@ -333,8 +355,8 @@ export function defineConfig<
 		}
 	}
 
-	const collections = withLocales(config.collections, localeNames);
-	const singletons = withLocales(config.singletons ?? ({} as TSingletons), localeNames);
+	const collections = completeAll(config.collections, localeNames);
+	const singletons = completeAll(config.singletons ?? ({} as TSingletons), localeNames);
 
 	const paths: Array<[name: string, path: string]> = [];
 
@@ -375,7 +397,7 @@ export function defineConfig<
 	return { collections, singletons, locales, commitMessage };
 }
 
-function withLocales<T extends Readonly<Record<string, AnyCollection | AnySingleton>>>(
+function completeAll<T extends Readonly<Record<string, AnyCollection | AnySingleton>>>(
 	items: T,
 	locales: ReadonlyArray<string>,
 ): T {
@@ -383,7 +405,20 @@ function withLocales<T extends Readonly<Record<string, AnyCollection | AnySingle
 		Object.entries(items).map(([name, item]) => {
 			const { fields, translatedFields } = item;
 
+			if (hasTranslations(translatedFields ?? {})) {
+				throw new Error(
+					`Translated fields of "${name}" must not have blocks with translated fields of their own.`,
+				);
+			}
+
 			if (translatedFields == null) {
+				/** The entry's own translations tell which languages there are. */
+				if (hasTranslations(fields)) {
+					throw new Error(
+						`"${name}" has blocks with translated fields, so it needs \`translatedFields\` too, which may be empty.`,
+					);
+				}
+
 				return [name, item];
 			}
 
@@ -400,6 +435,8 @@ function withLocales<T extends Readonly<Record<string, AnyCollection | AnySingle
 					);
 				}
 			}
+
+			checkBlocks(name, fields);
 
 			return [name, { ...item, ...deriveFromFields(fields, translatedFields, locales) }];
 		}),
@@ -439,9 +476,38 @@ function visitField(field: Field, path: string, visit: (field: Field, path: stri
 		case "blocks":
 		case "richText": {
 			for (const [type, block] of Object.entries((field as BlocksField | RichTextField).blocks)) {
-				forEachField(block.fields, visit, `${path}<${type}>`);
+				forEachField(block.storedFields, visit, `${path}<${type}>`);
 			}
 			break;
 		}
 	}
+}
+
+/** The same rules as for the fields of an entry. */
+function checkBlocks(name: string, fields: Fields): void {
+	forEachField(fields, (field, path) => {
+		if (field.kind !== "blocks") {
+			return;
+		}
+
+		for (const [type, block] of Object.entries((field as BlocksField).blocks)) {
+			if (block.translatedFields == null) {
+				continue;
+			}
+
+			if (hasTranslations(block.translatedFields)) {
+				throw new Error(
+					`Translated fields of "${name}.${path}<${type}>" must not have blocks with translated fields of their own.`,
+				);
+			}
+
+			for (const fieldName of [...Object.keys(block.translatedFields), translationsKey]) {
+				if (Object.hasOwn(block.fields, fieldName)) {
+					throw new Error(
+						`Field "${name}.${path}<${type}>.${fieldName}" clashes with a translated field, or the key translations are stored with.`,
+					);
+				}
+			}
+		}
+	});
 }

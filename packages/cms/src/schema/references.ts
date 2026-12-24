@@ -94,7 +94,7 @@ function visitValue(
 
 					if (block != null) {
 						visitFields(
-							block.fields,
+							block.storedFields,
 							item.data,
 							`${path}<${item.type}>[${String(index)}]`,
 							references,
@@ -119,7 +119,7 @@ function visitValue(
 
 				if (block != null) {
 					visitFields(
-						block.fields,
+						block.storedFields,
 						node.attrs,
 						`${path}<${node.type}>[${String(index)}]`,
 						references,

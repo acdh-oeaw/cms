@@ -150,7 +150,8 @@ export const config = defineConfig({
 - `fields` are stored once, for all languages, e.g. dates, images, and references.
 - An entry either is translated to a locale, with all required fields, or it is not. It has the same ID in all languages.
 - All languages of an entry share one draft, and are published together.
-- `blocks` and rich text are translated as a whole, including images in them.
+- Rich text is translated as a whole, including images in it. So are `blocks` in `translatedFields`: use this if pages may
+  have different sections in each language. Otherwise, see [below](#translated-sections).
 - Collections without `translatedFields` are the same in all languages. Their `preview` is called for every locale.
 - The first locale is the one new entries start with. It is not a fallback.
 
@@ -184,6 +185,33 @@ if (entry == null) {
 - For search, add a document for each locale, with its `locale`, and an ID which includes it. Then search with the
   `locale` of the page.
 
+### Translated sections
+
+To have the same sections in all languages, keep the `blocks` field in `fields`, and give the blocks `translatedFields`:
+
+```ts
+const hero = block({
+	label: "Hero",
+	fields: { image: fields.image({ label: "Image" }) },
+	translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
+});
+
+const pages = collection({
+	label: "Pages",
+	path: "content/pages",
+	slug: { from: "title" },
+	fields: { sections: fields.blocks({ label: "Sections", blocks: { hero } }) },
+	translatedFields: { title: fields.text({ label: "Title" }) },
+});
+```
+
+Sections, their order, and images are then stored once. With `withLocale()`, they have plain values, e.g.
+`section.data.image`, and `section.data.title`. If an entry is not translated, its sections are returned as stored.
+
+- An entry with such blocks needs `translatedFields` too, which may be empty: they tell which languages it has. Every
+  section has to be translated to all of these.
+- Not available for blocks in rich text, or in `translatedFields`, which are translated as a whole already.
+
 ## Files
 
 Each entry is a directory with an `index.json`: `content/news/hello-world/index.json`, or `content/home/index.json` for a
@@ -212,6 +240,7 @@ Published content is on the `main` branch. With GitHub storage, drafts are on br
 delete these by hand. With filesystem storage, drafts are in `.cms/`, which should be ignored by Git.
 
 Translated fields are nested by locale: `{ "publicationDate": "2026-12-01", "translations": { "de-AT": { "title": "…" } } }`.
+The same goes for the `data` of blocks with translated fields.
 
 ## Changing the schema
 

@@ -45,10 +45,14 @@ import { Note } from "./ui/note.tsx";
 import { TextField } from "./ui/text-field.tsx";
 import type { AnyCollection, AnySingleton, Config } from "../../schema/config.ts";
 import {
+	addTranslation,
 	getEntryLocales,
 	getEntryPath,
 	getFieldValue,
 	getLocales,
+	getPathLocale,
+	isTranslatable,
+	removeTranslation,
 } from "../../schema/translations.ts";
 import { slugify } from "../../slug.ts";
 
@@ -284,12 +288,9 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 				/** Fields in other languages are not visible, so the first one with an issue is shown - unless there are visible ones. */
 				if (
 					clientIssues.length > 0 &&
-					clientIssues.every(
-						({ path }) =>
-							path.startsWith("translations.") && !path.startsWith(`translations.${locale ?? ""}.`),
-					)
+					clientIssues.every(({ path }) => ![undefined, locale].includes(getPathLocale(path)))
 				) {
-					setLocale(clientIssues[0]!.path.split(".")[1]);
+					setLocale(getPathLocale(clientIssues[0]!.path));
 				}
 
 				setStatus({ type: "error", message: "Please fix the highlighted fields." });
@@ -458,7 +459,22 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	 */
 	return (
 		<I18nProvider locale="en-GB">
-			<FormContext value={{ issues, showIssues, referenceOptions }}>
+			<FormContext
+				value={{
+					issues,
+					showIssues,
+					referenceOptions,
+					translation:
+						isTranslatable(descriptor) && locale != null
+							? {
+									locales: config.locales,
+									locale,
+									onSelectLocale: setLocale,
+									entryLocales: getEntryLocales(config, descriptor, data),
+								}
+							: undefined,
+				}}
+			>
 				<Form
 					className="flex flex-col gap-6"
 					style={{ "--entry-header-block-size": `${String(headerBlockSize)}px` } as CSSProperties}
@@ -615,8 +631,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 											close();
 
 											if (confirm === "remove-translation") {
-												const { [locale!]: _, ...rest } = translations;
-												setTranslations(rest);
+												setData(removeTranslation(descriptor, data, locale!));
 												return;
 											}
 
@@ -664,6 +679,9 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									fields={descriptor.translatedFields}
 									value={translations}
 									onChange={setTranslations}
+									onAdd={(target, source) => {
+										setData(addTranslation(descriptor, data, target, source));
+									}}
 									selectedLocale={locale}
 									onSelectLocale={setLocale}
 									onRemove={() => {
