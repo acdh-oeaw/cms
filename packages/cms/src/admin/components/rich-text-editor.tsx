@@ -1,4 +1,4 @@
-import { type Extensions, type JSONContent, Node } from "@tiptap/core";
+import { type Extensions, type JSONContent, Node, createDocument } from "@tiptap/core";
 import { Subscript as SubscriptExtension } from "@tiptap/extension-subscript";
 import { Superscript as SuperscriptExtension } from "@tiptap/extension-superscript";
 import {
@@ -33,7 +33,7 @@ import {
 	Underline,
 	Undo2,
 } from "lucide-react";
-import { type ReactNode, use, useId, useMemo, useState } from "react";
+import { type ReactNode, use, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Form } from "react-aria-components/Form";
 
 import { groupIssues, validate } from "./data.ts";
@@ -491,12 +491,14 @@ export function RichTextEditor(props: {
 	const { field, value, onChange, errors } = props;
 	const labelId = useId();
 	const errorId = useId();
+	/** The value last read from, or reported by, the editor. */
+	const currentValue = useRef(value);
 
 	const editor = useEditor({
 		/** Editors are only rendered in the browser, but tiptap assumes otherwise when it detects next.js. */
 		immediatelyRender: true,
 		extensions: useMemo(() => createExtensions(field), [field]),
-		/** Read once: the editor owns the document afterwards, and reports changes via `onUpdate`. */
+		/** The editor owns the document afterwards, and reports changes via `onUpdate`. See below for other changes. */
 		content: value as JSONContent,
 		editorProps: {
 			attributes: {
@@ -508,9 +510,35 @@ export function RichTextEditor(props: {
 		onUpdate({ editor }) {
 			const document = editor.getJSON() as RichTextDocument;
 
-			onChange(field.optional === true && !hasRichTextContent(document) ? undefined : document);
+			const next = field.optional === true && !hasRichTextContent(document) ? undefined : document;
+
+			currentValue.current = next;
+			onChange(next);
 		},
 	});
+
+	/**
+	 * The value can also change from outside, e.g. in a block of another editor, when a change is undone there. This is
+	 * not a step in the history of this editor, and not reported back, which would discard what can be redone.
+	 */
+	useEffect(() => {
+		if (value === currentValue.current) {
+			return;
+		}
+
+		currentValue.current = value;
+
+		const content = (value ?? null) as JSONContent | null;
+
+		/** Keeps the selection when only the object is a different one. */
+		if (!createDocument(content, editor.schema).eq(editor.state.doc)) {
+			editor
+				.chain()
+				.setMeta("addToHistory", false)
+				.setContent(content, { emitUpdate: false })
+				.run();
+		}
+	}, [editor, value]);
 
 	return (
 		<div className="cms:flex cms:flex-col cms:gap-1">

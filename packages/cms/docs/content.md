@@ -107,6 +107,16 @@ content: fields.richText({
 Like every change to the schema, this also applies to existing content: entries with an empty text can then not be read,
 so fill these in first.
 
+For blocks with formatted text, e.g. a callout with links, add a `richText` field to the block. Its value is passed to the
+component of the block, which renders it with `RichText`:
+
+```ts
+const callout = block({
+	label: "Callout",
+	fields: { text: fields.richText({ label: "Text", marks: ["bold", "link"] }) },
+});
+```
+
 Use `InferEntry` for the types of props:
 
 ```ts
