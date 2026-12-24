@@ -10,6 +10,8 @@ import {
 } from "@acdh-oeaw/cms/schema";
 import * as v from "valibot";
 
+import { type Locale, getLocalizedPath, locales } from "../i18n/locales.ts";
+
 /** Imported by both the server and the admin ui, so this module must not import server-only code. */
 
 const callout = block({
@@ -45,37 +47,42 @@ const link = fields.object({
 		label: fields.text({ label: "Label", validation: [v.minLength(1)] }),
 		href: fields.text({
 			label: "Url",
-			description: "A path on this site, e.g. /about, or a full url.",
+			description: "A path on this site, e.g. /en/about, or a full url.",
 			validation: [v.check(isSafeHref, "Must be an http(s), mailto, tel, or relative url.")],
 		}),
 	},
 });
 
+/** The same in all languages, with translated texts. Links lead to different pages, so they are translated as a whole. */
 const sections = {
 	text: block({
 		label: "Text",
-		fields: { title: optional(fields.text({ label: "Title" })), content },
+		fields: {},
+		translatedFields: { title: optional(fields.text({ label: "Title" })), content },
 	}),
-	links: block({ label: "Links", fields: { links: fields.array(link, { label: "Links" }) } }),
+	links: block({
+		label: "Links",
+		fields: {},
+		translatedFields: { links: fields.array(link, { label: "Links" }) },
+	}),
 };
 
-/** Routes of the app, which take precedence over pages with the same id. */
-const reservedPageIds = new Set(["500", "admin", "api", "events", "media", "news", "search"]);
+/** Routes of the app below `/en` and `/de`, which take precedence over pages with the same id. */
+const reservedPageIds = new Set(["events", "news", "search"]);
 
 export const config = defineConfig({
+	locales,
 	collections: {
-		media: createMediaCollection(),
+		media: createMediaCollection({ translated: true }),
 		events: collection({
 			label: "Events",
 			path: "content/events",
 			slug: { from: "title" },
 			sort: { field: "date", direction: "asc" },
-			fields: {
-				title: fields.text({ label: "Title", validation: [v.minLength(1)] }),
-				date: fields.date({ label: "Date" }),
-			},
-			preview() {
-				return "/events";
+			fields: { date: fields.date({ label: "Date" }) },
+			translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
+			preview({ locale }) {
+				return getLocalizedPath(locale as Locale, "/events");
 			},
 		}),
 		news: collection({
@@ -84,20 +91,22 @@ export const config = defineConfig({
 			slug: { from: "title" },
 			sort: { field: "publicationDate", direction: "desc" },
 			fields: {
-				title: fields.text({ label: "Title", validation: [v.minLength(1)] }),
-				summary: fields.textarea({
-					label: "Summary",
-					validation: [v.minLength(1), v.maxLength(300)],
-				}),
 				publicationDate: fields.date({ label: "Publication date" }),
 				image: optional(fields.image({ label: "Cover image" })),
 				authors: fields.array(fields.reference({ label: "Author", collection: "people" }), {
 					label: "Authors",
 				}),
+			},
+			translatedFields: {
+				title: fields.text({ label: "Title", validation: [v.minLength(1)] }),
+				summary: fields.textarea({
+					label: "Summary",
+					validation: [v.minLength(1), v.maxLength(300)],
+				}),
 				content,
 			},
-			preview(entry) {
-				return `/news/${entry.id}`;
+			preview({ id, locale }) {
+				return getLocalizedPath(locale as Locale, `/news/${id}`);
 			},
 		}),
 		pages: collection({
@@ -110,12 +119,10 @@ export const config = defineConfig({
 				],
 			},
 			sort: { field: "title", direction: "asc" },
-			fields: {
-				title: fields.text({ label: "Title", validation: [v.minLength(1)] }),
-				sections: fields.blocks({ label: "Sections", blocks: sections }),
-			},
-			preview(entry) {
-				return `/${entry.id}`;
+			fields: { sections: fields.blocks({ label: "Sections", blocks: sections }) },
+			translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
+			preview({ id, locale }) {
+				return getLocalizedPath(locale as Locale, `/${id}`);
 			},
 		}),
 		people: collection({
@@ -133,13 +140,13 @@ export const config = defineConfig({
 		home: singleton({
 			label: "Home",
 			path: "content/home",
-			fields: {
+			fields: { sections: fields.blocks({ label: "Sections", blocks: sections }) },
+			translatedFields: {
 				title: fields.text({ label: "Title", validation: [v.minLength(1)] }),
 				lead: fields.textarea({ label: "Lead" }),
-				sections: fields.blocks({ label: "Sections", blocks: sections }),
 			},
-			preview() {
-				return "/";
+			preview({ locale }) {
+				return getLocalizedPath(locale as Locale, "/");
 			},
 		}),
 	},

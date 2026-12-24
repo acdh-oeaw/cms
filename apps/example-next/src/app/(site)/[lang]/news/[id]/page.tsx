@@ -3,8 +3,13 @@ import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { CmsImage, getContent } from "../../../../cms/content.ts";
-import { Content } from "../../../../components/content.tsx";
+import { CmsImage, getContent } from "../../../../../cms/content.tsx";
+import { Content } from "../../../../../components/content.tsx";
+import { LanguageLinks } from "../../../../../components/language-links.tsx";
+import { NotTranslated } from "../../../../../components/not-translated.tsx";
+import { getAlternates } from "../../../../../i18n/metadata.ts";
+import { messages } from "../../../../../i18n/messages.ts";
+import { getLocale } from "../../../../../i18n/server.ts";
 
 /**
  * There is no `generateStaticParams()` on purpose: next.js would show the content from build time once more after it
@@ -41,6 +46,10 @@ async function Article(props: { id: string }): Promise<ReactNode> {
 		return null;
 	}
 
+	if (!entry.isTranslated) {
+		return <NotTranslated path={`/news/${entry.id}`} available={entry.locales} />;
+	}
+
 	const { data } = entry;
 	const authors = await content.entries("people", data.authors);
 
@@ -51,6 +60,7 @@ async function Article(props: { id: string }): Promise<ReactNode> {
 			<p>{data.summary}</p>
 			{data.image != null && <CmsImage id={data.image} sizes="45rem" loading="eager" />}
 			<Content value={data.content} />
+			<LanguageLinks path={`/news/${entry.id}`} available={entry.locales} />
 		</>
 	);
 }
@@ -58,7 +68,17 @@ async function Article(props: { id: string }): Promise<ReactNode> {
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
 	const { id } = await props.params;
 
-	return { title: (await getNews(id))?.data.title };
+	const entry = await getNews(id);
+
+	if (entry == null) {
+		return {};
+	}
+
+	return {
+		title: entry.isTranslated ? entry.data.title : messages[await getLocale()].notTranslated,
+		alternates: getAlternates(`/news/${id}`, entry.locales),
+		robots: entry.isTranslated ? undefined : { index: false },
+	};
 }
 
 export default async function NewsEntryPage(props: PageProps): Promise<ReactNode> {

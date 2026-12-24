@@ -2,14 +2,18 @@ import { RichText } from "@acdh-oeaw/cms/components/rich-text";
 import type { RichTextDocument } from "@acdh-oeaw/cms/schema";
 import type { ReactNode } from "react";
 
-import { CmsImage } from "../cms/content.ts";
+import { CmsImage } from "../cms/content.tsx";
+import { messages } from "../i18n/messages.ts";
+import { getLocale } from "../i18n/server.ts";
 
-function Callout(props: { tone: "info" | "warning"; text: string }): ReactNode {
+async function Callout(props: { tone: "info" | "warning"; text: string }): Promise<ReactNode> {
 	const { tone, text } = props;
+
+	const t = messages[await getLocale()];
 
 	return (
 		<aside>
-			<strong>{tone === "warning" ? "Important" : "Note"}:</strong> {text}
+			<strong>{tone === "warning" ? t.important : t.note}:</strong> {text}
 		</aside>
 	);
 }

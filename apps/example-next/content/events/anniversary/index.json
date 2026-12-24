@@ -1,4 +1,11 @@
 {
-	"title": "Anniversary",
-	"date": "2050-06-01"
+	"date": "2050-06-01",
+	"translations": {
+		"en-GB": {
+			"title": "Anniversary"
+		},
+		"de-AT": {
+			"title": "Jubiläum"
+		}
+	}
 }

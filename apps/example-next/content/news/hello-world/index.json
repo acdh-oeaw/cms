@@ -1,27 +1,56 @@
 {
-	"title": "Hello world",
-	"summary": "The first post.",
 	"publicationDate": "2026-12-01",
 	"authors": ["jane-doe"],
-	"content": {
-		"type": "doc",
-		"content": [
-			{
-				"type": "paragraph",
+	"translations": {
+		"en-GB": {
+			"title": "Hello world",
+			"summary": "The first post.",
+			"content": {
+				"type": "doc",
 				"content": [
 					{
-						"type": "text",
-						"text": "Welcome to the example site."
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Welcome to the example site."
+							}
+						]
+					},
+					{
+						"type": "callout",
+						"attrs": {
+							"tone": "info",
+							"text": "This is a custom block."
+						}
 					}
 				]
-			},
-			{
-				"type": "callout",
-				"attrs": {
-					"tone": "info",
-					"text": "This is a custom block."
-				}
 			}
-		]
+		},
+		"de-AT": {
+			"title": "Hallo Welt",
+			"summary": "Der erste Beitrag.",
+			"content": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Willkommen auf der Beispielseite."
+							}
+						]
+					},
+					{
+						"type": "callout",
+						"attrs": {
+							"tone": "info",
+							"text": "Das ist ein eigener Block."
+						}
+					}
+				]
+			}
+		}
 	}
 }
