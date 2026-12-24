@@ -8,6 +8,7 @@ editors sign in, are interchangeable layers.
 
 - [Astro](docs/astro.md), and [Next.js](docs/next.md): setup, caching, previews, and customising the admin UI
 - [Content](docs/content.md): define collections and fields, read content, and change the schema
+- [Admin pages of your own](docs/admin-ui.md): components, and styles
 - [Layers](docs/layers.md): storage, assets, auth, images, search, and webhooks
 
 There are complete example sites for [Astro](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro) and
