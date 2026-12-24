@@ -20,7 +20,6 @@ export {
 	type LocalizedReader,
 	type LocalizedSingleton,
 	type Reader,
-	RefNotFoundError,
 	type SingletonData,
 	type Translated,
 	type TranslatedCollectionEntry,
@@ -35,6 +34,7 @@ export {
 	type ContentStorage,
 	RateLimitError,
 	type Ref,
+	RefNotFoundError,
 	type Revision,
 	publishedRef,
 } from "./storage/types.ts";

@@ -1,5 +1,5 @@
 import type { CommitMessage } from "../schema/config.ts";
-import { type ContentStorage, publishedRef } from "../storage/types.ts";
+import { type ContentStorage, publishedRef, resolveRef } from "../storage/types.ts";
 import type { AssetStorage } from "./assets.ts";
 
 /**
@@ -13,14 +13,8 @@ export function createRepositoryAssetStorage(params: {
 }): AssetStorage {
 	const { storage, path, commitMessage } = params;
 
-	async function resolvePublished(): Promise<string> {
-		const revision = await storage.resolve(publishedRef);
-
-		if (revision == null) {
-			throw new Error(`Ref "${publishedRef}" does not exist.`);
-		}
-
-		return revision;
+	function resolvePublished(): Promise<string> {
+		return resolveRef(storage, publishedRef);
 	}
 
 	return {

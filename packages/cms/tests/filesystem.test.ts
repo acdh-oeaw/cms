@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 
 import { createFilesystemStorage } from "../src/storage/filesystem.ts";
-import type { ContentStorage } from "../src/storage/types.ts";
+import { type ContentStorage, RefNotFoundError } from "../src/storage/types.ts";
 import { getRejection } from "./helpers.ts";
 
 const author = { name: "Test", email: "test@example.org" };
@@ -87,7 +87,8 @@ describe("filesystem storage", () => {
 			}),
 		);
 
-		expect((rejection as Error).message).toMatch(/does not exist/);
+		expect(rejection).toBeInstanceOf(RefNotFoundError);
+		expect(rejection).toMatchObject({ ref: "draft", message: 'Ref "draft" does not exist.' });
 	});
 });
 

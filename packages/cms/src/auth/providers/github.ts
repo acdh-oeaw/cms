@@ -1,5 +1,5 @@
 import type { AuthProvider, Identity } from "../types.ts";
-import type { Fetch } from "../../storage/github/client.ts";
+import { type Fetch, GitHubApiError } from "../../storage/github/client.ts";
 
 interface GitHubUser {
 	id: number;
@@ -60,7 +60,12 @@ export function createGitHubAuthProvider(params: {
 		});
 
 		if (!response.ok) {
-			throw new Error(`GitHub api request ${path} failed with status ${String(response.status)}.`);
+			throw new GitHubApiError({
+				message: `GitHub api request ${path} failed with status ${String(response.status)}.`,
+				method: "GET",
+				path,
+				status: response.status,
+			});
 		}
 
 		return (await response.json()) as T;

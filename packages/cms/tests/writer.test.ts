@@ -5,6 +5,7 @@ import * as v from "valibot";
 import { collection, defineConfig, fields, singleton } from "../src/schema/index.ts";
 import { createGitHubClient, createStaticTokenProvider } from "../src/storage/github/client.ts";
 import { createGitHubStorage } from "../src/storage/github/storage.ts";
+import { RefNotFoundError } from "../src/storage/types.ts";
 import {
 	EntryConflictError,
 	EntryExistsError,
@@ -14,6 +15,7 @@ import {
 	createWriter,
 } from "../src/writer.ts";
 import { createFakeGitHub } from "./github/fake-github.ts";
+import { getRejection } from "./helpers.ts";
 
 const config = defineConfig({
 	collections: {
@@ -65,6 +67,24 @@ function news(id: string): EntryTarget {
 }
 
 describe("writer", () => {
+	test("throws if the ref to write to does not exist", async () => {
+		const { writer } = setup();
+
+		const rejection = await getRejection(
+			writer.save({
+				target: news("b"),
+				data: { title: "B", tags: [] },
+				expect: { type: "absent" },
+				author,
+				action: "create",
+				ref: "missing",
+			}),
+		);
+
+		expect(rejection).toBeInstanceOf(RefNotFoundError);
+		expect(rejection).toMatchObject({ ref: "missing" });
+	});
+
 	test("creates entries, with a descriptive commit message", async () => {
 		const { github, writer } = setup();
 
