@@ -22,9 +22,19 @@ export function createSearchIndex(params: {
 	loadDocuments: () => Promise<Array<SearchDocument>>;
 	/** Rebuilds before every search, e.g. in development, where content files may be edited by hand. */
 	alwaysStale?: boolean;
+	/** When a rebuild failed, and the previous index is still used. Logs to `console` by default. */
 	onError?: (error: unknown) => void;
 }): SearchIndex {
-	const { backend, getRevision, loadDocuments, alwaysStale = false, onError } = params;
+	const {
+		backend,
+		getRevision,
+		loadDocuments,
+		alwaysStale = false,
+		onError = (error) => {
+			// oxlint-disable-next-line no-console
+			console.error("Rebuilding the search index failed.", error);
+		},
+	} = params;
 
 	/** `null` until asked from the backend - which may already hold an index, e.g. built by another process. */
 	let indexedRevision: string | undefined | null = null;
@@ -53,7 +63,7 @@ export function createSearchIndex(params: {
 				throw error;
 			}
 
-			onError?.(error);
+			onError(error);
 		}
 	}
 

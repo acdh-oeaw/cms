@@ -1,3 +1,4 @@
+import type { Logger } from "../logger.ts";
 import type { Config } from "../schema/config.ts";
 
 /**
@@ -13,5 +14,6 @@ export interface ContentWebhook {
 		invalidate: (tags: Array<string>) => Promise<void>;
 		/** Must be called when content has changed, e.g. to rebuild the search index. */
 		onChange: () => void;
+		logger: Logger;
 	}) => Promise<Response>;
 }

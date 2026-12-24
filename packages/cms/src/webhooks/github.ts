@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import * as v from "valibot";
 
 import { cacheTags, getInvalidationTags, invalidateWithRepeat } from "../cache.ts";
+import type { Logger } from "../logger.ts";
 import type { Config } from "../schema/config.ts";
 import type { GitHubStorage } from "../storage/github/storage.ts";
 import { publishedRef } from "../storage/types.ts";
@@ -65,8 +66,9 @@ export async function handlePushEvent(params: {
 	event: PushEvent;
 	invalidate: (tags: Array<string>) => Promise<void>;
 	repeatAfter?: number;
+	logger?: Logger;
 }): Promise<Array<string> | undefined> {
-	const { config, storage, event, invalidate, repeatAfter = 10_000 } = params;
+	const { config, storage, event, invalidate, repeatAfter = 10_000, logger = console } = params;
 
 	if (event.ref !== `refs/heads/${publishedRef}` || zeroSha.test(event.after)) {
 		return undefined;
@@ -79,14 +81,18 @@ export async function handlePushEvent(params: {
 	} else {
 		try {
 			tags = getInvalidationTags(config, await storage.diff(event.before, event.after));
-		} catch {
+		} catch (error) {
+			logger.warn(
+				"Comparing the pushed revisions failed, so all cached pages are invalidated.",
+				error,
+			);
 			tags = [cacheTags.all];
 		}
 	}
 
 	storage.setRevision(publishedRef, event.after);
 
-	await invalidateWithRepeat({ invalidate, tags, repeatAfter });
+	await invalidateWithRepeat({ invalidate, tags, repeatAfter, logger });
 
 	return tags;
 }
@@ -112,7 +118,7 @@ export function createGitHubWebhook(params: {
 	}
 
 	return {
-		async handle({ request, config, invalidate, onChange }) {
+		async handle({ request, config, invalidate, onChange, logger }) {
 			const length = Number(request.headers.get("content-length") ?? Number.NaN);
 
 			/** Checked before reading the body, which would otherwise be buffered in full before its signature is verified. */
@@ -138,7 +144,7 @@ export function createGitHubWebhook(params: {
 				return new Response("Invalid push event.", { status: 400 });
 			}
 
-			const tags = await handlePushEvent({ config, storage, event, invalidate });
+			const tags = await handlePushEvent({ config, storage, event, invalidate, logger });
 
 			onChange();
 

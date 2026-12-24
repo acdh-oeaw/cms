@@ -7,6 +7,9 @@ import { createCms } from "../src/cms.ts";
 import { createMediaCollection } from "../src/media/collection.ts";
 import type { CookieOptions } from "../src/request.ts";
 import { collection, defineConfig, fields } from "../src/schema/index.ts";
+import type { Logger } from "../src/logger.ts";
+import { type ContentStorage, RateLimitError } from "../src/storage/types.ts";
+import { createTestLogger } from "./helpers.ts";
 import { createMemoryStorage } from "./memory-storage.ts";
 
 const origin = "https://example.org";
@@ -23,7 +26,7 @@ const config = defineConfig({
 	},
 });
 
-function setup() {
+function setup(options: { logger?: Logger; storage?: ContentStorage } = {}) {
 	/** Whoever is named in the callback's `code` signs in. */
 	const provider: AuthProvider = {
 		id: "custom",
@@ -45,7 +48,8 @@ function setup() {
 	const cms = createCms({
 		config,
 		baseUrl: origin,
-		storage: createMemoryStorage(),
+		storage: options.storage ?? createMemoryStorage(),
+		logger: options.logger,
 		auth: {
 			provider,
 			authorizer: createAllowlistAuthorizer({ editors: ["ed"], contributors: ["con"] }),
@@ -64,7 +68,7 @@ function setup() {
 
 	const handle = createApiHandler(cms);
 	const invalidated: Array<string> = [];
-	const errors: Array<string> = [];
+	const { logger, logs } = createTestLogger();
 
 	/** A browser, with its own cookies. */
 	function createBrowser() {
@@ -99,9 +103,7 @@ function setup() {
 
 					return Promise.resolve();
 				},
-				logError(message) {
-					errors.push(message);
-				},
+				logger,
 			});
 		}
 
@@ -115,7 +117,7 @@ function setup() {
 		return { cookies, send, signIn };
 	}
 
-	return { cms, createBrowser, errors, invalidated };
+	return { cms, createBrowser, invalidated, logs };
 }
 
 const entry = "/api/cms/collections/news/entries/a";
@@ -172,7 +174,7 @@ test("signs in and out", async () => {
 });
 
 test("refuses to sign in with a forged state, without access, or when the provider fails", async () => {
-	const { createBrowser, errors } = setup();
+	const { createBrowser, logs } = setup();
 	const { cookies, send, signIn } = createBrowser();
 	const getError = (response: Response) => response.headers.get("location");
 
@@ -182,7 +184,9 @@ test("refuses to sign in with a forged state, without access, or when the provid
 	expect(getError(await signIn("nobody"))).toBe("/admin/login?error=forbidden");
 	expect(getError(await signIn("ed", "&error=access_denied"))).toBe("/admin/login?error=denied");
 	expect(getError(await signIn("broken"))).toBe("/admin/login?error=failed");
-	expect(errors).toEqual(["Sign-in failed: Error: broken"]);
+	expect(logs).toEqual([
+		{ level: "error", message: "Sign-in failed.", error: new Error("broken") },
+	]);
 	expect(cookies.size).toBe(0);
 });
 
@@ -230,4 +234,23 @@ test("matches paths and methods", async () => {
 	expect(wrongMethod.status).toBe(405);
 	expect(wrongMethod.headers.get("allow")).toBe("PUT, DELETE");
 	expect((await send("GET", "/api/cms/unknown")).status).toBe(404);
+});
+
+test("warns when the content storage is limiting requests, with the logger of the cms", async () => {
+	const { logger, logs } = createTestLogger();
+	const error = new RateLimitError({ message: "Slow down.", retryAt: new Date() });
+	const { createBrowser, logs: frameworkLogs } = setup({
+		logger,
+		storage: { ...createMemoryStorage(), resolve: () => Promise.reject(error) },
+	});
+	const { send, signIn } = createBrowser();
+
+	await signIn("ed");
+	const response = await send("PUT", `${entry}/draft`, { data: { title: "A" }, revision: "0" });
+
+	expect(response.status).toBe(503);
+	expect(logs).toEqual([
+		{ level: "warn", message: "The content storage is limiting requests.", error },
+	]);
+	expect(frameworkLogs).toEqual([]);
 });
