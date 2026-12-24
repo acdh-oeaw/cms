@@ -45,13 +45,13 @@ const PopoverContent = ({
 			ref={ref}
 			offset={offset}
 			className={cx(
-				"[--visual-viewport-vertical-padding:16px] sm:[--visual-viewport-vertical-padding:32px]",
-				"max-block-[calc(var(--visual-viewport-height)-var(--visual-viewport-vertical-padding)*2)]",
-				"group/popover origin-(--trigger-anchor-point) rounded-(--popover-radius) bg-overlay text-overlay-fg shadow-xs ring ring-muted-fg/20 outline-hidden drop-shadow-xl transition-transform [--gutter:--spacing(6)] [--popover-radius:var(--radius-lg)] max-inline-xs min-inline-(--trigger-width) sm:text-sm dark:ring-border dark:backdrop-saturate-200 **:[[role=dialog]]:[--gutter:--spacing(6)]",
-				"entering:animate-in entering:fade-in exiting:animate-out exiting:fade-out",
-				"placement-left:entering:slide-in-from-right-1 placement-right:entering:slide-in-from-left-1 placement-top:entering:slide-in-from-bottom-1 placement-bottom:entering:slide-in-from-top-1",
-				"placement-left:exiting:slide-out-to-right-1 placement-right:exiting:slide-out-to-left-1 placement-top:exiting:slide-out-to-bottom-1 placement-bottom:exiting:slide-out-to-top-1",
-				"forced-colors:bg-[Canvas]",
+				"cms:[--visual-viewport-vertical-padding:16px] cms:sm:[--visual-viewport-vertical-padding:32px]",
+				"cms:max-block-[calc(var(--visual-viewport-height)-var(--visual-viewport-vertical-padding)*2)]",
+				"cms:group/popover cms:origin-(--trigger-anchor-point) cms:rounded-(--popover-radius) cms:bg-overlay cms:text-overlay-fg cms:shadow-xs cms:ring cms:ring-muted-fg/20 cms:outline-hidden cms:drop-shadow-xl cms:transition-transform cms:[--gutter:--spacing(6)] cms:[--popover-radius:var(--cms-radius-lg)] cms:max-inline-xs cms:min-inline-(--trigger-width) cms:sm:text-sm cms:dark:ring-border cms:dark:backdrop-saturate-200 cms:**:[[role=dialog]]:[--gutter:--spacing(6)]",
+				"cms:entering:animate-in cms:entering:fade-in cms:exiting:animate-out cms:exiting:fade-out",
+				"cms:placement-left:entering:slide-in-from-right-1 cms:placement-right:entering:slide-in-from-left-1 cms:placement-top:entering:slide-in-from-bottom-1 cms:placement-bottom:entering:slide-in-from-top-1",
+				"cms:placement-left:exiting:slide-out-to-right-1 cms:placement-right:exiting:slide-out-to-left-1 cms:placement-top:exiting:slide-out-to-bottom-1 cms:placement-bottom:exiting:slide-out-to-top-1",
+				"cms:forced-colors:bg-[Canvas]",
 				className,
 			)}
 			{...props}
@@ -59,12 +59,12 @@ const PopoverContent = ({
 			{(values) => (
 				<>
 					{arrow && (
-						<OverlayArrow className="group">
+						<OverlayArrow className="cms:group">
 							<svg
 								width={12}
 								height={12}
 								viewBox="0 0 12 12"
-								className="block fill-overlay stroke-border group-placement-left:-rotate-90 group-placement-right:rotate-90 group-placement-bottom:rotate-180 forced-colors:fill-[Canvas] forced-colors:stroke-[ButtonBorder]"
+								className="cms:block cms:fill-overlay cms:stroke-border cms:group-placement-left:-rotate-90 cms:group-placement-right:rotate-90 cms:group-placement-bottom:rotate-180 cms:forced-colors:fill-[Canvas] cms:forced-colors:stroke-[ButtonBorder]"
 							>
 								<path d="M0 0 L6 6 L12 0" />
 							</svg>
@@ -72,7 +72,7 @@ const PopoverContent = ({
 					)}
 					<div
 						data-slot="popover-inner"
-						className="flex flex-col overflow-y-auto max-block-[inherit]"
+						className="cms:flex cms:flex-col cms:overflow-y-auto cms:max-block-[inherit]"
 					>
 						{typeof children === "function" ? children(values) : children}
 					</div>

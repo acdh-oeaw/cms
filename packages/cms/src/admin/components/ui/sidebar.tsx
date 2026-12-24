@@ -33,8 +33,9 @@ import {
 	Separator,
 	type SeparatorProps as SidebarSeparatorProps,
 } from "react-aria-components/Separator";
-import { twJoin, twMerge } from "tailwind-merge";
+import { twJoin } from "tailwind-merge";
 
+import { twMerge } from "./class-names.ts";
 import { Button } from "./button.tsx";
 import { Link } from "./link.tsx";
 import { cx } from "./primitive.ts";
@@ -167,9 +168,9 @@ const SidebarProvider = ({
 					} as React.CSSProperties
 				}
 				className={twMerge(
-					"@container **:[svg]:shrink-0",
-					"flex text-sidebar-fg inline-full",
-					"group/sidebar-root peer/sidebar-root dark:has-data-[intent=inset]:bg-bg has-data-[intent=inset]:bg-sidebar",
+					"cms:@container cms:**:[svg]:shrink-0",
+					"cms:flex cms:text-sidebar-fg cms:inline-full",
+					"cms:group/sidebar-root cms:peer/sidebar-root cms:dark:has-data-[intent=inset]:bg-bg cms:has-data-[intent=inset]:bg-sidebar",
 					className,
 				)}
 				ref={ref}
@@ -203,7 +204,7 @@ const Sidebar = ({
 				data-collapsible="none"
 				data-slot="sidebar"
 				className={twMerge(
-					"flex flex-col bg-sidebar text-sidebar-fg block-full inline-(--sidebar-width)",
+					"cms:flex cms:flex-col cms:bg-sidebar cms:text-sidebar-fg cms:block-full cms:inline-(--sidebar-width)",
 					className,
 				)}
 				{...props}
@@ -216,16 +217,16 @@ const Sidebar = ({
 	if (isMobile) {
 		return (
 			<>
-				<span className="sr-only" aria-hidden data-intent={intent} />
+				<span className="cms:sr-only" aria-hidden data-intent={intent} />
 				<SheetContent
 					isOpen={isOpenOnMobile}
 					onOpenChange={setIsOpenOnMobile}
 					data-slot="sidebar"
 					data-intent="default"
-					className="[--sidebar-width:18rem] inline-(--sidebar-width) entering:blur-in exiting:blur-out has-data-[slot=calendar]:[--sidebar-width:23rem]"
+					className="cms:[--sidebar-width:18rem] cms:inline-(--sidebar-width) cms:entering:blur-in cms:exiting:blur-out cms:has-data-[slot=calendar]:[--sidebar-width:23rem]"
 					position={side}
 				>
-					<Heading slot="title" className="sr-only">
+					<Heading slot="title" className="cms:sr-only">
 						Sidebar
 					</Heading>
 					{children}
@@ -241,38 +242,39 @@ const Sidebar = ({
 			data-intent={intent}
 			data-side={side}
 			data-slot="sidebar"
-			className="group peer hidden text-sidebar-fg md:block"
+			className="cms:group cms:peer cms:hidden cms:text-sidebar-fg cms:md:block"
 			{...props}
 		>
 			<div
 				data-slot="sidebar-gap"
 				aria-hidden="true"
 				className={twMerge([
-					"inline-(--sidebar-width) group-data-[collapsible=hidden]:inline-0",
-					"group-data-[side=right]:-rotate-180",
-					"relative bg-transparent transition-[width] duration-200 ease-linear block-svh",
-					intent === "default" && "group-data-[collapsible=dock]:inline-(--sidebar-width-dock)",
+					"cms:inline-(--sidebar-width) cms:group-data-[collapsible=hidden]:inline-0",
+					"cms:group-data-[side=right]:-rotate-180",
+					"cms:relative cms:bg-transparent cms:transition-[width] cms:duration-200 cms:ease-linear cms:block-svh",
+					intent === "default" && "cms:group-data-[collapsible=dock]:inline-(--sidebar-width-dock)",
 					intent === "float" &&
-						"group-data-[collapsible=dock]:inline-[calc(var(--sidebar-width-dock)+(--spacing(4)))]",
+						"cms:group-data-[collapsible=dock]:inline-[calc(var(--sidebar-width-dock)+(--spacing(4)))]",
 					intent === "inset" &&
-						"group-data-[collapsible=dock]:inline-[calc(var(--sidebar-width-dock)+(--spacing(2)))]",
+						"cms:group-data-[collapsible=dock]:inline-[calc(var(--sidebar-width-dock)+(--spacing(2)))]",
 				])}
 			/>
 			<div
 				data-slot="sidebar-container"
 				className={twMerge(
-					"fixed inset-y-0 z-10 hidden bg-sidebar inline-(--sidebar-width) md:flex not-has-data-[slot=sidebar-footer]:pbe-2",
-					"transition-[left,right,width] duration-200 ease-linear",
-					side === "left" && "inset-s-0 group-data-[collapsible=hidden]:-inset-s-(--sidebar-width)",
+					"cms:fixed cms:inset-y-0 cms:z-10 cms:hidden cms:bg-sidebar cms:inline-(--sidebar-width) cms:md:flex cms:not-has-data-[slot=sidebar-footer]:pbe-2",
+					"cms:transition-[left,right,width] cms:duration-200 cms:ease-linear",
+					side === "left" &&
+						"cms:inset-s-0 cms:group-data-[collapsible=hidden]:-inset-s-(--sidebar-width)",
 					side === "right" &&
-						"inset-e-0 group-data-[collapsible=hidden]:-inset-e-(--sidebar-width)",
+						"cms:inset-e-0 cms:group-data-[collapsible=hidden]:-inset-e-(--sidebar-width)",
 					intent === "float" &&
-						"bg-bg p-2 group-data-[collapsible=dock]:inline-[calc(--spacing(4)+2px)]",
+						"cms:bg-bg cms:p-2 cms:group-data-[collapsible=dock]:inline-[calc(--spacing(4)+2px)]",
 					intent === "inset" &&
-						"dark:bg-bg group-data-[collapsible=dock]:inline-[calc(var(--sidebar-width-dock)+(--spacing(2))+2px)]",
+						"cms:dark:bg-bg cms:group-data-[collapsible=dock]:inline-[calc(var(--sidebar-width-dock)+(--spacing(2))+2px)]",
 					intent === "default" && [
-						"group-data-[collapsible=dock]:inline-(--sidebar-width-dock)",
-						"border-sidebar-border group-data-[side=left]:border-e group-data-[side=right]:border-s",
+						"cms:group-data-[collapsible=dock]:inline-(--sidebar-width-dock)",
+						"cms:border-sidebar-border cms:group-data-[side=left]:border-e cms:group-data-[side=right]:border-s",
 					],
 					className,
 				)}
@@ -281,8 +283,8 @@ const Sidebar = ({
 					data-sidebar="default"
 					data-slot="sidebar-inner"
 					className={twJoin(
-						"flex flex-col text-sidebar-fg block-full inline-full",
-						"group-data-[intent=float]:rounded-lg group-data-[intent=float]:border group-data-[intent=float]:border-sidebar-border group-data-[intent=float]:bg-sidebar group-data-[intent=float]:shadow-xs",
+						"cms:flex cms:flex-col cms:text-sidebar-fg cms:block-full cms:inline-full",
+						"cms:group-data-[intent=float]:rounded-lg cms:group-data-[intent=float]:border cms:group-data-[intent=float]:border-sidebar-border cms:group-data-[intent=float]:bg-sidebar cms:group-data-[intent=float]:shadow-xs",
 					)}
 				>
 					{children}
@@ -299,9 +301,9 @@ const SidebarHeader = ({ className, ref, ...props }: React.ComponentProps<"div">
 			ref={ref}
 			data-slot="sidebar-header"
 			className={twMerge(
-				"flex flex-col gap-2 p-2.5 [.border-b]:border-sidebar-border",
-				"in-data-[intent=inset]:p-4",
-				state === "collapsed" ? "items-center p-2.5" : "p-4",
+				"cms:flex cms:flex-col cms:gap-2 cms:p-2.5 cms:[[class~='cms:border-b']]:border-sidebar-border",
+				"cms:in-data-[intent=inset]:p-4",
+				state === "collapsed" ? "cms:items-center cms:p-2.5" : "cms:p-4",
 				className,
 			)}
 			{...props}
@@ -313,8 +315,8 @@ const SidebarFooter = ({ className, ...props }: React.ComponentProps<"div">): Re
 	<div
 		data-slot="sidebar-footer"
 		className={twMerge([
-			"mbs-auto flex shrink-0 items-center justify-center p-4 **:data-[slot=chevron]:text-muted-fg",
-			"in-data-[intent=inset]:px-6 in-data-[intent=inset]:py-4",
+			"cms:mbs-auto cms:flex cms:shrink-0 cms:items-center cms:justify-center cms:p-4 cms:**:data-[slot=chevron]:text-muted-fg",
+			"cms:in-data-[intent=inset]:px-6 cms:in-data-[intent=inset]:py-4",
 			className,
 		])}
 		{...props}
@@ -354,8 +356,8 @@ const SidebarContent = ({ className, ...props }: React.ComponentProps<"div">): R
 			ref={ref}
 			data-slot="sidebar-content"
 			className={twMerge(
-				"flex flex-1 scroll-mbe-96 flex-col overflow-auto min-block-0 *:data-[slot=sidebar-section]:border-s-0",
-				state === "collapsed" ? "items-center" : !isAtBottom && "mask-b-from-95%",
+				"cms:flex cms:flex-1 cms:scroll-mbe-96 cms:flex-col cms:overflow-auto cms:min-block-0 cms:*:data-[slot=sidebar-section]:border-s-0",
+				state === "collapsed" ? "cms:items-center" : !isAtBottom && "cms:mask-b-from-95%",
 				className,
 			)}
 			{...props}
@@ -375,8 +377,8 @@ const SidebarSectionGroup = ({
 		<section
 			data-slot="sidebar-section-group"
 			className={twMerge(
-				"flex flex-col gap-y-0.5 inline-full min-inline-0",
-				collapsed && "items-center justify-center",
+				"cms:flex cms:flex-col cms:gap-y-0.5 cms:inline-full cms:min-inline-0",
+				collapsed && "cms:items-center cms:justify-center",
 				className,
 			)}
 			{...props}
@@ -401,8 +403,8 @@ const SidebarSection = ({ className, ...props }: SidebarSectionProps): ReactNode
 			data-slot="sidebar-section"
 			{...(hasLabel ? { role: "group", "aria-labelledby": labelId } : {})}
 			className={twMerge(
-				"col-span-full flex flex-col gap-y-0.5 min-inline-0 **:data-[slot=sidebar-section]:**:gap-y-0",
-				"p-4 in-data-[state=collapsed]:p-2",
+				"cms:col-span-full cms:flex cms:flex-col cms:gap-y-0.5 cms:min-inline-0 cms:**:data-[slot=sidebar-section]:**:gap-y-0",
+				"cms:p-4 cms:in-data-[state=collapsed]:p-2",
 				className,
 			)}
 			{...props}
@@ -410,14 +412,14 @@ const SidebarSection = ({ className, ...props }: SidebarSectionProps): ReactNode
 			{hasLabel && (
 				<div
 					id={labelId}
-					className="mbe-1 flex shrink-0 items-center rounded-md px-2 text-xs/6 text-sidebar-fg/70 ring-sidebar-ring transition-[margin,opa] duration-200 ease-linear outline-none *:[svg]:shrink-0 *:[svg]:block-4 *:[svg]:inline-4 group-data-[collapsible=dock]:-mbs-8 group-data-[collapsible=dock]:opacity-0"
+					className="cms:mbe-1 cms:flex cms:shrink-0 cms:items-center cms:rounded-md cms:px-2 cms:text-xs/6 cms:text-sidebar-fg/70 cms:ring-sidebar-ring cms:transition-[margin,opa] cms:duration-200 cms:ease-linear cms:outline-none cms:*:[svg]:shrink-0 cms:*:[svg]:block-4 cms:*:[svg]:inline-4 cms:group-data-[collapsible=dock]:-mbs-8 cms:group-data-[collapsible=dock]:opacity-0"
 				>
 					{props.label}
 				</div>
 			)}
 			<div
 				data-slot="sidebar-section-inner"
-				className="grid grid-cols-[auto_1fr] gap-y-0.5 *:data-[slot=control]:col-span-full in-data-[state=collapsed]:gap-y-1.5"
+				className="cms:grid cms:grid-cols-[auto_1fr] cms:gap-y-0.5 cms:*:data-[slot=control]:col-span-full cms:in-data-[state=collapsed]:gap-y-1.5"
 			>
 				{props.children}
 			</div>
@@ -454,26 +456,26 @@ const SidebarItem = ({
 				className,
 				(className, { isFocusVisible, isPressed, isHovered, isDisabled }) =>
 					twMerge(
-						"items-center rounded-lg p-2 text-start text-base/6 font-medium text-sidebar-fg inline-full min-inline-0 has-[a]:p-0",
-						"group/sidebar-item relative col-span-full overflow-hidden focus-visible:outline-hidden",
-						"grid grid-cols-[auto_1fr_1.5rem_0.5rem_auto] sm:text-sm/5 **:last:[svg]:ms-auto supports-[grid-template-columns:subgrid]:grid-cols-subgrid",
+						"cms:items-center cms:rounded-lg cms:p-2 cms:text-start cms:text-base/6 cms:font-medium cms:text-sidebar-fg cms:inline-full cms:min-inline-0 cms:has-[a]:p-0",
+						"cms:group/sidebar-item cms:relative cms:col-span-full cms:overflow-hidden cms:focus-visible:outline-hidden",
+						"cms:grid cms:grid-cols-[auto_1fr_1.5rem_0.5rem_auto] cms:sm:text-sm/5 cms:**:last:[svg]:ms-auto cms:supports-[grid-template-columns:subgrid]:grid-cols-subgrid",
 						// icon
-						"sm:[&_svg:not([class*='size-'])]:block-4 sm:[&_svg:not([class*='size-'])]:inline-4 **:[svg]:shrink-0 [&_svg:not([class*='size-'])]:block-5 [&_svg:not([class*='size-'])]:inline-5 [&_svg:not([class*='text-'])]:text-muted-fg",
-						"**:last:[svg]:block-5 **:last:[svg]:inline-5 sm:**:last:[svg]:block-4 sm:**:last:[svg]:inline-4",
-						"[&:has(svg+[data-slot=sidebar-label])_svg:has(+[data-slot=sidebar-label])]:me-2",
+						"cms:sm:[&_svg:not([class*='size-'])]:block-4 cms:sm:[&_svg:not([class*='size-'])]:inline-4 cms:**:[svg]:shrink-0 cms:[&_svg:not([class*='size-'])]:block-5 cms:[&_svg:not([class*='size-'])]:inline-5 cms:[&_svg:not([class*='text-'])]:text-muted-fg",
+						"cms:**:last:[svg]:block-5 cms:**:last:[svg]:inline-5 cms:sm:**:last:[svg]:block-4 cms:sm:**:last:[svg]:inline-4",
+						"cms:[&:has(svg+[data-slot=sidebar-label])_svg:has(+[data-slot=sidebar-label])]:me-2",
 
 						// avatar
-						"**:data-[slot=avatar]:[--avatar-size:--spacing(5)]",
-						"[&:has([data-slot=avatar]+[data-slot=sidebar-label])_[data-slot=avatar]:has(+[data-slot=sidebar-label])]:me-2",
-						"[--sidebar-current-bg:var(--color-sidebar-primary)] [--sidebar-current-fg:var(--color-sidebar-primary-fg)]",
+						"cms:**:data-[slot=avatar]:[--avatar-size:--spacing(5)]",
+						"cms:[&:has([data-slot=avatar]+[data-slot=sidebar-label])_[data-slot=avatar]:has(+[data-slot=sidebar-label])]:me-2",
+						"cms:[--sidebar-current-bg:var(--cms-color-sidebar-primary)] cms:[--sidebar-current-fg:var(--cms-color-sidebar-primary-fg)]",
 						isCurrent === true &&
-							"font-medium text-(--sidebar-current-fg) hover:bg-(--sidebar-current-bg) hover:text-(--sidebar-current-fg) hover:[&_svg:not([class*='text-'])]:text-(--sidebar-current-fg) [&_.text-muted-fg]:text-fg/80 [&_svg:not([class*='text-'])]:text-(--sidebar-current-fg)",
-						isFocusVisible && "inset-ring inset-ring-sidebar-ring outline-hidden",
+							"cms:font-medium cms:text-(--sidebar-current-fg) cms:hover:bg-(--sidebar-current-bg) cms:hover:text-(--sidebar-current-fg) cms:hover:[&_svg:not([class*='text-'])]:text-(--sidebar-current-fg) cms:[&_[class~='cms:text-muted-fg']]:text-fg/80 cms:[&_svg:not([class*='text-'])]:text-(--sidebar-current-fg)",
+						isFocusVisible && "cms:inset-ring cms:inset-ring-sidebar-ring cms:outline-hidden",
 						isPressed &&
-							"bg-sidebar-accent text-sidebar-accent-fg [&_svg:not([class*='text-'])]:text-sidebar-accent-fg",
+							"cms:bg-sidebar-accent cms:text-sidebar-accent-fg cms:[&_svg:not([class*='text-'])]:text-sidebar-accent-fg",
 						isHovered &&
-							"bg-sidebar-accent text-sidebar-accent-fg [&_svg:not([class*='text-'])]:text-sidebar-accent-fg",
-						isDisabled && "opacity-50",
+							"cms:bg-sidebar-accent cms:text-sidebar-accent-fg cms:[&_svg:not([class*='text-'])]:text-sidebar-accent-fg",
+						isDisabled && "cms:opacity-50",
 						className,
 					),
 			)}
@@ -490,7 +492,7 @@ const SidebarItem = ({
 		<Tooltip delay={0}>
 			{link}
 			<TooltipContent
-				className="**:data-[slot=sidebar-label-mask]:hidden **:[svg]:hidden"
+				className="cms:**:data-[slot=sidebar-label-mask]:hidden cms:**:[svg]:hidden"
 				inverse
 				placement="right"
 				arrow
@@ -509,7 +511,7 @@ function SidebarBadge({ className, ...props }: React.ComponentProps<"span">): Re
 			<span
 				aria-hidden
 				data-slot="sidebar-badge"
-				className="absolute inset-e-1 inset-bs-1 rounded-full bg-primary block-1.5 inline-1.5"
+				className="cms:absolute cms:inset-e-1 cms:inset-bs-1 cms:rounded-full cms:bg-primary cms:block-1.5 cms:inline-1.5"
 			/>
 		);
 	}
@@ -518,7 +520,7 @@ function SidebarBadge({ className, ...props }: React.ComponentProps<"span">): Re
 		<span
 			data-slot="sidebar-badge"
 			className={twMerge(
-				"absolute inset-y-1/2 inset-e-1.5 -translate-y-1/2 rounded-full bg-fg/5 px-2 text-[10px]/5.5 inset-ring-1 inset-ring-sidebar-border block-5.5 inline-auto group-hover/sidebar-item:inset-ring-muted-fg/30 group-current:inset-ring-transparent",
+				"cms:absolute cms:inset-y-1/2 cms:inset-e-1.5 cms:-translate-y-1/2 cms:rounded-full cms:bg-fg/5 cms:px-2 cms:text-[10px]/5.5 cms:inset-ring-1 cms:inset-ring-sidebar-border cms:block-5.5 cms:inline-auto cms:group-hover/sidebar-item:inset-ring-muted-fg/30 cms:group-current:inset-ring-transparent",
 				className,
 			)}
 			{...props}
@@ -534,8 +536,8 @@ const SidebarLink = ({ className, ref, ...props }: SidebarLinkProps): ReactNode 
 	<Link
 		ref={ref}
 		className={cx(
-			"col-span-full shrink-0 items-center p-2 min-inline-0 focus:outline-hidden",
-			"grid grid-cols-[auto_1fr_1.5rem_0.5rem_auto] supports-[grid-template-columns:subgrid]:grid-cols-subgrid",
+			"cms:col-span-full cms:shrink-0 cms:items-center cms:p-2 cms:min-inline-0 cms:focus:outline-hidden",
+			"cms:grid cms:grid-cols-[auto_1fr_1.5rem_0.5rem_auto] cms:supports-[grid-template-columns:subgrid]:grid-cols-subgrid",
 			className,
 		)}
 		{...props}
@@ -547,13 +549,13 @@ const SidebarInset = ({ className, ref, ...props }: React.ComponentProps<"main">
 		data-slot="sidebar-inset"
 		ref={ref}
 		className={twMerge(
-			"relative flex flex-1 flex-col bg-bg inline-full lg:min-inline-0",
-			"md:group-has-data-[intent=inset]/sidebar-root:border group-has-data-[intent=inset]/sidebar-root:border-sidebar-border group-has-data-[intent=inset]/sidebar-root:bg-muted",
-			"md:group-has-data-[intent=inset]/sidebar-root:m-2",
-			"md:group-has-data-[side=left]:group-has-data-[intent=inset]/sidebar-root:ms-0",
-			"md:group-has-data-[side=right]:group-has-data-[intent=inset]/sidebar-root:me-0",
-			"md:group-has-data-[intent=inset]/sidebar-root:rounded-2xl",
-			"md:group-has-data-[intent=inset]/sidebar-root:peer-data-[state=collapsed]:ms-2",
+			"cms:relative cms:flex cms:flex-1 cms:flex-col cms:bg-bg cms:inline-full cms:lg:min-inline-0",
+			"cms:md:group-has-data-[intent=inset]/sidebar-root:border cms:group-has-data-[intent=inset]/sidebar-root:border-sidebar-border cms:group-has-data-[intent=inset]/sidebar-root:bg-muted",
+			"cms:md:group-has-data-[intent=inset]/sidebar-root:m-2",
+			"cms:md:group-has-data-[side=left]:group-has-data-[intent=inset]/sidebar-root:ms-0",
+			"cms:md:group-has-data-[side=right]:group-has-data-[intent=inset]/sidebar-root:me-0",
+			"cms:md:group-has-data-[intent=inset]/sidebar-root:rounded-2xl",
+			"cms:md:group-has-data-[intent=inset]/sidebar-root:peer-data-[state=collapsed]:ms-2",
 			className,
 		)}
 		{...props}
@@ -570,7 +572,7 @@ const SidebarDisclosureGroup = ({
 		data-slot="sidebar-disclosure-group"
 		allowsMultipleExpanded={allowsMultipleExpanded}
 		className={cx(
-			"col-span-full flex flex-col gap-y-0.5 min-inline-0 in-data-[state=collapsed]:gap-y-1.5",
+			"cms:col-span-full cms:flex cms:flex-col cms:gap-y-0.5 cms:min-inline-0 cms:in-data-[state=collapsed]:gap-y-1.5",
 			className,
 		)}
 		{...props}
@@ -588,8 +590,8 @@ const SidebarDisclosure = ({ className, ref, ...props }: SidebarDisclosureProps)
 			ref={ref}
 			data-slot="sidebar-disclosure"
 			className={cx(
-				"col-span-full min-inline-0",
-				state === "collapsed" ? "px-2" : "px-4",
+				"cms:col-span-full cms:min-inline-0",
+				state === "collapsed" ? "cms:px-2" : "cms:px-4",
 				className,
 			)}
 			{...props}
@@ -616,17 +618,17 @@ const SidebarDisclosureTrigger = ({
 					className,
 					(className, { isPressed, isFocusVisible, isHovered, isDisabled }) =>
 						twMerge(
-							"flex items-center rounded-lg text-start text-base/6 font-medium text-sidebar-fg inline-full min-inline-0",
-							"group/sidebar-disclosure-trigger relative col-span-full overflow-hidden focus-visible:outline-hidden",
-							"**:[svg]:shrink-0 **:[svg]:text-muted-fg **:[svg]:block-5 **:[svg]:inline-5 sm:**:[svg]:block-4 sm:**:[svg]:inline-4",
-							"**:last:[svg]:block-5 **:last:[svg]:inline-5 sm:**:last:[svg]:block-4 sm:**:last:[svg]:inline-4",
-							"**:data-[slot=avatar]:block-6 **:data-[slot=avatar]:inline-6 sm:**:data-[slot=avatar]:block-5 sm:**:data-[slot=avatar]:inline-5",
-							"col-span-full gap-3 p-2 **:last:[svg]:ms-auto **:data-[slot=chevron]:text-muted-fg sm:gap-2 sm:text-sm/5",
+							"cms:flex cms:items-center cms:rounded-lg cms:text-start cms:text-base/6 cms:font-medium cms:text-sidebar-fg cms:inline-full cms:min-inline-0",
+							"cms:group/sidebar-disclosure-trigger cms:relative cms:col-span-full cms:overflow-hidden cms:focus-visible:outline-hidden",
+							"cms:**:[svg]:shrink-0 cms:**:[svg]:text-muted-fg cms:**:[svg]:block-5 cms:**:[svg]:inline-5 cms:sm:**:[svg]:block-4 cms:sm:**:[svg]:inline-4",
+							"cms:**:last:[svg]:block-5 cms:**:last:[svg]:inline-5 cms:sm:**:last:[svg]:block-4 cms:sm:**:last:[svg]:inline-4",
+							"cms:**:data-[slot=avatar]:block-6 cms:**:data-[slot=avatar]:inline-6 cms:sm:**:data-[slot=avatar]:block-5 cms:sm:**:data-[slot=avatar]:inline-5",
+							"cms:col-span-full cms:gap-3 cms:p-2 cms:**:last:[svg]:ms-auto cms:**:data-[slot=chevron]:text-muted-fg cms:sm:gap-2 cms:sm:text-sm/5",
 
-							isFocusVisible && "inset-ring inset-ring-ring/70",
+							isFocusVisible && "cms:inset-ring cms:inset-ring-ring/70",
 							(isPressed || isHovered) &&
-								"bg-sidebar-accent text-sidebar-accent-fg **:last:[svg]:text-sidebar-accent-fg **:data-[slot=chevron]:text-sidebar-accent-fg **:[svg]:text-sidebar-accent-fg",
-							isDisabled && "opacity-50",
+								"cms:bg-sidebar-accent cms:text-sidebar-accent-fg cms:**:last:[svg]:text-sidebar-accent-fg cms:**:data-[slot=chevron]:text-sidebar-accent-fg cms:**:[svg]:text-sidebar-accent-fg",
+							isDisabled && "cms:opacity-50",
 							className,
 						),
 				)}
@@ -638,7 +640,7 @@ const SidebarDisclosureTrigger = ({
 						{state !== "collapsed" && (
 							<ChevronDownIcon
 								data-slot="chevron"
-								className="z-10 ms-auto transition-transform duration-200 block-3.5 inline-3.5 group-aria-expanded/sidebar-disclosure-trigger:rotate-180"
+								className="cms:z-10 cms:ms-auto cms:transition-transform cms:duration-200 cms:block-3.5 cms:inline-3.5 cms:group-aria-expanded/sidebar-disclosure-trigger:rotate-180"
 							/>
 						)}
 					</>
@@ -652,14 +654,14 @@ const SidebarDisclosurePanel = ({ className, ...props }: DisclosurePanelProps): 
 	<DisclosurePanel
 		data-slot="sidebar-disclosure-panel"
 		className={cx(
-			"overflow-clip transition-[height] duration-200 block-(--disclosure-panel-height)",
+			"cms:overflow-clip cms:transition-[height] cms:duration-200 cms:block-(--disclosure-panel-height)",
 			className,
 		)}
 		{...props}
 	>
 		<div
 			data-slot="sidebar-disclosure-panel-content"
-			className="col-span-full grid grid-cols-[auto_1fr] gap-y-0.5 in-data-[state=collapsed]:gap-y-1.5"
+			className="cms:col-span-full cms:grid cms:grid-cols-[auto_1fr] cms:gap-y-0.5 cms:in-data-[state=collapsed]:gap-y-1.5"
 		>
 			{props.children}
 		</div>
@@ -671,7 +673,7 @@ const SidebarSeparator = ({ className, ...props }: SidebarSeparatorProps): React
 		data-slot="sidebar-separator"
 		orientation="horizontal"
 		className={twMerge(
-			"mx-auto border-0 bg-sidebar-border block-px inline-[calc(var(--sidebar-width)-(--spacing(10)))] forced-colors:bg-[ButtonBorder]",
+			"cms:mx-auto cms:border-0 cms:bg-sidebar-border cms:block-px cms:inline-[calc(var(--sidebar-width)-(--spacing(10)))] cms:forced-colors:bg-[ButtonBorder]",
 			className,
 		)}
 		{...props}
@@ -691,7 +693,7 @@ const SidebarTrigger = ({
 			data-slot="sidebar-trigger"
 			intent={props.intent ?? "plain"}
 			size={props.size ?? "sq-sm"}
-			className={cx("shrink-0", className)}
+			className={cx("cms:shrink-0", className)}
 			onPress={(event) => {
 				onPress?.(event);
 				toggleSidebar();
@@ -701,7 +703,7 @@ const SidebarTrigger = ({
 			{children ?? (
 				<>
 					<svg
-						className="block-4 inline-4"
+						className="cms:block-4 cms:inline-4"
 						xmlns="http://www.w3.org/2000/svg"
 						viewBox="0 0 16 16"
 						width={16}
@@ -710,7 +712,7 @@ const SidebarTrigger = ({
 					>
 						<path d="M13.25 2.5c.69 0 1.25.56 1.25 1.25v8.5c0 .69-.56 1.25-1.25 1.25H7.5V15h5.75A2.75 2.75 0 0 0 16 12.25v-8.5A2.75 2.75 0 0 0 13.25 1H7.5v1.5zM5.75 1a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-3A2.75 2.75 0 0 1 0 12.25v-8.5A2.75 2.75 0 0 1 2.75 1z" />
 					</svg>
-					<span className="sr-only">Toggle Sidebar</span>
+					<span className="cms:sr-only">Toggle Sidebar</span>
 				</>
 			)}
 		</Button>
@@ -730,11 +732,11 @@ const SidebarRail = ({ className, ref, ...props }: React.ComponentProps<"button"
 				tabIndex={-1}
 				onClick={toggleSidebar}
 				className={twMerge(
-					"absolute inset-y-0 z-20 hidden -translate-x-1/2 outline-hidden transition-all ease-linear inline-4 after:absolute after:inset-y-0 after:inset-s-1/2 after:inline-0.5 hover:after:bg-transparent sm:flex group-data-[side=left]:-inset-e-4 group-data-[side=right]:inset-s-0",
-					"in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
-					"[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
-					"group-data-[collapsible=hidden]:translate-x-0 group-data-[collapsible=hidden]:after:inset-s-full group-data-[collapsible=hidden]:hover:bg-sidebar-accent",
-					"[[data-side=left][data-collapsible=hidden]_&]:-inset-e-2 [[data-side=right][data-collapsible=hidden]_&]:-inset-s-2",
+					"cms:absolute cms:inset-y-0 cms:z-20 cms:hidden cms:-translate-x-1/2 cms:outline-hidden cms:transition-all cms:ease-linear cms:inline-4 cms:after:absolute cms:after:inset-y-0 cms:after:inset-s-1/2 cms:after:inline-0.5 cms:hover:after:bg-transparent cms:sm:flex cms:group-data-[side=left]:-inset-e-4 cms:group-data-[side=right]:inset-s-0",
+					"cms:in-data-[side=left]:cursor-w-resize cms:in-data-[side=right]:cursor-e-resize",
+					"cms:[[data-side=left][data-state=collapsed]_&]:cursor-e-resize cms:[[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
+					"cms:group-data-[collapsible=hidden]:translate-x-0 cms:group-data-[collapsible=hidden]:after:inset-s-full cms:group-data-[collapsible=hidden]:hover:bg-sidebar-accent",
+					"cms:[[data-side=left][data-collapsible=hidden]_&]:-inset-e-2 cms:[[data-side=right][data-collapsible=hidden]_&]:-inset-s-2",
 					className,
 				)}
 				{...props}
@@ -752,7 +754,7 @@ function SidebarLabel({ className, ref, ...props }: React.ComponentProps<"span">
 				data-slot="sidebar-label"
 				tabIndex={-1}
 				ref={ref}
-				className={twMerge("col-start-2 truncate pe-6 outline-hidden", className)}
+				className={twMerge("cms:col-start-2 cms:truncate cms:pe-6 cms:outline-hidden", className)}
 				{...props}
 			/>
 		);
@@ -768,8 +770,9 @@ const SidebarNav = ({ isSticky = false, className, ...props }: SidebarNavProps):
 	<nav
 		data-slot="sidebar-nav"
 		className={twMerge(
-			"isolate flex items-center justify-between gap-x-2 px-(--container-padding,--spacing(4)) py-2.5 text-navbar-fg sm:justify-start sm:px-(--gutter,--spacing(4)) md:inline-full",
-			isSticky && "static inset-bs-0 z-40 group-has-data-[intent=default]/sidebar-root:sticky",
+			"cms:isolate cms:flex cms:items-center cms:justify-between cms:gap-x-2 cms:px-(--container-padding,--spacing(4)) cms:py-2.5 cms:text-navbar-fg cms:sm:justify-start cms:sm:px-(--gutter,--spacing(4)) cms:md:inline-full",
+			isSticky &&
+				"cms:static cms:inset-bs-0 cms:z-40 cms:group-has-data-[intent=default]/sidebar-root:sticky",
 			className,
 		)}
 		{...props}
@@ -786,11 +789,12 @@ const SidebarMenuTrigger = ({
 }: SidebarMenuTriggerProps): ReactNode => (
 	<ButtonPrimitive
 		className={cx(
-			!alwaysVisible && "text-muted-fg opacity-0 hover:text-fg pressed:text-fg pressed:opacity-100",
-			"absolute inset-e-0 flex items-center justify-end pe-2.5 outline-hidden block-full inline-[calc(var(--sidebar-width)-90%)]",
-			"sm:[&_svg:not([class*='size-'])]:block-4 sm:[&_svg:not([class*='size-'])]:inline-4 pressed:[&_svg:not([class*='text-'])]:text-fg **:[svg]:shrink-0 [&_svg:not([class*='size-'])]:block-5 [&_svg:not([class*='size-'])]:inline-5",
-			"group/sidebar-item:pressed:opacity-100 group-hover/sidebar-item:opacity-100 group-focus-visible/sidebar-item:opacity-100",
-			"group/tree-item:pressed:opacity-100 group-hover/tree-item:opacity-100 group-focus-visible/tree-item:opacity-100",
+			!alwaysVisible &&
+				"cms:text-muted-fg cms:opacity-0 cms:hover:text-fg cms:pressed:text-fg cms:pressed:opacity-100",
+			"cms:absolute cms:inset-e-0 cms:flex cms:items-center cms:justify-end cms:pe-2.5 cms:outline-hidden cms:block-full cms:inline-[calc(var(--sidebar-width)-90%)]",
+			"cms:sm:[&_svg:not([class*='size-'])]:block-4 cms:sm:[&_svg:not([class*='size-'])]:inline-4 cms:pressed:[&_svg:not([class*='text-'])]:text-fg cms:**:[svg]:shrink-0 cms:[&_svg:not([class*='size-'])]:block-5 cms:[&_svg:not([class*='size-'])]:inline-5",
+			"group/sidebar-item:pressed:opacity-100 cms:group-hover/sidebar-item:opacity-100 cms:group-focus-visible/sidebar-item:opacity-100",
+			"group/tree-item:pressed:opacity-100 cms:group-hover/tree-item:opacity-100 cms:group-focus-visible/tree-item:opacity-100",
 			className,
 		)}
 		{...props}
@@ -802,7 +806,7 @@ function SidebarTree<T extends object>({ className, ...props }: SidebarTreeProps
 	return (
 		<NavigationTree
 			className={cx(
-				"col-span-full flex cursor-default flex-col gap-y-0.5 p-4 outline-hidden forced-color-adjust-none inline-full min-inline-0 in-data-[state=collapsed]:p-2",
+				"cms:col-span-full cms:flex cms:cursor-default cms:flex-col cms:gap-y-0.5 cms:p-4 cms:outline-hidden cms:forced-color-adjust-none cms:inline-full cms:min-inline-0 cms:in-data-[state=collapsed]:p-2",
 				className,
 			)}
 			{...props}
@@ -817,8 +821,8 @@ function SidebarTreeItem<T extends object>({
 	return (
 		<NavigationTreeItem
 			className={cx(
-				"shrink-0 cursor-default outline-hidden select-none min-inline-0",
-				"href" in props && "cursor-pointer",
+				"cms:shrink-0 cms:cursor-default cms:outline-hidden cms:select-none cms:min-inline-0",
+				"href" in props && "cms:cursor-pointer",
 				className,
 			)}
 			{...props}
@@ -841,29 +845,29 @@ function SidebarTreeContent({
 			{(values) => (
 				<div
 					data-slot="sidebar-item-content"
-					className="relative flex items-center inline-full min-inline-0"
+					className="cms:relative cms:flex cms:items-center cms:inline-full cms:min-inline-0"
 				>
 					<div
 						aria-hidden
-						className="shrink-0"
+						className="cms:shrink-0"
 						style={{
 							width: `calc((var(--tree-item-level) - 1) * 1.25rem)`,
 						}}
 					/>
 					<div
 						className={twMerge(
-							"group/tree-item flex flex-1 items-center gap-x-2 rounded-lg p-2 text-base/6 font-medium text-sidebar-fg min-inline-0 sm:text-sm/5",
-							"sm:[&_svg:not([class*='size-'])]:block-4 sm:[&_svg:not([class*='size-'])]:inline-4 **:[svg]:-mx-0.5 **:[svg]:shrink-0 [&_svg:not([class*='size-'])]:block-5 [&_svg:not([class*='size-'])]:inline-5 [&_svg:not([class*='text-'])]:text-muted-fg",
-							"hover:bg-sidebar-accent hover:text-sidebar-accent-fg hover:[&_svg:not([class*='text-'])]:text-sidebar-accent-fg",
-							"[--sidebar-current-bg:var(--color-sidebar-primary)] [--sidebar-current-fg:var(--color-sidebar-primary-fg)]",
-							values.isFocusVisible && "inset-ring inset-ring-sidebar-ring",
+							"cms:group/tree-item cms:flex cms:flex-1 cms:items-center cms:gap-x-2 cms:rounded-lg cms:p-2 cms:text-base/6 cms:font-medium cms:text-sidebar-fg cms:min-inline-0 cms:sm:text-sm/5",
+							"cms:sm:[&_svg:not([class*='size-'])]:block-4 cms:sm:[&_svg:not([class*='size-'])]:inline-4 cms:**:[svg]:-mx-0.5 cms:**:[svg]:shrink-0 cms:[&_svg:not([class*='size-'])]:block-5 cms:[&_svg:not([class*='size-'])]:inline-5 cms:[&_svg:not([class*='text-'])]:text-muted-fg",
+							"cms:hover:bg-sidebar-accent cms:hover:text-sidebar-accent-fg cms:hover:[&_svg:not([class*='text-'])]:text-sidebar-accent-fg",
+							"cms:[--sidebar-current-bg:var(--cms-color-sidebar-primary)] cms:[--sidebar-current-fg:var(--cms-color-sidebar-primary-fg)]",
+							values.isFocusVisible && "cms:inset-ring cms:inset-ring-sidebar-ring",
 							values.isPressed &&
-								"bg-sidebar-accent text-sidebar-accent-fg [&_svg:not([class*='text-'])]:text-sidebar-accent-fg",
+								"cms:bg-sidebar-accent cms:text-sidebar-accent-fg cms:[&_svg:not([class*='text-'])]:text-sidebar-accent-fg",
 							(values.isCurrent || isCurrent === true) &&
-								"font-medium text-(--sidebar-current-fg) hover:bg-(--sidebar-current-bg) hover:text-(--sidebar-current-fg) hover:[&_svg:not([class*='text-'])]:text-(--sidebar-current-fg) [&_.text-muted-fg]:text-fg/80 [&_svg:not([class*='text-'])]:text-(--sidebar-current-fg)",
+								"cms:font-medium cms:text-(--sidebar-current-fg) cms:hover:bg-(--sidebar-current-bg) cms:hover:text-(--sidebar-current-fg) cms:hover:[&_svg:not([class*='text-'])]:text-(--sidebar-current-fg) cms:[&_[class~='cms:text-muted-fg']]:text-fg/80 cms:[&_svg:not([class*='text-'])]:text-(--sidebar-current-fg)",
 							values.isCurrentAncestor &&
-								"text-sidebar-accent-fg [&_svg:not([class*='text-'])]:text-sidebar-accent-fg",
-							values.isDisabled && "opacity-50",
+								"cms:text-sidebar-accent-fg cms:[&_svg:not([class*='text-'])]:text-sidebar-accent-fg",
+							values.isDisabled && "cms:opacity-50",
 							className,
 						)}
 					>
@@ -890,7 +894,7 @@ function SidebarTreeLink({ className, ...props }: SidebarTreeLinkProps): ReactNo
 		<Link
 			data-slot="sidebar-tree-link"
 			className={cx(
-				"flex flex-1 items-center gap-x-2 outline-hidden min-inline-0 focus-visible:outline-hidden",
+				"cms:flex cms:flex-1 cms:items-center cms:gap-x-2 cms:outline-hidden cms:min-inline-0 cms:focus-visible:outline-hidden",
 				className,
 			)}
 			{...props}
@@ -908,7 +912,7 @@ function SidebarTreeLabel({ className, ...props }: React.ComponentProps<"span">)
 	return (
 		<span
 			data-slot="sidebar-label"
-			className={twMerge("col-start-2 truncate pe-6 outline-hidden", className)}
+			className={twMerge("cms:col-start-2 cms:truncate cms:pe-6 cms:outline-hidden", className)}
 			{...props}
 		/>
 	);

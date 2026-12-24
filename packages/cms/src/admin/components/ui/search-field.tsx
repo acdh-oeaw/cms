@@ -17,7 +17,7 @@ export function SearchField({ className, ...props }: SearchFieldProps): ReactNod
 		<SearchFieldPrimitive
 			data-slot="control"
 			aria-label={props["aria-label"] ?? "Search"}
-			className={cx(fieldStyles({ className: "group/search-field" }), className)}
+			className={cx(fieldStyles({ className: "cms:group/search-field" }), className)}
 			{...props}
 		/>
 	);
@@ -25,16 +25,16 @@ export function SearchField({ className, ...props }: SearchFieldProps): ReactNod
 
 export function SearchInput(props: InputProps): ReactNode {
 	return (
-		<InputGroup className="[--input-gutter-end:--spacing(8)]">
-			<SearchIcon data-slot="icon" className="in-disabled:opacity-50" />
+		<InputGroup className="cms:[--input-gutter-end:--spacing(8)]">
+			<SearchIcon data-slot="icon" className="cms:in-disabled:opacity-50" />
 			<Input {...props} />
 			<Button
 				className={twJoin(
-					"touch-target grid place-content-center text-muted-fg group-empty/search-field:invisible hover:text-fg pressed:text-fg",
-					"px-3 py-2 sm:px-2.5 sm:py-1.5 sm:text-sm/5",
+					"cms:touch-target cms:grid cms:place-content-center cms:text-muted-fg cms:group-empty/search-field:invisible cms:hover:text-fg cms:pressed:text-fg",
+					"cms:px-3 cms:py-2 cms:sm:px-2.5 cms:sm:py-1.5 cms:sm:text-sm/5",
 				)}
 			>
-				<XIcon className="block-5 inline-5 sm:block-4 sm:inline-4" />
+				<XIcon className="cms:block-5 cms:inline-5 cms:sm:block-4 cms:sm:inline-4" />
 			</Button>
 		</InputGroup>
 	);

@@ -15,10 +15,10 @@ export function Link({ className, ref, ...props }: LinkProps): ReactNode {
 		<LinkPrimitive
 			ref={ref}
 			className={cx(
-				"font-medium text-(--text)",
-				"outline-0 outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring forced-colors:outline-[Highlight]",
-				"disabled:cursor-default disabled:opacity-50 forced-colors:disabled:text-[GrayText]",
-				"href" in props && "cursor-pointer",
+				"cms:font-medium cms:text-(--text)",
+				"cms:outline-0 cms:outline-offset-2 cms:focus-visible:outline-2 cms:focus-visible:outline-ring cms:forced-colors:outline-[Highlight]",
+				"cms:disabled:cursor-default cms:disabled:opacity-50 cms:forced-colors:disabled:text-[GrayText]",
+				"href" in props && "cms:cursor-pointer",
 				className,
 			)}
 			{...props}

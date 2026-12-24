@@ -27,9 +27,9 @@ export function FieldLabel(props: {
 
 	return (
 		<>
-			<Label id={labelId} elementType={elementType} className="font-medium">
+			<Label id={labelId} elementType={elementType} className="cms:font-medium">
 				{label}
-				{isOptional && <span className="font-normal text-muted-fg"> (optional)</span>}
+				{isOptional && <span className="cms:font-normal cms:text-muted-fg"> (optional)</span>}
 			</Label>
 			{description != null && <Description id={descriptionId}>{description}</Description>}
 		</>

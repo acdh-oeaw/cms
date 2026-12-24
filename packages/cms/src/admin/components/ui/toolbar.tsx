@@ -6,8 +6,8 @@ import {
 	Toolbar as ToolbarPrimitive,
 	type ToolbarProps as ToolbarPrimitiveProps,
 } from "react-aria-components/Toolbar";
-import { twMerge } from "tailwind-merge";
 
+import { twMerge } from "./class-names.ts";
 import { cx } from "./primitive.ts";
 import { Separator } from "./separator.tsx";
 import { Toggle, type ToggleProps } from "./toggle.tsx";
@@ -33,11 +33,11 @@ const Toolbar = ({
 			{...props}
 			className={composeRenderProps(className, (className, { orientation }) =>
 				twMerge(
-					"group inline-flex scrollbar-none flex-row gap-1.5 bg-overlay p-1.5 inset-ring inset-ring-border [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
-					isCircle === true ? "rounded-full" : "rounded-lg",
+					"cms:group cms:inline-flex cms:scrollbar-none cms:flex-row cms:gap-1.5 cms:bg-overlay cms:p-1.5 cms:inset-ring cms:inset-ring-border cms:[-ms-overflow-style:none] cms:[&::-webkit-scrollbar]:hidden",
+					isCircle === true ? "cms:rounded-full" : "cms:rounded-lg",
 					orientation === "horizontal"
-						? "scrollbar-none flex-row items-center [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-						: "flex-col items-start",
+						? "cms:scrollbar-none cms:flex-row cms:items-center cms:[-ms-overflow-style:none] cms:[&::-webkit-scrollbar]:hidden"
+						: "cms:flex-col cms:items-start",
 					className,
 				),
 			)}
@@ -52,7 +52,7 @@ const ToolbarGroup = ({ isDisabled, className, ...props }: ToolbarGroupProps): R
 	<ToolbarGroupContext value={{ isDisabled }}>
 		<Group
 			className={cx(
-				"flex gap-1.5 group-orientation-horizontal:items-center group-orientation-vertical:flex-col group-orientation-vertical:items-start",
+				"cms:flex cms:gap-1.5 cms:group-orientation-horizontal:items-center cms:group-orientation-vertical:flex-col cms:group-orientation-vertical:items-start",
 				className,
 			)}
 			{...props}
@@ -84,7 +84,7 @@ const ToolbarItem = ({
 			ref={ref}
 			data-slot="toolbar-item"
 			className={cx(
-				effectiveIsCircle ? "rounded-full" : "rounded-[calc(var(--radius-lg)-1px)]",
+				effectiveIsCircle ? "cms:rounded-full" : "cms:rounded-[calc(var(--cms-radius-lg)-1px)]",
 				className,
 			)}
 			isDisabled={effectiveIsDisabled}
@@ -100,7 +100,7 @@ const ToolbarSeparator = ({ className, ...props }: ToolbarSeparatorProps): React
 		<Separator
 			orientation={reverseOrientation}
 			className={twMerge(
-				reverseOrientation === "vertical" ? "mx-0.5 block-6" : "my-0.5 inline-8",
+				reverseOrientation === "vertical" ? "cms:mx-0.5 cms:block-6" : "cms:my-0.5 cms:inline-8",
 				className,
 			)}
 			{...props}

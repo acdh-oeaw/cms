@@ -39,7 +39,9 @@ export function LanguageMenu(props: {
 			>
 				<Globe aria-hidden={true} />
 				{label}
-				{hasOtherIssues && <AlertCircle aria-hidden={true} className="text-danger-subtle-fg!" />}
+				{hasOtherIssues && (
+					<AlertCircle aria-hidden={true} className="cms:text-danger-subtle-fg!" />
+				)}
 				<ChevronDown aria-hidden={true} />
 			</MenuTrigger>
 			<MenuContent

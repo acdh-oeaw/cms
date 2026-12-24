@@ -8,7 +8,9 @@ Changes made when copying them:
 
 - imports use relative paths with file extensions
 - icons come from `lucide-react` instead of `@heroicons/react`
-- `twMerge` from `tailwind-merge` replaces the `cn` package
+- `twMerge` based on `tailwind-merge` replaces the `cn` package
+- all classes start with `cms:`, and `twMerge` and `tv` are imported from `class-names.ts`, which knows this prefix. In
+  class names, custom properties of the theme have it too, e.g. `var(--cms-color-fg)`
 - formatted with oxfmt, and linted with oxlint like the rest of the project - e.g. explicit return types, explicit
   conditionals, and logical instead of physical Tailwind classes
 - broken class names in upstream fixed, e.g. truncated arbitrary values in `tree.tsx` and `keyboard.tsx`

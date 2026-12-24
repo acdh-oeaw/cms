@@ -11,16 +11,16 @@ import {
 } from "react-aria-components/ListBox";
 import { Separator, type SeparatorProps } from "react-aria-components/Separator";
 import { Text, type TextProps } from "react-aria-components/Text";
-import { twJoin, twMerge } from "tailwind-merge";
-import { tv } from "tailwind-variants";
+import { twJoin } from "tailwind-merge";
 
+import { tv, twMerge } from "./class-names.ts";
 import { Keyboard } from "./keyboard.tsx";
 
 const dropdownSectionStyles = tv({
 	slots: {
-		section: "col-span-full grid grid-cols-[auto_1fr]",
+		section: "cms:col-span-full cms:grid cms:grid-cols-[auto_1fr]",
 		header:
-			"col-span-full px-3 py-2 text-sm/6 font-medium text-muted-fg sm:px-2.5 sm:py-1.5 sm:text-xs/3",
+			"cms:col-span-full cms:px-3 cms:py-2 cms:text-sm/6 cms:font-medium cms:text-muted-fg cms:sm:px-2.5 cms:sm:py-1.5 cms:sm:text-xs/3",
 	},
 });
 
@@ -42,65 +42,69 @@ const DropdownSection = <T extends object>({
 );
 
 const DropdownLabel = ({ className, ...props }: TextProps): ReactNode => (
-	<Text slot="label" className={twMerge("col-start-2 [&:has(+svg)]:pe-6", className)} {...props} />
+	<Text
+		slot="label"
+		className={twMerge("cms:col-start-2 cms:[&:has(+svg)]:pe-6", className)}
+		{...props}
+	/>
 );
 
 const dropdownItemStyles = tv({
 	base: [
-		"[--me-icon:--spacing(2.5)] min-inline-0 sm:[--me-icon:--spacing(2)]",
-		"col-span-full grid grid-cols-[auto_1fr_1.5rem_0.5rem_auto] px-3 py-2 sm:px-2.5 sm:py-1.5 supports-[grid-template-columns:subgrid]:grid-cols-subgrid",
-		"not-has-[[slot=description]]:items-center",
-		"group relative cursor-default rounded-[calc(var(--radius-lg)-(--spacing(1)))] outline-0 select-none",
+		"cms:[--me-icon:--spacing(2.5)] cms:min-inline-0 cms:sm:[--me-icon:--spacing(2)]",
+		"cms:col-span-full cms:grid cms:grid-cols-[auto_1fr_1.5rem_0.5rem_auto] cms:px-3 cms:py-2 cms:sm:px-2.5 cms:sm:py-1.5 cms:supports-[grid-template-columns:subgrid]:grid-cols-subgrid",
+		"cms:not-has-[[slot=description]]:items-center",
+		"cms:group cms:relative cms:cursor-default cms:rounded-[calc(var(--cms-radius-lg)-(--spacing(1)))] cms:outline-0 cms:select-none",
 		// text
-		"text-base/6 text-fg sm:text-sm/6 forced-colors:text-[CanvasText]",
+		"cms:text-base/6 cms:text-fg cms:sm:text-sm/6 cms:forced-colors:text-[CanvasText]",
 		// avatar
-		"*:data-[slot=avatar]:me-(--me-icon) *:data-[slot=avatar]:[--avatar-size:--spacing(5)] *:data-[slot=avatar]:*:me-(--me-icon) sm:*:data-[slot=avatar]:[--avatar-size:--spacing(4)] has-[[slot=description]]:*:data-[slot=avatar]:row-span-2",
+		"cms:*:data-[slot=avatar]:me-(--me-icon) cms:*:data-[slot=avatar]:[--avatar-size:--spacing(5)] cms:*:data-[slot=avatar]:*:me-(--me-icon) cms:sm:*:data-[slot=avatar]:[--avatar-size:--spacing(4)] cms:has-[[slot=description]]:*:data-[slot=avatar]:row-span-2",
 		// icon
-		"*:[svg]:shrink-0 *:[svg:not([data-slot='check-indicator'])]:col-start-1 *:[svg:not([data-slot='check-indicator'])]:row-start-1 *:[svg:not([data-slot='check-indicator'])]:-ms-0.5 *:[svg:not([data-slot='check-indicator'])]:me-(--me-icon) [&_svg:not([class*='text-'])]:text-muted-fg",
-		"sm:not-has-[[slot=description]]:*:[svg]:block-4 sm:not-has-[[slot=description]]:*:[svg]:inline-4 not-has-[[slot=description]]:*:[svg]:block-5 not-has-[[slot=description]]:*:[svg]:inline-5",
-		"sm:has-[[slot=description]]:[&_svg:not([class*='w-'])]:inline-4 has-[[slot=description]]:*:[svg]:block-lh has-[[slot=description]]:[&_svg:not([class*='w-'])]:inline-5",
-		"[&>[slot=label]+svg:not([data-slot='check-indicator'])]:absolute [&>[slot=label]+svg:not([data-slot='check-indicator'])]:inset-e-0 [&>[slot=label]+svg:not([data-slot='check-indicator'])]:inset-bs-1",
-		"selected:[&>svg:not([data-slot='check-indicator']):has(+svg:not([data-slot='check-indicator']))]:absolute selected:[&>svg:not([data-slot='check-indicator']):has(+svg:not([data-slot='check-indicator']))]:inset-e-0 selected:[&>svg:not([data-slot='check-indicator']):has(+svg:not([data-slot='check-indicator']))]:inset-bs-1",
-		"selected:[&>svg:not([data-slot='check-indicator']):has(+[data-slot=avatar])]:absolute selected:[&>svg:not([data-slot='check-indicator']):has(+[data-slot=avatar])]:inset-e-0 selected:[&>svg:not([data-slot='check-indicator']):has(+[data-slot=avatar])]:inset-bs-1",
-		"selected:[&>[data-slot=avatar]+[slot=label]]:me-6 selected:[&>[data-slot=avatar]+svg:not([data-slot='check-indicator'])+[slot=label]]:me-6 selected:[&>svg:not([data-slot='check-indicator'])+[data-slot=avatar]+[slot=label]]:me-6 selected:[&>svg:not([data-slot='check-indicator'])+[slot=label]]:me-6",
+		"cms:*:[svg]:shrink-0 cms:*:[svg:not([data-slot='check-indicator'])]:col-start-1 cms:*:[svg:not([data-slot='check-indicator'])]:row-start-1 cms:*:[svg:not([data-slot='check-indicator'])]:-ms-0.5 cms:*:[svg:not([data-slot='check-indicator'])]:me-(--me-icon) cms:[&_svg:not([class*='text-'])]:text-muted-fg",
+		"cms:sm:not-has-[[slot=description]]:*:[svg]:block-4 cms:sm:not-has-[[slot=description]]:*:[svg]:inline-4 cms:not-has-[[slot=description]]:*:[svg]:block-5 cms:not-has-[[slot=description]]:*:[svg]:inline-5",
+		"cms:sm:has-[[slot=description]]:[&_svg:not([class*='w-'])]:inline-4 cms:has-[[slot=description]]:*:[svg]:block-lh cms:has-[[slot=description]]:[&_svg:not([class*='w-'])]:inline-5",
+		"cms:[&>[slot=label]+svg:not([data-slot='check-indicator'])]:absolute cms:[&>[slot=label]+svg:not([data-slot='check-indicator'])]:inset-e-0 cms:[&>[slot=label]+svg:not([data-slot='check-indicator'])]:inset-bs-1",
+		"cms:selected:[&>svg:not([data-slot='check-indicator']):has(+svg:not([data-slot='check-indicator']))]:absolute cms:selected:[&>svg:not([data-slot='check-indicator']):has(+svg:not([data-slot='check-indicator']))]:inset-e-0 cms:selected:[&>svg:not([data-slot='check-indicator']):has(+svg:not([data-slot='check-indicator']))]:inset-bs-1",
+		"cms:selected:[&>svg:not([data-slot='check-indicator']):has(+[data-slot=avatar])]:absolute cms:selected:[&>svg:not([data-slot='check-indicator']):has(+[data-slot=avatar])]:inset-e-0 cms:selected:[&>svg:not([data-slot='check-indicator']):has(+[data-slot=avatar])]:inset-bs-1",
+		"cms:selected:[&>[data-slot=avatar]+[slot=label]]:me-6 cms:selected:[&>[data-slot=avatar]+svg:not([data-slot='check-indicator'])+[slot=label]]:me-6 cms:selected:[&>svg:not([data-slot='check-indicator'])+[data-slot=avatar]+[slot=label]]:me-6 cms:selected:[&>svg:not([data-slot='check-indicator'])+[slot=label]]:me-6",
 		// keyboard
-		"*:data-[slot=keyboard]:inset-e-3",
+		"cms:*:data-[slot=keyboard]:inset-e-3",
 		// force color adjust
-		"forced-color-adjust-none forced-colors:focus:bg-[Highlight] forced-colors:focus:text-[HighlightText] forced-colors:focus:*:[svg]:text-[HighlightText]",
+		"cms:forced-color-adjust-none cms:forced-colors:focus:bg-[Highlight] cms:forced-colors:focus:text-[HighlightText] cms:forced-colors:focus:*:[svg]:text-[HighlightText]",
 	],
 	variants: {
 		intent: {
 			danger: [
-				"text-danger-subtle-fg focus:text-danger-subtle-fg [&_svg:not([class*='text-'])]:text-danger-subtle-fg/70",
-				"*:[[slot=description]]:text-danger-subtle-fg/80 focus:*:[[slot=description]]:text-danger-subtle-fg focus:*:[[slot=label]]:text-danger-subtle-fg",
-				"focus:bg-danger-subtle focus:text-danger-subtle-fg focus:[&_svg:not([class*='text-'])]:text-danger-subtle-fg forced-colors:focus:text-[Mark]",
-				"*:data-[slot=keyboard]:text-danger-subtle-fg/70 focus:*:data-[slot=keyboard]:text-danger-subtle-fg",
+				"cms:text-danger-subtle-fg cms:focus:text-danger-subtle-fg cms:[&_svg:not([class*='text-'])]:text-danger-subtle-fg/70",
+				"cms:*:[[slot=description]]:text-danger-subtle-fg/80 cms:focus:*:[[slot=description]]:text-danger-subtle-fg cms:focus:*:[[slot=label]]:text-danger-subtle-fg",
+				"cms:focus:bg-danger-subtle cms:focus:text-danger-subtle-fg cms:focus:[&_svg:not([class*='text-'])]:text-danger-subtle-fg cms:forced-colors:focus:text-[Mark]",
+				"cms:*:data-[slot=keyboard]:text-danger-subtle-fg/70 cms:focus:*:data-[slot=keyboard]:text-danger-subtle-fg",
 			],
 			warning: [
-				"text-warning-subtle-fg focus:text-warning-subtle-fg [&_svg:not([class*='text-'])]:text-warning-subtle-fg/70",
-				"*:[[slot=description]]:text-warning-subtle-fg/80 focus:*:[[slot=description]]:text-warning-subtle-fg focus:*:[[slot=label]]:text-warning-subtle-fg",
-				"focus:bg-warning-subtle focus:text-warning-subtle-fg focus:[&_svg:not([class*='text-'])]:text-warning-subtle-fg",
-				"*:data-[slot=keyboard]:text-warning-subtle-fg/70 focus:*:data-[slot=keyboard]:text-warning-subtle-fg",
+				"cms:text-warning-subtle-fg cms:focus:text-warning-subtle-fg cms:[&_svg:not([class*='text-'])]:text-warning-subtle-fg/70",
+				"cms:*:[[slot=description]]:text-warning-subtle-fg/80 cms:focus:*:[[slot=description]]:text-warning-subtle-fg cms:focus:*:[[slot=label]]:text-warning-subtle-fg",
+				"cms:focus:bg-warning-subtle cms:focus:text-warning-subtle-fg cms:focus:[&_svg:not([class*='text-'])]:text-warning-subtle-fg",
+				"cms:*:data-[slot=keyboard]:text-warning-subtle-fg/70 cms:focus:*:data-[slot=keyboard]:text-warning-subtle-fg",
 			],
 		},
 		isDisabled: {
-			true: "opacity-50 forced-colors:text-[GrayText]",
+			true: "cms:opacity-50 cms:forced-colors:text-[GrayText]",
 		},
 		isSelected: {
-			true: "[&_svg:not([class*='text-'])]:text-accent-fg",
+			true: "cms:[&_svg:not([class*='text-'])]:text-accent-fg",
 		},
 		isFocused: {
 			true: [
-				"*:data-[slot=keyboard]:text-accent-fg [&_svg:not([class*='text-'])]:text-accent-fg",
-				"bg-accent text-accent-fg forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]",
-				"*:[[slot=description]]:text-accent-fg *:[[slot=label]]:text-accent-fg [&_.text-muted-fg]:text-accent-fg/80",
+				"cms:*:data-[slot=keyboard]:text-accent-fg cms:[&_svg:not([class*='text-'])]:text-accent-fg",
+				"cms:bg-accent cms:text-accent-fg cms:forced-colors:bg-[Highlight] cms:forced-colors:text-[HighlightText]",
+				"cms:*:[[slot=description]]:text-accent-fg cms:*:[[slot=label]]:text-accent-fg cms:[&_[class~='cms:text-muted-fg']]:text-accent-fg/80",
 			],
 		},
 		isHovered: {
 			true: [
-				"*:data-[slot=keyboard]:text-accent-fg [&_svg:not([class*='text-'])]:text-accent-fg",
-				"bg-accent text-accent-fg forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]",
-				"*:[[slot=description]]:text-accent-fg *:[[slot=label]]:text-accent-fg [&_.text-muted-fg]:text-accent-fg/80",
+				"cms:*:data-[slot=keyboard]:text-accent-fg cms:[&_svg:not([class*='text-'])]:text-accent-fg",
+				"cms:bg-accent cms:text-accent-fg cms:forced-colors:bg-[Highlight] cms:forced-colors:text-[HighlightText]",
+				"cms:*:[[slot=description]]:text-accent-fg cms:*:[[slot=label]]:text-accent-fg cms:[&_[class~='cms:text-muted-fg']]:text-accent-fg/80",
 			],
 		},
 	},
@@ -125,9 +129,9 @@ const DropdownItem = ({ className, children, intent, ...props }: DropdownItemPro
 					{isSelected && (
 						<CheckIcon
 							className={twJoin(
-								"-ms-0.5 me-1.5 shrink-0 block-lh inline-4",
-								"group-has-[svg:not([data-slot='check-indicator'])]:absolute group-has-[svg:not([data-slot='check-indicator'])]:inset-e-0.5 group-has-[svg:not([data-slot='check-indicator'])]:inset-bs-1/2 group-has-[svg:not([data-slot='check-indicator'])]:-translate-y-1/2",
-								"group-has-data-[slot=avatar]:absolute group-has-data-[slot=avatar]:inset-e-0.5 group-has-data-[slot=avatar]:inset-bs-1/2 group-has-data-[slot=avatar]:-translate-y-1/2",
+								"cms:-ms-0.5 cms:me-1.5 cms:shrink-0 cms:block-lh cms:inline-4",
+								"cms:group-has-[svg:not([data-slot='check-indicator'])]:absolute cms:group-has-[svg:not([data-slot='check-indicator'])]:inset-e-0.5 cms:group-has-[svg:not([data-slot='check-indicator'])]:inset-bs-1/2 cms:group-has-[svg:not([data-slot='check-indicator'])]:-translate-y-1/2",
+								"cms:group-has-data-[slot=avatar]:absolute cms:group-has-data-[slot=avatar]:inset-e-0.5 cms:group-has-data-[slot=avatar]:inset-bs-1/2 cms:group-has-data-[slot=avatar]:-translate-y-1/2",
 							)}
 							data-slot="check-indicator"
 						/>
@@ -142,7 +146,7 @@ const DropdownItem = ({ className, children, intent, ...props }: DropdownItemPro
 const DropdownDescription = ({ className, ...props }: TextProps): ReactNode => (
 	<Text
 		slot="description"
-		className={twMerge("col-start-2 text-sm font-normal text-muted-fg", className)}
+		className={twMerge("cms:col-start-2 cms:text-sm cms:font-normal cms:text-muted-fg", className)}
 		{...props}
 	/>
 );
@@ -153,7 +157,7 @@ const DropdownSeparator = ({
 }: Omit<SeparatorProps, "orientation">): ReactNode => (
 	<Separator
 		orientation="horizontal"
-		className={twMerge("col-span-full -mx-1 bg-fg/10 block-px", className)}
+		className={twMerge("cms:col-span-full cms:-mx-1 cms:bg-fg/10 cms:block-px", className)}
 		{...props}
 	/>
 );
@@ -164,7 +168,7 @@ const DropdownKeyboard = ({
 }: React.ComponentProps<typeof Keyboard>): ReactNode => (
 	<Keyboard
 		className={twMerge(
-			"absolute inset-e-2 ps-2 group-hover:text-primary-fg group-focus:text-primary-fg",
+			"cms:absolute cms:inset-e-2 cms:ps-2 cms:group-hover:text-primary-fg cms:group-focus:text-primary-fg",
 			className,
 		)}
 		{...props}

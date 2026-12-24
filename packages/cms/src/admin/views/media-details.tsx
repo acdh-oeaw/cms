@@ -26,42 +26,42 @@ export function MediaDetails(props: MediaDetailsProps): ReactNode {
 	const hasDimensions = width != null && height != null;
 
 	return (
-		<Card className="mb-8 flex-col gap-6 px-6 sm:flex-row">
+		<Card className="cms:mb-8 cms:flex-col cms:gap-6 cms:px-6 cms:sm:flex-row">
 			{imageUrl != null ? (
 				<img
 					src={imageUrl}
 					alt=""
 					{...(hasDimensions ? { width, height } : {})}
-					className={`max-h-80 w-full rounded-md bg-muted object-contain sm:w-80 ${hasDimensions ? "" : "h-80"}`}
+					className={`cms:max-h-80 cms:w-full cms:rounded-md cms:bg-muted cms:object-contain cms:sm:w-80 ${hasDimensions ? "" : "cms:h-80"}`}
 				/>
 			) : (
-				<span className="flex h-40 w-full items-center justify-center rounded-md bg-muted text-muted-fg uppercase sm:w-80">
+				<span className="cms:flex cms:h-40 cms:w-full cms:items-center cms:justify-center cms:rounded-md cms:bg-muted cms:text-muted-fg cms:uppercase cms:sm:w-80">
 					{contentType.split("/")[1]}
 				</span>
 			)}
-			<div className="flex min-w-0 flex-col gap-4">
+			<div className="cms:flex cms:min-w-0 cms:flex-col cms:gap-4">
 				<a
 					href={fileUrl}
 					target="_blank"
 					rel="noreferrer"
-					className={buttonStyles({ intent: "outline", size: "sm", className: "w-fit" })}
+					className={buttonStyles({ intent: "outline", size: "sm", className: "cms:w-fit" })}
 				>
 					<ExternalLink aria-hidden="true" />
 					Open original file
 				</a>
-				<section aria-labelledby="usages-heading" className="flex flex-col gap-2">
+				<section aria-labelledby="usages-heading" className="cms:flex cms:flex-col cms:gap-2">
 					<Heading level={3} id="usages-heading">
 						Used in
 					</Heading>
 					{usages.length === 0 ? (
 						<Text>Not used anywhere yet - it can be deleted.</Text>
 					) : (
-						<ul className="flex flex-col gap-1 text-sm/6" role="list">
+						<ul className="cms:flex cms:flex-col cms:gap-1 cms:text-sm/6" role="list">
 							{usages.map((usage) => {
 								return (
 									<li
 										key={`${usage.href}-${String(usage.isDraft)}`}
-										className="flex flex-wrap items-center gap-2"
+										className="cms:flex cms:flex-wrap cms:items-center cms:gap-2"
 									>
 										<TextLink href={usage.href}>{usage.label}</TextLink>
 										{usage.isDraft && <Badge intent="secondary">Draft</Badge>}

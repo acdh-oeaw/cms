@@ -116,15 +116,18 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 	return (
 		<NodeViewWrapper
 			data-selected={selected}
-			className="not-prose my-4 rounded-lg border border-border bg-muted/50 p-4 data-[selected=true]:border-primary data-[selected=true]:ring-3 data-[selected=true]:ring-ring/20"
+			className="not-prose cms:my-4 cms:rounded-lg cms:border cms:border-border cms:bg-muted/50 cms:p-4 cms:data-[selected=true]:border-primary cms:data-[selected=true]:ring-3 cms:data-[selected=true]:ring-ring/20"
 		>
 			<div contentEditable={false} suppressContentEditableWarning={true}>
-				<div className="mbe-4 flex items-center justify-between gap-2">
+				<div className="cms:mbe-4 cms:flex cms:items-center cms:justify-between cms:gap-2">
 					<span
 						data-drag-handle=""
-						className="flex cursor-grab items-center gap-1.5 text-sm/6 font-medium text-fg"
+						className="cms:flex cms:cursor-grab cms:items-center cms:gap-1.5 cms:text-sm/6 cms:font-medium cms:text-fg"
 					>
-						<GripVertical aria-hidden={true} className="text-muted-fg block-4 inline-4" />
+						<GripVertical
+							aria-hidden={true}
+							className="cms:text-muted-fg cms:block-4 cms:inline-4"
+						/>
 						{block.label}
 					</span>
 					<Button
@@ -258,7 +261,7 @@ function EditorToolbar(props: { editor: Editor; field: RichTextField; label: str
 	return (
 		<Toolbar
 			aria-label={`${label} formatting`}
-			className="sticky inset-bs-[calc(--spacing(14)+var(--entry-header-block-size,0px))] z-10 flex flex-wrap gap-1 rounded-none border-be border-border bg-bg bg-linear-to-b from-muted/50 to-muted/50 p-1 inset-ring-0 inline-full md:inset-bs-(--entry-header-block-size,0px)"
+			className="cms:sticky cms:inset-bs-[calc(--spacing(14)+var(--entry-header-block-size,0px))] cms:z-10 cms:flex cms:flex-wrap cms:gap-1 cms:rounded-none cms:border-be cms:border-border cms:bg-bg cms:bg-linear-to-b cms:from-muted/50 cms:to-muted/50 cms:p-1 cms:inset-ring-0 cms:inline-full cms:md:inset-bs-(--entry-header-block-size,0px)"
 		>
 			{nodes.has("heading") && (
 				<Select
@@ -269,9 +272,9 @@ function EditorToolbar(props: { editor: Editor; field: RichTextField; label: str
 						const level = Number(String(style).replace("heading-", "")) as 1 | 2 | 3 | 4 | 5 | 6;
 						(style === "paragraph" ? chain.setParagraph() : chain.setHeading({ level })).run();
 					}}
-					className="inline-36"
+					className="cms:inline-36"
 				>
-					<SelectTrigger className="bg-bg py-1 sm:py-[calc(--spacing(1)-1px)]" />
+					<SelectTrigger className="cms:bg-bg cms:py-1 cms:sm:py-[calc(--spacing(1)-1px)]" />
 					<SelectContent items={textStyles}>
 						{(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
 					</SelectContent>
@@ -403,7 +406,7 @@ function LinkButton(props: { editor: Editor; isActive: boolean }): ReactNode {
 			<PopoverContent placement="bottom start">
 				<Dialog aria-label="Link">
 					<Form
-						className="flex flex-col gap-4 p-4 inline-80 max-inline-full"
+						className="cms:flex cms:flex-col cms:gap-4 cms:p-4 cms:inline-80 cms:max-inline-full"
 						onSubmit={(event) => {
 							event.preventDefault();
 							const url = href.trim();
@@ -441,7 +444,7 @@ function LinkButton(props: { editor: Editor; isActive: boolean }): ReactNode {
 							<Input placeholder="https://" />
 							<FieldError>{error}</FieldError>
 						</TextField>
-						<div className="flex justify-end gap-2">
+						<div className="cms:flex cms:justify-end cms:gap-2">
 							{isActive && (
 								<Button
 									intent="plain"
@@ -485,7 +488,7 @@ export function RichTextEditor(props: {
 			attributes: {
 				"aria-labelledby": labelId,
 				...(errors.length > 0 ? { "aria-invalid": "true", "aria-describedby": errorId } : {}),
-				class: "prose max-w-none min-h-48 px-4 py-3 outline-none",
+				class: "cms:prose cms:max-w-none cms:min-h-48 cms:px-4 cms:py-3 cms:outline-none",
 			},
 		},
 		onUpdate({ editor }) {
@@ -494,7 +497,7 @@ export function RichTextEditor(props: {
 	});
 
 	return (
-		<div className="flex flex-col gap-1">
+		<div className="cms:flex cms:flex-col cms:gap-1">
 			<FieldLabel
 				label={field.label}
 				description={field.description}
@@ -503,13 +506,13 @@ export function RichTextEditor(props: {
 				elementType="span"
 			/>
 			<div
-				className={`mbs-1 overflow-clip rounded-lg border transition has-[.ProseMirror-focused]:border-ring/70 has-[.ProseMirror-focused]:ring-3 has-[.ProseMirror-focused]:ring-ring/20 ${errors.length > 0 ? "border-danger-subtle-fg/70" : "border-input"}`}
+				className={`cms:mbs-1 cms:overflow-clip cms:rounded-lg cms:border cms:transition cms:has-[.ProseMirror-focused]:border-ring/70 cms:has-[.ProseMirror-focused]:ring-3 cms:has-[.ProseMirror-focused]:ring-ring/20 ${errors.length > 0 ? "cms:border-danger-subtle-fg/70" : "cms:border-input"}`}
 			>
 				<EditorToolbar editor={editor} field={field} label={field.label} />
 				<EditorContent editor={editor} />
 			</div>
 			{errors.length > 0 && (
-				<Text id={errorId} className="mbs-1 text-danger-subtle-fg">
+				<Text id={errorId} className="cms:mbs-1 cms:text-danger-subtle-fg">
 					{errors.join(" ")}
 				</Text>
 			)}

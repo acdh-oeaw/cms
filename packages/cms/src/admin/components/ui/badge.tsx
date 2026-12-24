@@ -1,32 +1,34 @@
 import type { ReactNode } from "react";
-import { tv } from "tailwind-variants";
+
+import { tv } from "./class-names.ts";
 
 export const badgeStyles = tv({
 	base: [
-		"inline-flex items-center gap-x-1.5 py-px text-xs/5 font-medium forced-colors:outline",
-		"border border-(--badge-border,transparent) bg-(--badge-bg) text-(--badge-fg)",
-		"group-hover:bg-(--badge-overlay) group-focus:bg-(--badge-overlay)",
-		"*:data-[slot=icon]:shrink-0 *:data-[slot=icon]:block-3 *:data-[slot=icon]:inline-3",
-		"duration-200",
+		"cms:inline-flex cms:items-center cms:gap-x-1.5 cms:py-px cms:text-xs/5 cms:font-medium cms:forced-colors:outline",
+		"cms:border cms:border-(--badge-border,transparent) cms:bg-(--badge-bg) cms:text-(--badge-fg)",
+		"cms:group-hover:bg-(--badge-overlay) cms:group-focus:bg-(--badge-overlay)",
+		"cms:*:data-[slot=icon]:shrink-0 cms:*:data-[slot=icon]:block-3 cms:*:data-[slot=icon]:inline-3",
+		"cms:duration-200",
 	],
 	variants: {
 		intent: {
 			primary:
-				"[--badge-bg:var(--color-primary-subtle)] [--badge-fg:var(--color-primary-subtle-fg)] [--badge-overlay:var(--color-primary)]/20",
+				"cms:[--badge-bg:var(--cms-color-primary-subtle)] cms:[--badge-fg:var(--cms-color-primary-subtle-fg)] cms:[--badge-overlay:var(--cms-color-primary)]/20",
 			secondary:
-				"[--badge-bg:var(--color-secondary)] [--badge-fg:var(--color-secondary-fg)] [--badge-overlay:var(--color-muted-fg)]/25",
+				"cms:[--badge-bg:var(--cms-color-secondary)] cms:[--badge-fg:var(--cms-color-secondary-fg)] cms:[--badge-overlay:var(--cms-color-muted-fg)]/25",
 			success:
-				"[--badge-bg:var(--color-success-subtle)] [--badge-fg:var(--color-success-subtle-fg)] [--badge-overlay:var(--color-success)]/20",
-			info: "[--badge-bg:var(--color-info-subtle)] [--badge-fg:var(--color-info-subtle-fg)] [--badge-overlay:var(--color-info)]/20",
+				"cms:[--badge-bg:var(--cms-color-success-subtle)] cms:[--badge-fg:var(--cms-color-success-subtle-fg)] cms:[--badge-overlay:var(--cms-color-success)]/20",
+			info: "cms:[--badge-bg:var(--cms-color-info-subtle)] cms:[--badge-fg:var(--cms-color-info-subtle-fg)] cms:[--badge-overlay:var(--cms-color-info)]/20",
 			warning:
-				"[--badge-bg:var(--color-warning-subtle)] [--badge-fg:var(--color-warning-subtle-fg)] [--badge-overlay:var(--color-warning)]/20",
+				"cms:[--badge-bg:var(--cms-color-warning-subtle)] cms:[--badge-fg:var(--cms-color-warning-subtle-fg)] cms:[--badge-overlay:var(--cms-color-warning)]/20",
 			danger:
-				"[--badge-bg:var(--color-danger-subtle)] [--badge-fg:var(--color-danger-subtle-fg)] [--badge-overlay:var(--color-danger)]/20",
-			outline: "[--badge-border:var(--color-border)] [--badge-overlay:var(--color-secondary)]/20",
+				"cms:[--badge-bg:var(--cms-color-danger-subtle)] cms:[--badge-fg:var(--cms-color-danger-subtle-fg)] cms:[--badge-overlay:var(--cms-color-danger)]/20",
+			outline:
+				"cms:[--badge-border:var(--cms-color-border)] cms:[--badge-overlay:var(--cms-color-secondary)]/20",
 		},
 		isCircle: {
-			true: "rounded-full px-[calc(--spacing(2)-1px)]",
-			false: "rounded-sm px-[calc(--spacing(1.5)-1px)]",
+			true: "cms:rounded-full cms:px-[calc(--spacing(2)-1px)]",
+			false: "cms:rounded-sm cms:px-[calc(--spacing(1.5)-1px)]",
 		},
 	},
 	defaultVariants: {

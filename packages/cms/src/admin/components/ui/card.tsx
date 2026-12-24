@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
-import { twMerge } from "tailwind-merge";
+
+import { twMerge } from "./class-names.ts";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>): ReactNode {
 	return (
 		<div
 			data-slot="card"
 			className={twMerge(
-				"group/card flex flex-col gap-(--gutter) rounded-lg border bg-card py-(--gutter) text-card-fg shadow-xs [--gutter:--spacing(6)] **:data-[slot=table-header]:bg-muted/50 **:[table]:overflow-hidden has-[table]:overflow-hidden has-[table]:**:data-[slot=card-footer]:pbs-0 has-[table]:not-has-data-[slot=card-footer]:pbe-0",
+				"cms:group/card cms:flex cms:flex-col cms:gap-(--gutter) cms:rounded-lg cms:border cms:bg-card cms:py-(--gutter) cms:text-card-fg cms:shadow-xs cms:[--gutter:--spacing(6)] cms:**:data-[slot=table-header]:bg-muted/50 cms:**:[table]:overflow-hidden cms:has-[table]:overflow-hidden cms:has-[table]:**:data-[slot=card-footer]:pbs-0 cms:has-[table]:not-has-data-[slot=card-footer]:pbe-0",
 				className,
 			)}
 			{...props}
@@ -30,7 +31,7 @@ export function CardHeader({
 		<div
 			data-slot="card-header"
 			className={twMerge(
-				"grid auto-rows-min grid-rows-[auto_auto] items-start gap-1 px-(--gutter) has-data-[slot=card-action]:grid-cols-[1fr_auto]",
+				"cms:grid cms:auto-rows-min cms:grid-rows-[auto_auto] cms:items-start cms:gap-1 cms:px-(--gutter) cms:has-data-[slot=card-action]:grid-cols-[1fr_auto]",
 				className,
 			)}
 			{...props}
@@ -52,7 +53,10 @@ export function CardTitle({ className, ...props }: React.ComponentProps<"div">):
 	return (
 		<div
 			data-slot="card-title"
-			className={twMerge("font-display text-base/6 font-semibold text-balance", className)}
+			className={twMerge(
+				"cms:font-display cms:text-base/6 cms:font-semibold cms:text-balance",
+				className,
+			)}
 			{...props}
 		/>
 	);
@@ -66,7 +70,10 @@ export function CardDescription({
 		<div
 			{...props}
 			data-slot="card-description"
-			className={twMerge("row-start-2 text-sm/6 text-pretty text-muted-fg", className)}
+			className={twMerge(
+				"cms:row-start-2 cms:text-sm/6 cms:text-pretty cms:text-muted-fg",
+				className,
+			)}
 			{...props}
 		/>
 	);
@@ -80,7 +87,7 @@ export function CardAction({
 		<div
 			data-slot="card-action"
 			className={twMerge(
-				"col-start-2 row-span-2 row-start-1 self-start justify-self-end",
+				"cms:col-start-2 cms:row-span-2 cms:row-start-1 cms:self-start cms:justify-self-end",
 				className,
 			)}
 			{...props}
@@ -95,7 +102,7 @@ export function CardContent({
 	return (
 		<div
 			data-slot="card-content"
-			className={twMerge("px-(--gutter) has-[table]:border-bs", className)}
+			className={twMerge("cms:px-(--gutter) cms:has-[table]:border-bs", className)}
 			{...props}
 		/>
 	);
@@ -109,7 +116,7 @@ export function CardFooter({
 		<div
 			data-slot="card-footer"
 			className={twMerge(
-				"flex items-center px-(--gutter) group-has-[table]/card:pbs-(--gutter) [.border-t]:pbs-6",
+				"cms:flex cms:items-center cms:px-(--gutter) cms:group-has-[table]/card:pbs-(--gutter) cms:[[class~='cms:border-t']]:pbs-6",
 				className,
 			)}
 			{...props}

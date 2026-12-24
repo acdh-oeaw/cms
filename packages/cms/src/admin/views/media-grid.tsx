@@ -11,30 +11,35 @@ export function MediaGrid(props: MediaGridProps): ReactNode {
 	const { media } = props;
 
 	return media.length === 0 ? (
-		<p className="mt-8 text-sm text-muted-fg">No files uploaded yet.</p>
+		<p className="cms:mt-8 cms:text-sm cms:text-muted-fg">No files uploaded yet.</p>
 	) : (
-		<ul className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5" role="list">
+		<ul
+			className="cms:mt-8 cms:grid cms:grid-cols-2 cms:gap-4 cms:sm:grid-cols-3 cms:lg:grid-cols-5"
+			role="list"
+		>
 			{media.map((item) => {
 				return (
 					<li key={item.id}>
 						<a
 							href={`/admin/media/${item.id}`}
-							className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2 text-xs shadow-xs transition hover:border-input hover:bg-muted"
+							className="cms:flex cms:flex-col cms:gap-2 cms:rounded-lg cms:border cms:border-border cms:bg-card cms:p-2 cms:text-xs cms:shadow-xs cms:transition cms:hover:border-input cms:hover:bg-muted"
 						>
 							{item.thumbnailUrl != null ? (
 								<img
 									src={item.thumbnailUrl}
 									alt=""
 									loading="lazy"
-									className="aspect-square w-full rounded-md bg-muted object-contain"
+									className="cms:aspect-square cms:w-full cms:rounded-md cms:bg-muted cms:object-contain"
 								/>
 							) : (
-								<span className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-md bg-muted text-muted-fg uppercase">
-									<FileText aria-hidden="true" className="size-6" />
+								<span className="cms:flex cms:aspect-square cms:w-full cms:flex-col cms:items-center cms:justify-center cms:gap-1 cms:rounded-md cms:bg-muted cms:text-muted-fg cms:uppercase">
+									<FileText aria-hidden="true" className="cms:size-6" />
 									{item.contentType?.split("/")[1] ?? "file"}
 								</span>
 							)}
-							<span className="truncate px-1 pb-1 font-medium text-fg">{item.label}</span>
+							<span className="cms:truncate cms:px-1 cms:pb-1 cms:font-medium cms:text-fg">
+								{item.label}
+							</span>
 						</a>
 					</li>
 				);
