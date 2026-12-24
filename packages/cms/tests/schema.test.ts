@@ -12,6 +12,7 @@ import {
 	forEachField,
 	optional,
 } from "../src/schema/index.ts";
+import { hasRichTextContent } from "../src/schema/rich-text.ts";
 
 describe("fields", () => {
 	test("text trims, and applies additional validation", () => {
@@ -124,6 +125,42 @@ describe("rich text", () => {
 
 	test("the default value is valid", () => {
 		expect(v.is(field.schema, field.defaultValue())).toBe(true);
+	});
+
+	test("applies additional validation", () => {
+		const field = fields.richText({
+			label: "Content",
+			nodes: ["bulletList", "horizontalRule"],
+			blocks: { figure: block({ label: "Figure", fields: {} }) },
+			validation: [v.check(hasRichTextContent, "Must not be empty.")],
+		});
+		const text = { type: "text", text: "x" };
+		const list = (...content: Array<object>) => {
+			return { type: "bulletList", content: [{ type: "listItem", content }] };
+		};
+
+		for (const value of [
+			doc(paragraph(text)),
+			doc(paragraph(), list(paragraph(text))),
+			doc({ type: "figure", attrs: {} }),
+		]) {
+			expect(v.is(field.schema, value)).toBe(true);
+		}
+
+		for (const value of [
+			field.defaultValue(),
+			doc(),
+			doc(paragraph({ type: "text", text: " " }, { type: "hardBreak" })),
+			doc(list(paragraph()), { type: "horizontalRule" }),
+		]) {
+			const result = v.safeParse(field.schema, value);
+
+			expect(result.issues?.map((issue) => issue.message)).toEqual(["Must not be empty."]);
+		}
+
+		/** The structure is still validated. */
+		expect(v.is(field.schema, doc({ type: "blockquote", content: [paragraph(text)] }))).toBe(false);
+		expect(v.is(optional(field).schema, undefined)).toBe(true);
 	});
 
 	test("rejects nodes and marks which are not enabled", () => {

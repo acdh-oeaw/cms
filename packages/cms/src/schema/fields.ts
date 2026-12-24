@@ -72,7 +72,7 @@ export function withLocales<TFields extends Fields>(
 	) as unknown as TFields;
 }
 
-interface FieldParams<TValue> {
+export interface FieldParams<TValue> {
 	label: string;
 	description?: string;
 	/** Additional valibot actions, e.g. `v.maxLength(300)`, applied after the field's own validation. */

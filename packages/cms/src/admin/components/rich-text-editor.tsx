@@ -1,4 +1,4 @@
-import { type Extensions, type JSONContent, Node } from "@tiptap/core";
+import { type Extensions, type JSONContent, Node, createDocument } from "@tiptap/core";
 import { Subscript as SubscriptExtension } from "@tiptap/extension-subscript";
 import { Superscript as SuperscriptExtension } from "@tiptap/extension-superscript";
 import {
@@ -33,7 +33,7 @@ import {
 	Underline,
 	Undo2,
 } from "lucide-react";
-import { type ReactNode, use, useId, useMemo, useState } from "react";
+import { type ReactNode, use, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Form } from "react-aria-components/Form";
 
 import { groupIssues, validate } from "./data.ts";
@@ -50,7 +50,13 @@ import { TextField } from "./ui/text-field.tsx";
 import { Text } from "./ui/text.tsx";
 import { Toolbar, ToolbarGroup, ToolbarItem, ToolbarSeparator } from "./ui/toolbar.tsx";
 import type { Block } from "../../schema/fields.ts";
-import { type RichTextField, type RichTextMarkType, isSafeHref } from "../../schema/rich-text.ts";
+import {
+	type RichTextDocument,
+	type RichTextField,
+	type RichTextMarkType,
+	hasRichTextContent,
+	isSafeHref,
+} from "../../schema/rich-text.ts";
 
 /**
  * Custom blocks are atom nodes - not editable as rich text - whose attributes hold the block's field values, edited
@@ -145,7 +151,13 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 						path={[]}
 						value={node.attrs}
 						onChange={(attrs) => {
-							updateAttributes(attrs as Record<string, unknown>);
+							/** Attributes are merged, so cleared optional fields, which are left out of the value, must be reset. */
+							const cleared = Object.keys(block.fields).map((name) => [name, undefined]);
+
+							updateAttributes({
+								...Object.fromEntries(cleared),
+								...(attrs as Record<string, unknown>),
+							});
 						}}
 					/>
 				</FormContext>
@@ -409,6 +421,8 @@ function LinkButton(props: { editor: Editor; isActive: boolean }): ReactNode {
 						className="cms:flex cms:flex-col cms:gap-4 cms:p-4 cms:inline-80 cms:max-inline-full"
 						onSubmit={(event) => {
 							event.preventDefault();
+							/** React events bubble through portals, so this would also submit the form of the entry, i.e. save it. */
+							event.stopPropagation();
 							const url = href.trim();
 
 							if (!isSafeHref(url)) {
@@ -477,12 +491,14 @@ export function RichTextEditor(props: {
 	const { field, value, onChange, errors } = props;
 	const labelId = useId();
 	const errorId = useId();
+	/** The value last read from, or reported by, the editor. */
+	const currentValue = useRef(value);
 
 	const editor = useEditor({
 		/** Editors are only rendered in the browser, but tiptap assumes otherwise when it detects next.js. */
 		immediatelyRender: true,
 		extensions: useMemo(() => createExtensions(field), [field]),
-		/** Read once: the editor owns the document afterwards, and reports changes via `onUpdate`. */
+		/** The editor owns the document afterwards, and reports changes via `onUpdate`. See below for other changes. */
 		content: value as JSONContent,
 		editorProps: {
 			attributes: {
@@ -492,9 +508,37 @@ export function RichTextEditor(props: {
 			},
 		},
 		onUpdate({ editor }) {
-			onChange(editor.getJSON());
+			const document = editor.getJSON() as RichTextDocument;
+
+			const next = field.optional === true && !hasRichTextContent(document) ? undefined : document;
+
+			currentValue.current = next;
+			onChange(next);
 		},
 	});
+
+	/**
+	 * The value can also change from outside, e.g. in a block of another editor, when a change is undone there. This is
+	 * not a step in the history of this editor, and not reported back, which would discard what can be redone.
+	 */
+	useEffect(() => {
+		if (value === currentValue.current) {
+			return;
+		}
+
+		currentValue.current = value;
+
+		const content = (value ?? null) as JSONContent | null;
+
+		/** Keeps the selection when only the object is a different one. */
+		if (!createDocument(content, editor.schema).eq(editor.state.doc)) {
+			editor
+				.chain()
+				.setMeta("addToHistory", false)
+				.setContent(content, { emitUpdate: false })
+				.run();
+		}
+	}, [editor, value]);
 
 	return (
 		<div className="cms:flex cms:flex-col cms:gap-1">

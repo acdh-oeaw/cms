@@ -95,6 +95,28 @@ letting editors change it. All fields take a `label`, and a `description`. `vali
 For links which editors enter, add `v.check(isSafeHref)`, with `isSafeHref` from `@acdh-oeaw/cms/schema`, to a `text`
 field: it allows relative URLs, but not `javascript:`.
 
+A `richText` field may be empty, unless you add a check with `hasRichTextContent` from `@acdh-oeaw/cms/schema`:
+
+```ts
+content: fields.richText({
+	label: "Content",
+	validation: [v.check(hasRichTextContent, "Must not be empty.")],
+}),
+```
+
+Like every change to the schema, this also applies to existing content: entries with an empty text can then not be read,
+so fill these in first.
+
+For blocks with formatted text, e.g. a callout with links, add a `richText` field to the block. Its value is passed to the
+component of the block, which renders it with `RichText`:
+
+```ts
+const callout = block({
+	label: "Callout",
+	fields: { text: fields.richText({ label: "Text", marks: ["bold", "link"] }) },
+});
+```
+
 Use `InferEntry` for the types of props:
 
 ```ts
