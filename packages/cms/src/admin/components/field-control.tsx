@@ -4,7 +4,7 @@ import {
 	parseAbsoluteToLocal,
 	parseDate,
 } from "@internationalized/date";
-import { AlertCircle, ChevronDown, Plus } from "lucide-react";
+import { AlertCircle, ChevronDown, Copy, Globe, Plus } from "lucide-react";
 import { type ReactNode, createContext, use, useId, useState } from "react";
 
 import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "./data.ts";
@@ -65,6 +65,11 @@ export interface FormContextValue {
 		onSelectLocale: (locale: string) => void;
 		/** What the entry is translated to. */
 		entryLocales: ReadonlyArray<string>;
+		getValue: (path: Path) => unknown;
+		/** Replaces the value at `path`, after asking for confirmation if there is one. */
+		onCopyField: (params: { path: Path; source: Path; field: Field; sourceLabel: string }) => void;
+		/** How often a field was copied, by dot path: remounts it, since the rich text editor owns its content. */
+		copies: Readonly<Record<string, number>>;
 	};
 }
 
@@ -370,16 +375,18 @@ export function FieldsControl(props: {
 }): ReactNode {
 	const { fields, path, value, onChange } = props;
 	const data = value != null && typeof value === "object" ? (value as Record<string, unknown>) : {};
+	const { translation } = use(FormContext);
+	const isTranslated =
+		translation != null && path.at(-2) === "translations" && path.at(-1) === translation.locale;
 
 	return (
 		<div className="flex flex-col gap-6">
-			{Object.entries(fields).map(([name, field]) => (
-				<FieldControl
-					key={name}
-					field={field}
-					path={[...path, name]}
-					value={data[name]}
-					onChange={(fieldValue) => {
+			{Object.entries(fields).map(([name, field]) => {
+				const controlProps: FieldControlProps = {
+					field,
+					path: [...path, name],
+					value: data[name],
+					onChange(fieldValue) {
 						const next = { ...data };
 
 						if (fieldValue === undefined) {
@@ -390,9 +397,83 @@ export function FieldsControl(props: {
 						}
 
 						onChange(next);
-					}}
-				/>
-			))}
+					},
+				};
+
+				return isTranslated ? (
+					<TranslatedFieldControl key={name} {...controlProps} />
+				) : (
+					<FieldControl key={name} {...controlProps} />
+				);
+			})}
+		</div>
+	);
+}
+
+/** Whether nothing was entered yet, e.g. in a rich text field. */
+export function isEmptyValue(field: Field, value: unknown): boolean {
+	return (
+		value == null || value === "" || JSON.stringify(value) === JSON.stringify(field.defaultValue())
+	);
+}
+
+/** Tells the language of a translated field, and copies its value from another one. */
+function TranslatedFieldControl(props: FieldControlProps): ReactNode {
+	const { field, path } = props;
+	const { translation } = use(FormContext);
+
+	if (translation == null) {
+		return <FieldControl {...props} />;
+	}
+
+	const { locales, locale, copies, getValue, onCopyField } = translation;
+	const { label } = locales[locale]!;
+	const sources = Object.keys(locales).flatMap((name) => {
+		const source = [...path.slice(0, -2), name, path.at(-1)!];
+
+		return name !== locale && !isEmptyValue(field, getValue(source))
+			? [{ id: name, label: locales[name]!.label, source }]
+			: [];
+	});
+
+	return (
+		<div className="relative">
+			<FieldControl key={copies[toDotPath(path)] ?? 0} {...props} />
+			<div className="absolute inset-e-0 -inset-bs-1">
+				{sources.length === 0 || field.readOnly === true ? (
+					<span className="flex items-center gap-1.5 px-2 text-xs/7 text-muted-fg">
+						<Globe aria-hidden={true} className="block-3 inline-3" />
+						{label}
+					</span>
+				) : (
+					<Menu>
+						<MenuTrigger
+							aria-label={`${field.label} in ${label}: copy from another language`}
+							className={buttonStyles({ intent: "plain", size: "xs" })}
+						>
+							<Globe aria-hidden={true} />
+							{label}
+							<ChevronDown aria-hidden={true} />
+						</MenuTrigger>
+						<MenuContent
+							placement="bottom end"
+							items={sources}
+							onAction={(key) => {
+								const item = sources.find(({ id }) => id === key)!;
+
+								onCopyField({ path, source: item.source, field, sourceLabel: item.label });
+							}}
+						>
+							{(item) => (
+								<MenuItem id={item.id} textValue={`Copy from ${item.label}`}>
+									<Copy aria-hidden={true} />
+									<MenuLabel>Copy from {item.label}</MenuLabel>
+								</MenuItem>
+							)}
+						</MenuContent>
+					</Menu>
+				)}
+			</div>
 		</div>
 	);
 }
@@ -547,7 +628,7 @@ function getBlockSummary(
 	return undefined;
 }
 
-/** The translated fields of a block, in the locale which is edited - which can be switched here too. */
+/** The translated fields of a block, in the locale which is edited. */
 function BlockTranslationControl(props: {
 	block: TranslatedBlock;
 	path: Path;
@@ -561,7 +642,7 @@ function BlockTranslationControl(props: {
 		return null;
 	}
 
-	const { locales, locale, onSelectLocale, entryLocales } = context;
+	const { locales, locale, entryLocales } = context;
 	const { label } = locales[locale]!;
 	const data = toRecord(value);
 	const translations = toRecord(data.translations);
@@ -571,22 +652,7 @@ function BlockTranslationControl(props: {
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<div role="group" aria-label="Language" className="flex flex-wrap gap-1">
-				{Object.entries(locales).map(([name, option]) => (
-					<Button
-						key={name}
-						size="xs"
-						intent={name === locale ? "secondary" : "plain"}
-						aria-pressed={name === locale}
-						onPress={() => {
-							onSelectLocale(name);
-						}}
-					>
-						{option.label}
-					</Button>
-				))}
-			</div>
+		<div>
 			{translations[locale] != null ? (
 				/** Remounts, since e.g. the rich text editor keeps its own state. */
 				<FieldsControl

@@ -3,6 +3,8 @@ import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
 
 import { getCmsFixture } from "./translations-fixture.ts";
+import { getIn } from "../src/admin/components/data.ts";
+import { loadCollection } from "../src/admin/pages.ts";
 import { listEntrySummaries } from "../src/admin/server.ts";
 import { getImageData } from "../src/media/entry.ts";
 import { getContentAlternates, getContentPaths } from "../src/paths.ts";
@@ -574,4 +576,40 @@ test("finds the locale of a path", () => {
 	expect(getPathLocale("translations.de-AT.title")).toBe("de-AT");
 	expect(getPathLocale("sections.0.data.translations.de.title")).toBe("de");
 	expect(getPathLocale("sections.0.data.image")).toBeUndefined();
+});
+
+describe("the list of entries", () => {
+	test("has labels in the selected language, or else in another", async () => {
+		const { cms } = getCmsFixture();
+		const result = await loadCollection(cms, "news", { locale: "de" });
+
+		expect(result.type === "ok" && result.props.entries).toMatchObject([
+			{ label: "Äpfel", missingTranslations: [] },
+			{ label: "Banana", missingTranslations: ["Deutsch"] },
+			{ label: "Zebra", missingTranslations: [] },
+		]);
+		expect(result.type === "ok" && result.props.languages).toEqual([
+			{ id: "en", label: "English", isSelected: false },
+			{ id: "de", label: "Deutsch", isSelected: true },
+		]);
+	});
+
+	test("ignores unknown languages, and has none for collections which are not translated", async () => {
+		const { cms } = getCmsFixture();
+		const news = await loadCollection(cms, "news", { locale: "constructor" });
+		const people = await loadCollection(cms, "people", { locale: "de" });
+
+		expect(news.type === "ok" && news.props.languages.some((language) => language.isSelected)).toBe(
+			false,
+		);
+		expect(people.type === "ok" && people.props.languages).toEqual([]);
+	});
+});
+
+test("reads nested values", () => {
+	const data = { sections: [{ data: { title: "A" } }] };
+
+	expect(getIn(data, ["sections", 0, "data", "title"])).toBe("A");
+	expect(getIn(data, ["sections", 1, "data", "title"])).toBeUndefined();
+	expect(getIn(data, [])).toBe(data);
 });

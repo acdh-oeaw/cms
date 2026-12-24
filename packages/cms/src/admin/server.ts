@@ -54,8 +54,13 @@ export async function getLatestRevision(cms: Cms): Promise<Revision> {
 	return revision;
 }
 
-export function getEntryLabel(collection: AnyCollection, id: string, data: unknown): string {
-	const value = getFieldValue(collection, data, collection.slug.from);
+export function getEntryLabel(
+	collection: AnyCollection,
+	id: string,
+	data: unknown,
+	locale?: string,
+): string {
+	const value = getFieldValue(collection, data, collection.slug.from, locale);
 
 	return typeof value === "string" && value.trim() !== "" ? value : id;
 }
@@ -79,6 +84,8 @@ export async function listEntrySummaries(
 	collection: AnyCollection,
 	revision: Revision,
 	drafts: ReadonlyArray<Draft>,
+	/** Prefers labels in this locale. */
+	locale?: string,
 ): Promise<Array<EntrySummary>> {
 	const ids = await cms.storage.list(revision, collection.path);
 
@@ -100,7 +107,7 @@ export async function listEntrySummaries(
 
 			return {
 				id,
-				label: getEntryLabel(collection, id, data),
+				label: getEntryLabel(collection, id, data, locale),
 				isValid: v.is(collection.schema, data),
 				status,
 				missingTranslations: getMissingTranslations(cms, collection, data),

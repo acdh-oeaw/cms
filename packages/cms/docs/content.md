@@ -154,6 +154,9 @@ export const config = defineConfig({
   have different sections in each language. Otherwise, see [below](#translated-sections).
 - Collections without `translatedFields` are the same in all languages. Their `preview` is called for every locale.
 - The first locale is the one new entries start with. It is not a fallback.
+- In the admin UI, the language menu in the header of the editor switches the language of all translated fields. The
+  menu next to a field copies its value from another language. Lists of entries can be shown in one language, to see what
+  is left to translate.
 
 Read content in one locale with `withLocale()`, or, in Next.js, with `getContent({ locale })`:
 

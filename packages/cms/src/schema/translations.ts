@@ -121,8 +121,13 @@ export function getPathLocale(path: string): string | undefined {
 	return /(?:^|\.)translations\.([^.]+)(?:\.|$)/.exec(path)?.[1];
 }
 
-/** The value of a field - for translated fields, in the first locale which has one. */
-export function getFieldValue(descriptor: Descriptor, data: unknown, name: string): unknown {
+/** The value of a field - for translated fields, in the preferred, or else the first locale which has one. */
+export function getFieldValue(
+	descriptor: Descriptor,
+	data: unknown,
+	name: string,
+	preferredLocale?: string,
+): unknown {
 	if (!isRecord(data)) {
 		return undefined;
 	}
@@ -133,7 +138,12 @@ export function getFieldValue(descriptor: Descriptor, data: unknown, name: strin
 
 	const translations = getTranslations(data);
 
-	for (const locale of descriptor.translationLocales) {
+	const locales =
+		preferredLocale != null
+			? [preferredLocale, ...descriptor.translationLocales]
+			: descriptor.translationLocales;
+
+	for (const locale of locales) {
 		const translation = translations[locale];
 		const value = isRecord(translation) ? translation[name] : undefined;
 
