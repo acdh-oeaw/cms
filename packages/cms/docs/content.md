@@ -156,6 +156,9 @@ They are stored as `entry:news/hello-world` instead of a URL, so pass the conten
 const value = await content.resolveLinks(entry.data.content);
 ```
 
+Links can lead to a heading, and are stored as `entry:news/hello-world#introduction` then. The IDs of headings are up to
+your site, so the CMS does not check whether there is one with this ID.
+
 The path of an entry is its `preview`, in the locale of the reader. Links to entries which do not exist, or are not
 translated to the locale, are shown as plain text. Before an entry is deleted, the
 admin UI lists the entries which link to it, or reference it. Files which are still used cannot be deleted.

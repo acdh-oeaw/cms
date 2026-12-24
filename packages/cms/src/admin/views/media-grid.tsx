@@ -1,6 +1,7 @@
 import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { getContentTypeLabel } from "../../media/content-types.ts";
 import type { ReferenceOption } from "../server.ts";
 
 export interface MediaGridProps {
@@ -34,7 +35,7 @@ export function MediaGrid(props: MediaGridProps): ReactNode {
 							) : (
 								<span className="cms:flex cms:aspect-square cms:w-full cms:flex-col cms:items-center cms:justify-center cms:gap-1 cms:rounded-md cms:bg-muted cms:text-muted-fg cms:uppercase">
 									<FileText aria-hidden="true" className="cms:size-6" />
-									{item.contentType?.split("/")[1] ?? "file"}
+									{getContentTypeLabel(item.contentType)}
 								</span>
 							)}
 							<span className="cms:truncate cms:px-1 cms:pb-1 cms:font-medium cms:text-fg">

@@ -4,7 +4,8 @@ import { getMediaOption } from "./admin/server.ts";
 import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { getAuthor, parseBody, toErrorResponse } from "./entry-api.ts";
-import { type MediaEntryData, isRasterImage, mediaCollectionName } from "./media/collection.ts";
+import { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
+import { isImage, isRasterImage } from "./media/content-types.ts";
 import { type ImageVariantOptions, parseImageRequest } from "./media/transform.ts";
 import type { RequestContext } from "./request.ts";
 import { EntryIdSchema } from "./schema/index.ts";
@@ -167,6 +168,10 @@ export async function serveFile(
 		headers: {
 			...headers,
 			"content-type": data.contentType,
+			/** Browsers show images and pdfs, other files are only for download. */
+			...(!isImage(data.contentType) && data.contentType !== "application/pdf"
+				? { "content-disposition": "attachment" }
+				: {}),
 			/** Svgs can contain scripts, which must not run with the site's origin. */
 			...(data.contentType === "image/svg+xml"
 				? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" }

@@ -1,6 +1,12 @@
 import { CircleAlert, CircleCheck, Upload } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import {
+	type MediaContentType,
+	getUploadContentType,
+	isImage,
+	mediaContentTypes,
+} from "../../media/content-types.ts";
 import type { Option } from "./options.ts";
 import { DropZone } from "./ui/drop-zone.tsx";
 import { FileTrigger } from "./ui/file-trigger.tsx";
@@ -45,11 +51,11 @@ async function readMessage(response: Response, fallback: string): Promise<string
 }
 
 /** Uploads a file: announces it, `PUT`s it - to s3 directly, or through the server - and creates its media entry. */
-async function upload(file: File): Promise<Option> {
+async function upload(file: File, contentType: MediaContentType): Promise<Option> {
 	const created = await fetch("/api/cms/media/uploads", {
 		method: "POST",
 		headers: { "content-type": "application/json" },
-		body: JSON.stringify({ filename: file.name, contentType: file.type, size: file.size }),
+		body: JSON.stringify({ filename: file.name, contentType, size: file.size }),
 	});
 
 	if (!created.ok) {
@@ -76,7 +82,7 @@ async function upload(file: File): Promise<Option> {
 			id,
 			key,
 			filename: file.name,
-			contentType: file.type,
+			contentType,
 			...(await getDimensions(file)),
 		}),
 	});
@@ -88,49 +94,59 @@ async function upload(file: File): Promise<Option> {
 	return (await completed.json()) as Option;
 }
 
-export const acceptedTypes = [
-	"image/jpeg",
-	"image/png",
-	"image/webp",
-	"image/avif",
-	"image/gif",
-	"image/svg+xml",
-	"application/pdf",
+const contentTypes = Object.keys(mediaContentTypes) as Array<MediaContentType>;
+const imageTypes = contentTypes.filter((contentType) => isImage(contentType));
+/** With file extensions, since the operating system may not know all types, see `getUploadContentType()`. */
+const fileTypes = [
+	...contentTypes,
+	...contentTypes
+		.filter((contentType) => !isImage(contentType))
+		.map((contentType) => `.${mediaContentTypes[contentType]}`),
 ];
 
 export function MediaUploader(props: {
 	/** Called for each uploaded file. Without it, the page reloads once all uploads are done. */
 	onUploaded?: (option: Option) => void;
 	allowsMultiple?: boolean;
+	onlyImages?: boolean;
 }): ReactNode {
-	const { onUploaded, allowsMultiple = true } = props;
+	const { onUploaded, allowsMultiple = true, onlyImages = false } = props;
 	const [uploads, setUploads] = useState<Array<UploadState>>([]);
 
 	async function uploadAll(files: Array<File>): Promise<void> {
-		const accepted = files.filter((file) => acceptedTypes.includes(file.type));
+		const accepted: Array<{ file: File; contentType: MediaContentType }> = [];
+		const rejected: Array<File> = [];
+
+		for (const file of files) {
+			const contentType = getUploadContentType(file);
+
+			if (contentType != null && (!onlyImages || isImage(contentType))) {
+				accepted.push({ file, contentType });
+			} else {
+				rejected.push(file);
+			}
+		}
 
 		setUploads([
-			...accepted.map((file) => {
+			...accepted.map(({ file }) => {
 				return { name: file.name, status: "uploading" as const };
 			}),
-			...files
-				.filter((file) => !acceptedTypes.includes(file.type))
-				.map((file) => {
-					return {
-						name: file.name,
-						status: "error" as const,
-						message: "This file type is not supported.",
-					};
-				}),
+			...rejected.map((file) => {
+				return {
+					name: file.name,
+					status: "error" as const,
+					message: "This file type is not supported.",
+				};
+			}),
 		]);
 
 		let failed = false;
 
 		/** One after another, since every upload is a commit when files are stored in the repository. */
-		for (const [index, file] of accepted.entries()) {
+		for (const [index, { file, contentType }] of accepted.entries()) {
 			try {
 				// oxlint-disable-next-line no-await-in-loop
-				const option = await upload(file);
+				const option = await upload(file, contentType);
 				onUploaded?.(option);
 				setUploads((current) =>
 					current.map((item, i) => (i === index ? { ...item, status: "done" } : item)),
@@ -166,7 +182,7 @@ export function MediaUploader(props: {
 				</span>
 				<Text>Drop files here, or</Text>
 				<FileTrigger
-					acceptedFileTypes={acceptedTypes}
+					acceptedFileTypes={onlyImages ? imageTypes : fileTypes}
 					allowsMultiple={allowsMultiple}
 					isPending={isUploading}
 					isDisabled={isUploading}
@@ -177,7 +193,11 @@ export function MediaUploader(props: {
 				>
 					{allowsMultiple ? "Choose files" : "Choose a file"}
 				</FileTrigger>
-				<Text className="cms:text-xs/5">Images (jpeg, png, webp, avif, gif, svg) and pdfs.</Text>
+				<Text className="cms:text-xs/5">
+					{onlyImages
+						? "Images (jpeg, png, webp, avif, gif, svg)."
+						: "Images (jpeg, png, webp, avif, gif, svg), documents (pdf, docx, pptx, xlsx, csv, rmd), mp4, and zip."}
+				</Text>
 			</DropZone>
 			{uploads.length > 0 && (
 				<ul aria-live="polite" className="cms:flex cms:flex-col cms:gap-1 cms:text-sm/6">

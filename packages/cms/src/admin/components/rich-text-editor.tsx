@@ -1,4 +1,5 @@
 import { Extension, type Extensions, type JSONContent, Node, createDocument } from "@tiptap/core";
+import { Code as CodeExtension } from "@tiptap/extension-code";
 import { Subscript as SubscriptExtension } from "@tiptap/extension-subscript";
 import { Superscript as SuperscriptExtension } from "@tiptap/extension-superscript";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
@@ -57,7 +58,7 @@ import { PastedTables } from "./pasted-tables.ts";
 import { Button, buttonStyles } from "./ui/button.tsx";
 import { ComboBox, ComboBoxContent, ComboBoxInput, ComboBoxItem } from "./ui/combo-box.tsx";
 import { Dialog } from "./ui/dialog.tsx";
-import { FieldError, Label } from "./ui/field.tsx";
+import { Description, FieldError, Label } from "./ui/field.tsx";
 import { Input } from "./ui/input.tsx";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "./ui/menu.tsx";
 import { Popover, PopoverContent } from "./ui/popover.tsx";
@@ -65,6 +66,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "./ui/select.ts
 import { TextField } from "./ui/text-field.tsx";
 import { Text } from "./ui/text.tsx";
 import { Toolbar, ToolbarGroup, ToolbarItem, ToolbarSeparator } from "./ui/toolbar.tsx";
+import { mediaCollectionName } from "../../media/collection.ts";
 import type { Block } from "../../schema/fields.ts";
 import {
 	type RichTextDocument,
@@ -396,7 +398,8 @@ function createExtensions(field: RichTextField): Extensions {
 			italic: marks.has("italic") ? {} : false,
 			underline: marks.has("underline") ? {} : false,
 			strike: marks.has("strike") ? {} : false,
-			code: marks.has("code") ? {} : false,
+			/** See below. */
+			code: false,
 			link: marks.has("link")
 				? {
 						openOnClick: false,
@@ -421,6 +424,8 @@ function createExtensions(field: RichTextField): Extensions {
 					TableCell.extend(cellConfig),
 				]
 			: []),
+		/** Tiptap does not allow other marks on code by default, e.g. links, and would remove them from existing content. */
+		...(marks.has("code") ? [CodeExtension.extend({ excludes: "" })] : []),
 		...(marks.has("subscript") ? [SubscriptExtension] : []),
 		...(marks.has("superscript") ? [SuperscriptExtension] : []),
 		...Object.entries(field.blocks).map(([name, block]) => createBlockNode(name, block)),
@@ -759,7 +764,9 @@ function LinkButton(props: {
 	const [target, setTarget] = useState(urlOption);
 	const [href, setHref] = useState("");
 	const [entryId, setEntryId] = useState<string>();
+	const [hash, setHash] = useState("");
 	const [error, setError] = useState<string>();
+	const [hashError, setHashError] = useState<string>();
 
 	const options = referenceOptions[target] ?? [];
 	const targets = [
@@ -779,8 +786,10 @@ function LinkButton(props: {
 
 					setTarget(entry?.collection ?? urlOption);
 					setEntryId(entry?.id);
+					setHash(entry?.hash ?? "");
 					setHref(entry != null ? "" : href);
 					setError(undefined);
+					setHashError(undefined);
 				}
 				setOpen(isOpen);
 			}}
@@ -796,6 +805,8 @@ function LinkButton(props: {
 							event.preventDefault();
 							/** React events bubble through portals, so this would also submit the form of the entry, i.e. save it. */
 							event.stopPropagation();
+							setError(undefined);
+							setHashError(undefined);
 							let url = href.trim();
 							/** Inserted if no text is selected. */
 							let text = url;
@@ -813,7 +824,18 @@ function LinkButton(props: {
 									return;
 								}
 
-								url = createEntryLink(target, entry.id);
+								const id = hash.trim().replace(/^#/, "");
+
+								if (/[\s#]/.test(id)) {
+									setHashError("Enter an ID without spaces.");
+									return;
+								}
+
+								url = createEntryLink({
+									collection: target,
+									id: entry.id,
+									hash: id !== "" ? id : undefined,
+								});
 								text = entry.label;
 							}
 
@@ -840,7 +862,9 @@ function LinkButton(props: {
 								onChange={(key) => {
 									setTarget(String(key));
 									setEntryId(undefined);
+									setHash("");
 									setError(undefined);
+									setHashError(undefined);
 								}}
 							>
 								<Label>Link to</Label>
@@ -882,6 +906,19 @@ function LinkButton(props: {
 									{(option: Option) => <ComboBoxItem id={option.id}>{option.label}</ComboBoxItem>}
 								</ComboBoxContent>
 							</ComboBox>
+						)}
+						{target !== urlOption && target !== mediaCollectionName && (
+							<TextField
+								value={hash}
+								onChange={setHash}
+								isInvalid={hashError != null}
+								validationBehavior="aria"
+							>
+								<Label>Heading ID (optional)</Label>
+								<Input />
+								<Description>Links to a heading on the page, e.g. “introduction”.</Description>
+								<FieldError>{hashError}</FieldError>
+							</TextField>
 						)}
 						<div className="cms:flex cms:justify-end cms:gap-2">
 							{isActive && (

@@ -123,7 +123,11 @@ function visitValue(
 						const link = mark.type === "link" ? parseEntryLink(mark.attrs?.href) : undefined;
 
 						if (link != null) {
-							references.push({ ...link, path: `${path}<link>[${String(linkIndex)}]` });
+							references.push({
+								collection: link.collection,
+								id: link.id,
+								path: `${path}<link>[${String(linkIndex)}]`,
+							});
 							linkIndex++;
 						}
 					}

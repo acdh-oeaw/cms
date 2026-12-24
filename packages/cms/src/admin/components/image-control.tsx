@@ -2,6 +2,7 @@ import { FileText, ImageIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 
+import { getContentTypeLabel, isImage } from "../../media/content-types.ts";
 import { tv } from "./ui/class-names.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { MediaUploader } from "./media-uploader.tsx";
@@ -33,7 +34,7 @@ function Thumbnail(props: { option: Option; className?: string }): ReactNode {
 			className={`${className} cms:flex cms:flex-col cms:items-center cms:justify-center cms:gap-1 cms:rounded-md cms:bg-muted cms:text-xs cms:text-muted-fg cms:uppercase`}
 		>
 			<FileText aria-hidden={true} className="cms:block-5 cms:inline-5" />
-			{option.contentType?.split("/")[1] ?? "file"}
+			{getContentTypeLabel(option.contentType)}
 		</span>
 	);
 }
@@ -74,8 +75,10 @@ export function ImageControl(props: {
 
 	const options = [...uploaded, ...props.options];
 	const selected = options.find((option) => option.id === value);
-	const visible = options.filter((option) =>
-		option.label.toLowerCase().includes(query.trim().toLowerCase()),
+	const visible = options.filter(
+		(option) =>
+			isImage(option.contentType) &&
+			option.label.toLowerCase().includes(query.trim().toLowerCase()),
 	);
 
 	return (
@@ -122,6 +125,7 @@ export function ImageControl(props: {
 						<ModalBody className="cms:gap-4">
 							<MediaUploader
 								allowsMultiple={false}
+								onlyImages={true}
 								onUploaded={(option) => {
 									setUploaded((current) => [option, ...current]);
 									onChange(option.id);
@@ -145,7 +149,7 @@ export function ImageControl(props: {
 										setOpen(false);
 									}
 								}}
-								renderEmptyState={() => <Text className="cms:col-span-full">No media found.</Text>}
+								renderEmptyState={() => <Text className="cms:col-span-full">No images found.</Text>}
 								className="cms:grid cms:grid-cols-2 cms:gap-3 cms:overflow-auto cms:p-0.5 cms:outline-0 cms:max-block-96 cms:sm:grid-cols-4"
 							>
 								{(option) => (
