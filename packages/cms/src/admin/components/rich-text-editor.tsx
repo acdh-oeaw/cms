@@ -383,8 +383,22 @@ function toggle(
 	);
 }
 
-function EditorToolbar(props: { editor: Editor; field: RichTextField; label: string }): ReactNode {
-	const { editor, field, label } = props;
+/**
+ * Fields for text without headings, lists, or blocks, e.g. a caption, or an answer in a quiz. A page can have hundreds of
+ * them, so they look like a text input, and only have a toolbar while they are used.
+ */
+function isCompactField(field: RichTextField): boolean {
+	return field.nodes.length === 0 && Object.keys(field.blocks).length === 0;
+}
+
+function EditorToolbar(props: {
+	editor: Editor;
+	field: RichTextField;
+	label: string;
+	className: string;
+}): ReactNode {
+	const { editor, field, label, className } = props;
+	const isCompact = isCompactField(field);
 	const nodes = new Set(field.nodes);
 
 	const state = useEditorState({
@@ -415,10 +429,7 @@ function EditorToolbar(props: { editor: Editor; field: RichTextField; label: str
 	const blocks = Object.entries(getCustomNodes(field));
 
 	return (
-		<Toolbar
-			aria-label={`${label} formatting`}
-			className="cms:sticky cms:inset-bs-[calc(--spacing(14)+var(--entry-header-block-size,0px))] cms:z-10 cms:flex cms:flex-wrap cms:gap-1 cms:rounded-none cms:border-be cms:border-border cms:bg-bg cms:bg-linear-to-b cms:from-muted/50 cms:to-muted/50 cms:p-1 cms:inset-ring-0 cms:inline-full cms:md:inset-bs-(--entry-header-block-size,0px)"
-		>
+		<Toolbar aria-label={`${label} formatting`} className={className}>
 			{nodes.has("heading") && (
 				<Select
 					aria-label="Text style"
@@ -454,7 +465,7 @@ function EditorToolbar(props: { editor: Editor; field: RichTextField; label: str
 					/>
 				)}
 			</ToolbarGroup>
-			<ToolbarSeparator />
+			{!isCompact && <ToolbarSeparator />}
 			<ToolbarGroup aria-label="Blocks">
 				{nodes.has("bulletList") &&
 					toggle("bulletList", "Bulleted list", List, state.bulletList, () => {
@@ -521,31 +532,36 @@ function EditorToolbar(props: { editor: Editor; field: RichTextField; label: str
 					</Menu>
 				)}
 			</ToolbarGroup>
-			<ToolbarSeparator />
-			<ToolbarGroup aria-label="History">
-				<Button
-					intent="plain"
-					size="sq-sm"
-					aria-label="Undo"
-					isDisabled={!state.canUndo}
-					onPress={() => {
-						editor.chain().focus().undo().run();
-					}}
-				>
-					<Undo2 aria-hidden={true} />
-				</Button>
-				<Button
-					intent="plain"
-					size="sq-sm"
-					aria-label="Redo"
-					isDisabled={!state.canRedo}
-					onPress={() => {
-						editor.chain().focus().redo().run();
-					}}
-				>
-					<Redo2 aria-hidden={true} />
-				</Button>
-			</ToolbarGroup>
+			{/* With the keyboard only in compact fields, like in a text input. */}
+			{!isCompact && (
+				<>
+					<ToolbarSeparator />
+					<ToolbarGroup aria-label="History">
+						<Button
+							intent="plain"
+							size="sq-sm"
+							aria-label="Undo"
+							isDisabled={!state.canUndo}
+							onPress={() => {
+								editor.chain().focus().undo().run();
+							}}
+						>
+							<Undo2 aria-hidden={true} />
+						</Button>
+						<Button
+							intent="plain"
+							size="sq-sm"
+							aria-label="Redo"
+							isDisabled={!state.canRedo}
+							onPress={() => {
+								editor.chain().focus().redo().run();
+							}}
+						>
+							<Redo2 aria-hidden={true} />
+						</Button>
+					</ToolbarGroup>
+				</>
+			)}
 		</Toolbar>
 	);
 }
@@ -721,6 +737,11 @@ export function RichTextEditor(props: {
 	const { field, value, onChange, errors } = props;
 	const labelId = useId();
 	const errorId = useId();
+	const isCompact = isCompactField(field);
+	const hasCompactToolbar =
+		isCompact && (field.marks.length > 0 || Object.keys(field.inlineBlocks).length > 0);
+	/** The toolbar of a compact field is added on first use, and then only hidden, since its popovers are anchored to it. */
+	const [toolbar, setToolbar] = useState<"none" | "hidden" | "visible">("none");
 	/** The value last read from, or reported by, the editor. */
 	const currentValue = useRef(value);
 
@@ -734,7 +755,7 @@ export function RichTextEditor(props: {
 			attributes: {
 				"aria-labelledby": labelId,
 				...(errors.length > 0 ? { "aria-invalid": "true", "aria-describedby": errorId } : {}),
-				class: "cms:prose cms:max-w-none cms:min-h-48 cms:px-4 cms:py-3 cms:outline-none",
+				class: `cms:prose cms:max-w-none cms:outline-none ${isCompact ? "cms:px-3 cms:py-1.5 cms:sm:text-sm/6" : "cms:min-h-48 cms:px-4 cms:py-3"}`,
 			},
 		},
 		onUpdate({ editor }) {
@@ -771,7 +792,20 @@ export function RichTextEditor(props: {
 	}, [editor, value]);
 
 	return (
-		<div className="cms:flex cms:flex-col cms:gap-1">
+		<div
+			className="cms:relative cms:flex cms:flex-col cms:gap-1"
+			/** React events bubble through portals, so the toolbar also stays while e.g. the popover for links is open. */
+			onFocus={() => {
+				if (hasCompactToolbar) {
+					setToolbar("visible");
+				}
+			}}
+			onBlur={(event) => {
+				if (hasCompactToolbar && !event.currentTarget.contains(event.relatedTarget)) {
+					setToolbar("hidden");
+				}
+			}}
+		>
 			<FieldLabel
 				label={field.label}
 				description={field.description}
@@ -779,10 +813,26 @@ export function RichTextEditor(props: {
 				labelId={labelId}
 				elementType="span"
 			/>
+			{hasCompactToolbar && toolbar !== "none" && (
+				<EditorToolbar
+					editor={editor}
+					field={field}
+					label={field.label}
+					/** Next to the label, so that nothing moves when it is shown. */
+					className={`cms:absolute cms:-inset-bs-1.5 cms:inset-e-0 cms:flex cms:gap-1 cms:rounded-md cms:bg-bg cms:p-0 cms:inset-ring-0 ${toolbar === "hidden" ? "cms:invisible" : ""}`}
+				/>
+			)}
 			<div
 				className={`cms:mbs-1 cms:overflow-clip cms:rounded-lg cms:border cms:transition cms:has-[.ProseMirror-focused]:border-ring/70 cms:has-[.ProseMirror-focused]:ring-3 cms:has-[.ProseMirror-focused]:ring-ring/20 ${errors.length > 0 ? "cms:border-danger-subtle-fg/70" : "cms:border-input"}`}
 			>
-				<EditorToolbar editor={editor} field={field} label={field.label} />
+				{!isCompact && (
+					<EditorToolbar
+						editor={editor}
+						field={field}
+						label={field.label}
+						className="cms:sticky cms:inset-bs-[calc(--spacing(14)+var(--entry-header-block-size,0px))] cms:z-10 cms:flex cms:flex-wrap cms:gap-1 cms:rounded-none cms:border-be cms:border-border cms:bg-bg cms:bg-linear-to-b cms:from-muted/50 cms:to-muted/50 cms:p-1 cms:inset-ring-0 cms:inline-full cms:md:inset-bs-(--entry-header-block-size,0px)"
+					/>
+				)}
 				<EditorContent editor={editor} />
 			</div>
 			{errors.length > 0 && (

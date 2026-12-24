@@ -107,6 +107,9 @@ content: fields.richText({
 Like every change to the schema, this also applies to existing content: entries with an empty text can then not be read,
 so fill these in first.
 
+Without `nodes` and `blocks`, the editor shows the field like a text input, which grows with its text. Use this for short
+texts, e.g. captions, or answers in a quiz. They can still have several paragraphs.
+
 For blocks with formatted text, e.g. a callout with links, add a `richText` field to the block. Its value is passed to the
 component of the block, which renders it with `RichText`:
 
