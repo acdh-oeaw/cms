@@ -10,8 +10,8 @@ import {
 } from "../../src/storage/github/client.ts";
 import { RateLimitError } from "../../src/storage/types.ts";
 import { createGitHubStorage } from "../../src/storage/github/storage.ts";
+import { createTestLogger, getRejection } from "../helpers.ts";
 import { createFakeGitHub } from "./fake-github.ts";
-import { getRejection } from "../helpers.ts";
 
 const now = Date.parse("2026-10-09T12:00:00Z");
 
@@ -136,13 +136,15 @@ describe("rate limits", () => {
 	});
 
 	test("responds with 503 and retry-after", async () => {
+		const { logger, logs } = createTestLogger();
 		const response = (await handleRateLimits(
 			() => {
 				throw new RateLimitError({ message: "", retryAt: new Date(now + 90_500) });
 			},
-			() => now,
+			{ logger, now: () => now },
 		)) as Response;
 
+		expect(logs).toHaveLength(1);
 		expect(response.status).toBe(503);
 		expect(response.headers.get("retry-after")).toBe("91");
 		expect(await response.json()).toEqual({

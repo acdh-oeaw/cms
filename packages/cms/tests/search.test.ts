@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
 import * as v from "valibot";
 
@@ -282,4 +282,23 @@ test("a failed first build fails the search, since there is no index to fall bac
 	});
 
 	expect(await getRejection(index.search(query))).toBeInstanceOf(Error);
+});
+
+test("logs failed rebuilds by default, which nobody would notice otherwise", async () => {
+	const { backend } = createFakeBackend("1");
+	const error = new Error("storage is down");
+	const log = spyOn(console, "error").mockImplementation(() => {});
+	const index = createSearchIndex({
+		backend,
+		getRevision: () => Promise.resolve("2"),
+		loadDocuments: () => Promise.reject(error),
+	});
+
+	try {
+		await index.search(query);
+
+		expect(log).toHaveBeenCalledWith("Rebuilding the search index failed.", error);
+	} finally {
+		log.mockRestore();
+	}
 });

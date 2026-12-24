@@ -1,6 +1,7 @@
 import { type Auth, type AuthOptions, createAuth } from "./auth/sessions.ts";
 import { cacheTags, getInvalidationTags, invalidateWithRepeat } from "./cache.ts";
 import { type Draft, type Drafts, createDrafts } from "./drafts.ts";
+import { type Logger, getLogger } from "./logger.ts";
 import type { AssetStorage } from "./media/assets.ts";
 import { type MediaEntryData, isRasterImage, mediaCollectionName } from "./media/collection.ts";
 import type { ImageOptions, ImageService, ImageSource } from "./media/images.ts";
@@ -42,6 +43,8 @@ export interface CmsOptions<TConfig extends Config> {
 	webhooks?: Readonly<Record<string, ContentWebhook>>;
 	/** In bytes, 20mb by default. The server's limit for request bodies must not be lower. */
 	maxUploadSize?: number;
+	/** For problems which are not shown to anyone in detail. Defaults to the framework's, or `console`. */
+	logger?: Logger;
 }
 
 type MediaReference = Pick<MediaEntryData, "contentType" | "key" | "storage" | "width">;
@@ -56,6 +59,8 @@ export interface Cms<TConfig extends Config = Config> {
 	readonly images: ImageService;
 	readonly webhooks: Readonly<Record<string, ContentWebhook>>;
 	readonly maxUploadSize: number;
+	/** Only if one was passed, see `getLogger()`. */
+	readonly logger?: Logger;
 	getAuth: () => Auth;
 	getMedia: () => MediaService;
 	/**
@@ -101,6 +106,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		search,
 		webhooks = {},
 		maxUploadSize = 20 * 1024 * 1024,
+		logger,
 	} = options;
 
 	const mediaCollection = config.collections[mediaCollectionName];
@@ -177,8 +183,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		search.markStale();
 
 		search.sync().catch((error: unknown) => {
-			// oxlint-disable-next-line no-console
-			console.error("Rebuilding the search index failed:", error);
+			getLogger({ logger }).error("Rebuilding the search index failed.", error);
 		});
 	}
 
@@ -191,6 +196,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		images,
 		webhooks,
 		maxUploadSize,
+		logger,
 		getAuth,
 
 		/** Created on first use, since upload tokens need the auth secret. */
@@ -274,7 +280,11 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		async invalidate(invalidate, paths) {
 			onChange();
 
-			await invalidateWithRepeat({ invalidate, tags: getInvalidationTags(config, paths) });
+			await invalidateWithRepeat({
+				invalidate,
+				tags: getInvalidationTags(config, paths),
+				logger: getLogger({ logger }),
+			});
 		},
 	};
 }

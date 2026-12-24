@@ -62,6 +62,25 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
 - **Webhooks** announce changes which were not made in the admin UI. With GitHub storage, add `createGitHubWebhook()` for
   push events. Otherwise, pages stay outdated after a push, until their cache expires.
 
+## Logging
+
+Problems which are not shown to anyone in detail, e.g. why a sign-in failed, are logged with `console` - or with Astro's
+logger, for requests in Astro. To use your own for all of them, pass an object with two methods as `logger`, e.g. for
+pino:
+
+```ts
+const logger: Logger = {
+	error: (message, error) => log.error({ err: error }, message),
+	warn: (message, error) => log.warn({ err: error }, message),
+};
+
+createCms({ logger /* ... */ });
+```
+
+- Errors which are thrown to the framework, e.g. when a page cannot be rendered, are not logged here too.
+- The search index is created separately, so pass its `onError` as well. It is called when a rebuild fails, and searches
+  still use the previous index.
+
 ## Look out for
 
 - The filesystem storage has no versions, and writes to the working directory. Use it for development only, or with a
@@ -82,7 +101,8 @@ The core - `createCms()`, all layers, and the API - does not depend on a framewo
 not passed to `createCms()`, but calls it. One for another framework provides these parts:
 
 - **API**: `createApiHandler(cms)` returns a function which handles all requests below `apiPaths`, and guards itself. It
-  gets a standard `Request`, and access to cookies and the cache, see `RequestContext`, and returns a `Response`.
+  gets a standard `Request`, access to cookies and the cache, and optionally a logger, see `RequestContext`, and returns
+  a `Response`.
 - **Content**: `cms.createReader({ onRead })` calls `onRead` with the tags to add to whatever is cached, and
   `cms.createPreviewReader(drafts)` reads drafts, whose results must never be cached.
 - **Admin UI**: pages load their data with the functions in `src/admin/pages.ts`, and render it with the React components

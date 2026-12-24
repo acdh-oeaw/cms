@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { defineConfig } from "../../src/schema/index.ts";
 import type { GitHubStorage } from "../../src/storage/github/storage.ts";
 import { createGitHubWebhook } from "../../src/webhooks/github.ts";
+import { createTestLogger } from "../helpers.ts";
 
 const secret = "s".repeat(32);
 
@@ -38,6 +39,7 @@ function send(body: string, headers: Record<string, string> = {}) {
 		onChange() {
 			changes++;
 		},
+		logger: createTestLogger().logger,
 	});
 
 	return response.then(({ status }) => {

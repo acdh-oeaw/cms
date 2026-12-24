@@ -1,4 +1,5 @@
 import type { Cms } from "../cms.ts";
+import { getLogger } from "../logger.ts";
 import { type RequestContext, redirect } from "../request.ts";
 import { getSafeReturnTo } from "./return-to.ts";
 import { createRandomToken } from "./sealed.ts";
@@ -57,7 +58,7 @@ export async function handleCallback(cms: Cms, context: RequestContext): Promise
 
 		return redirect(saved.returnTo);
 	} catch (error) {
-		context.logError(`Sign-in failed: ${String(error)}`);
+		getLogger(cms, context).error("Sign-in failed.", error);
 
 		return fail("failed");
 	}

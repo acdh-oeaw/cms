@@ -3,6 +3,7 @@ import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { createEntryHandlers } from "./entry-api.ts";
 import { handleRateLimits } from "./http.ts";
+import { getLogger } from "./logger.ts";
 import { completeUpload, createUpload, receiveUpload, serveFile } from "./media-api.ts";
 import { type RequestContext, isPathWithin } from "./request.ts";
 import type { EntryTarget } from "./writer.ts";
@@ -135,6 +136,7 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 					config: cms.config,
 					invalidate: context.invalidate,
 					onChange: cms.onChange,
+					logger: getLogger(cms, context),
 				});
 			},
 		},
@@ -187,7 +189,9 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 			return Response.json({ message: "Not signed in." }, { status: 401 });
 		}
 
-		return handleRateLimits(async () => dispatch(protectedRoutes, context, session));
+		return handleRateLimits(async () => dispatch(protectedRoutes, context, session), {
+			logger: getLogger(cms, context),
+		});
 	}
 
 	return async function handleApiRequest(context) {
