@@ -353,6 +353,8 @@ export async function loadMediaEntry(
 				imageUrl: data.contentType.startsWith("image/")
 					? cms.getImageUrl(id, data, { width: 640 })
 					: undefined,
+				width: data.width,
+				height: data.height,
 				usages,
 			},
 			editor: {

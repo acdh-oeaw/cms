@@ -19,6 +19,6 @@ const { title, props } = result;
 
 <AdminLayout title={title}>
 	<PageHeader title={title} description={props.description} />
-	<MediaUploader client:only="react" />
+	<MediaUploader client:load />
 	<MediaGrid media={props.media} />
 </AdminLayout>

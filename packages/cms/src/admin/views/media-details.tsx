@@ -13,12 +13,17 @@ export interface MediaDetailsProps {
 	fileUrl: string;
 	/** Only for images. */
 	imageUrl?: string;
+	/** Of the image in pixels, if known, to reserve space for it while it loads. */
+	width?: number;
+	height?: number;
 	usages: ReadonlyArray<{ href: string; label: string; isDraft: boolean }>;
 }
 
 /** Shown above the editor for a media entry. */
 export function MediaDetails(props: MediaDetailsProps): ReactNode {
-	const { contentType, fileUrl, imageUrl, usages } = props;
+	const { contentType, fileUrl, imageUrl, width, height, usages } = props;
+
+	const hasDimensions = width != null && height != null;
 
 	return (
 		<Card className="mb-8 flex-col gap-6 px-6 sm:flex-row">
@@ -26,7 +31,8 @@ export function MediaDetails(props: MediaDetailsProps): ReactNode {
 				<img
 					src={imageUrl}
 					alt=""
-					className="max-h-80 w-full rounded-md bg-muted object-contain sm:w-80"
+					{...(hasDimensions ? { width, height } : {})}
+					className={`max-h-80 w-full rounded-md bg-muted object-contain sm:w-80 ${hasDimensions ? "" : "h-80"}`}
 				/>
 			) : (
 				<span className="flex h-40 w-full items-center justify-center rounded-md bg-muted text-muted-fg uppercase sm:w-80">

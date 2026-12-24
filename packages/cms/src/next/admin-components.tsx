@@ -10,11 +10,11 @@ import {
 	type AdminNavigationProps,
 } from "../admin/components/admin-navigation.tsx";
 import { EntryEditor, type EntryEditorProps } from "../admin/components/entry-editor.tsx";
-import { MediaUploader as BaseMediaUploader } from "../admin/components/media-uploader.tsx";
 import { Loader } from "../admin/components/ui/loader.tsx";
 import { getCurrentRoute } from "../admin/current-route.ts";
 import type { Config } from "../schema/config.ts";
 
+export { MediaUploader } from "../admin/components/media-uploader.tsx";
 export { PageHeader } from "../admin/components/page-header.tsx";
 export { CollectionView } from "../admin/views/collection.tsx";
 export { DashboardView } from "../admin/views/dashboard.tsx";
@@ -52,10 +52,6 @@ export function AdminNavigation(props: Omit<AdminNavigationProps, "currentRoute"
 	return (
 		<BaseAdminNavigation {...props} currentRoute={getCurrentRoute(props.sections, usePathname())} />
 	);
-}
-
-export function MediaUploader(): ReactNode {
-	return <ClientOnly>{() => <BaseMediaUploader />}</ClientOnly>;
 }
 
 /**
