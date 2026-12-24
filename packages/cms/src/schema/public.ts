@@ -3,5 +3,6 @@
 export { createMediaCollection } from "../media/collection.ts";
 export type { Field, Fields } from "./fields.ts";
 export * from "./index.ts";
+export { type NumberedBlock, numberBlocks } from "./number-blocks.ts";
 export { type EntryReference, collectReferences } from "./references.ts";
 export { hasRichTextContent, isSafeHref, isTextNode } from "./rich-text.ts";

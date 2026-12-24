@@ -12,6 +12,34 @@
 					{
 						"type": "text",
 						"text": "Welcome to the example site."
+					},
+					{
+						"type": "footnote",
+						"attrs": {
+							"text": {
+								"type": "doc",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "A footnote is an inline block, whose text can have "
+											},
+											{
+												"type": "text",
+												"text": "links",
+												"marks": [{ "type": "link", "attrs": { "href": "/about" } }]
+											},
+											{
+												"type": "text",
+												"text": "."
+											}
+										]
+									}
+								]
+							}
+						}
 					}
 				]
 			},
