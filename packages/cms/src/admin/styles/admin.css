@@ -14,6 +14,9 @@
 @import "./palette.css" layer(theme);
 
 @plugin "@tailwindcss/typography";
+@plugin "@tailwindcss/typography" {
+	className: nested-prose;
+}
 
 /** State variants for react aria components, e.g. `pressed:`, `selected:`, `placement-bottom:`. */
 @plugin "tailwindcss-react-aria-components";
@@ -192,4 +195,25 @@
 	--tw-prose-pre-bg: var(--palette-neutral-800);
 	--tw-prose-th-borders: var(--input);
 	--tw-prose-td-borders: var(--border);
+}
+
+/**
+ * Text in a block's form: `not-prose`, which keeps the form unstyled, also applies to rich text fields in it. The scope
+ * ends at the form of the next nested block.
+ */
+@layer components {
+	@scope (.not-prose .ProseMirror) to (.not-prose) {
+		:scope {
+			@apply cms:nested-prose;
+		}
+
+		/** The plugin's own rules for these need its class on the element. */
+		:scope > :first-child {
+			margin-block-start: 0;
+		}
+
+		:scope > :last-child {
+			margin-block-end: 0;
+		}
+	}
 }
