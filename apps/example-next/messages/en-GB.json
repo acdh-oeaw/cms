@@ -1,0 +1,35 @@
+{
+	"Callout": {
+		"info": "Note",
+		"warning": "Important"
+	},
+	"EventsPage": {
+		"title": "Upcoming events"
+	},
+	"LanguageLinks": {
+		"label": "Languages"
+	},
+	"Navigation": {
+		"about": "About",
+		"admin": "Admin",
+		"events": "Events",
+		"home": "Home",
+		"news": "News",
+		"search": "Search"
+	},
+	"NewsPage": {
+		"title": "News"
+	},
+	"NotFoundPage": {
+		"title": "Page not found",
+		"text": "This page does not exist."
+	},
+	"NotTranslated": {
+		"title": "Not available in English",
+		"text": "This page is only available in:"
+	},
+	"SearchPage": {
+		"title": "Search",
+		"results": "{count, plural, one {# result} other {# results}}"
+	}
+}

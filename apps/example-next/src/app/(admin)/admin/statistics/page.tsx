@@ -16,7 +16,7 @@ import { redirect } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 
 import { cms } from "../../../../cms/server.ts";
-import { defaultLocale } from "../../../../i18n/locales.ts";
+import { routing } from "../../../../i18n/routing.ts";
 import styles from "./page.module.css";
 
 async function Statistics(): Promise<ReactNode> {
@@ -26,7 +26,7 @@ async function Statistics(): Promise<ReactNode> {
 	}
 
 	/** The admin ui is in english, but also counts what is only available in other languages. */
-	const reader = cms.createReader().withLocale(defaultLocale);
+	const reader = cms.createReader().withLocale(routing.defaultLocale);
 	const options = { includeUntranslated: true } as const;
 	const [events, news, pages, people] = await Promise.all([
 		reader.list("events", options),

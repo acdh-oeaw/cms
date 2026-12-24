@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { CmsImage, getContent } from "../../../../../cms/content.tsx";
@@ -8,8 +9,6 @@ import { Content } from "../../../../../components/content.tsx";
 import { LanguageLinks } from "../../../../../components/language-links.tsx";
 import { NotTranslated } from "../../../../../components/not-translated.tsx";
 import { getAlternates } from "../../../../../i18n/metadata.ts";
-import { messages } from "../../../../../i18n/messages.ts";
-import { getLocale } from "../../../../../i18n/server.ts";
 
 /**
  * There is no `generateStaticParams()` on purpose: next.js would show the content from build time once more after it
@@ -74,8 +73,10 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 		return {};
 	}
 
+	const t = await getTranslations("NotTranslated");
+
 	return {
-		title: entry.isTranslated ? entry.data.title : messages[await getLocale()].notTranslated,
+		title: entry.isTranslated ? entry.data.title : t("title"),
 		alternates: getAlternates(`/news/${id}`, entry.locales),
 		robots: entry.isTranslated ? undefined : { index: false },
 	};

@@ -124,10 +124,7 @@ name, and get the block's fields as props: `<RichText value={data.content} block
 
 - **`getContent()` fails without `"use cache"`**, since tags cannot be added to anything. Read content which should not be
   cached with `cms.createReader()`, which ignores drafts.
-- **For a site in several languages**, call `getContent({ locale })`, see [translations](content.md#translations). With the
-  language as the first segment of all pages, i.e. `app/(site)/[lang]/layout.tsx`, any server component can read it with
-  `lang()` from `next/root-params`, also with `"use cache"`. See `src/i18n` and `src/cms/content.tsx` in the
-  [example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next).
+- **For a site in several languages**, call `getContent({ locale })`, see [below](#several-languages).
 - **`CmsImage` reads content too**, so it must be rendered by a component with `"use cache"`, also when it is a block of
   a rich text field.
 - **`generateStaticParams()` is a trade-off**, because of a bug in Next.js 16.5.3, see
@@ -157,6 +154,36 @@ ones cannot read cookies. If the app has a proxy already, call `createProxy(cms)
 
 Keep `/api` out of the `matcher`: Next.js limits the size of request bodies which pass through the proxy, and larger
 uploads would fail.
+
+## Several languages
+
+[Translations](content.md#translations) work with any library for the texts of the site itself. The
+[example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next) uses [next-intl](https://next-intl.dev), see
+its `src/i18n`:
+
+- With the locale as the first segment of all pages, i.e. `app/(site)/[locale]/layout.tsx`, and read from
+  `next/root-params` in `src/i18n/request.ts`, `getLocale()` and `getTranslations()` also work with `"use cache"`. Pass the
+  locale to `getContent({ locale: await getLocale() })`.
+- Combine the configs with `withCms(withNextIntl({ /* ... */ }))`.
+- Combine the proxies, with the one of the CMS first, and without next-intl for `/admin`:
+
+  ```ts
+  // src/proxy.ts
+  const cmsProxy = createProxy(cms);
+  const intlProxy = createIntlProxy(routing); // from "next-intl/middleware"
+
+  export async function proxy(request: NextRequest): Promise<NextResponse> {
+  	const response = await cmsProxy(request);
+  	const isAdmin = /^\/admin(\/|$)/.test(request.nextUrl.pathname);
+
+  	return !response.ok || isAdmin ? response : intlProxy(request);
+  }
+  ```
+
+- Do not import anything from `createNavigation()` in the config or the server module of the CMS, e.g. `getPathname()` for
+  `preview`. The proxy and route handlers import these too, where Next.js does not allow `next/root-params`.
+- Set `alternateLinks: false`, and add `hreflang` links with the `locales` of an entry instead. next-intl does not know
+  which pages are translated.
 
 ## Customising the admin UI
 

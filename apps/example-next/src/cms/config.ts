@@ -10,7 +10,7 @@ import {
 } from "@acdh-oeaw/cms/schema";
 import * as v from "valibot";
 
-import { type Locale, getLocalizedPath, locales } from "../i18n/locales.ts";
+import { type Locale, getLocalizedPath, locales } from "../i18n/routing.ts";
 
 /** Imported by both the server and the admin ui, so this module must not import server-only code. */
 

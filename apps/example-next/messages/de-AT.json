@@ -1,0 +1,35 @@
+{
+	"Callout": {
+		"info": "Hinweis",
+		"warning": "Wichtig"
+	},
+	"EventsPage": {
+		"title": "Kommende Veranstaltungen"
+	},
+	"LanguageLinks": {
+		"label": "Sprachen"
+	},
+	"Navigation": {
+		"about": "Über uns",
+		"admin": "Verwaltung",
+		"events": "Veranstaltungen",
+		"home": "Startseite",
+		"news": "Neuigkeiten",
+		"search": "Suche"
+	},
+	"NewsPage": {
+		"title": "Neuigkeiten"
+	},
+	"NotFoundPage": {
+		"title": "Seite nicht gefunden",
+		"text": "Diese Seite gibt es nicht."
+	},
+	"NotTranslated": {
+		"title": "Nicht auf Deutsch verfügbar",
+		"text": "Diese Seite gibt es nur auf:"
+	},
+	"SearchPage": {
+		"title": "Suche",
+		"results": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}"
+	}
+}

@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import { type ReactNode, Suspense } from "react";
 
 import { search } from "../../../../cms/server.ts";
 import { LanguageLinks } from "../../../../components/language-links.tsx";
 import { getAlternates } from "../../../../i18n/metadata.ts";
-import { messages } from "../../../../i18n/messages.ts";
-import { getLocale } from "../../../../i18n/server.ts";
 
 export async function generateMetadata(): Promise<Metadata> {
-	return { title: messages[await getLocale()].search, alternates: getAlternates("/search") };
+	const t = await getTranslations("SearchPage");
+
+	return { title: t("title"), alternates: getAlternates("/search") };
 }
 
 interface SearchPageProps {
@@ -19,7 +20,7 @@ interface SearchPageProps {
 async function SearchResults(props: SearchPageProps): Promise<ReactNode> {
 	const { q } = await props.searchParams;
 	const locale = await getLocale();
-	const t = messages[locale];
+	const t = await getTranslations("SearchPage");
 	const query = typeof q === "string" ? q.trim() : "";
 	const results =
 		query !== "" ? await search.search({ query, locale, page: 1, perPage: 10 }) : undefined;
@@ -27,12 +28,12 @@ async function SearchResults(props: SearchPageProps): Promise<ReactNode> {
 	return (
 		<>
 			<form>
-				<input type="search" name="q" defaultValue={query} aria-label={t.search} />
-				<button type="submit">{t.search}</button>
+				<input type="search" name="q" defaultValue={query} aria-label={t("title")} />
+				<button type="submit">{t("title")}</button>
 			</form>
 			{results != null && (
 				<>
-					<p>{t.results(results.total)}</p>
+					<p>{t("results", { count: results.total })}</p>
 					<ul>
 						{results.hits.map((hit) => (
 							<li key={hit.document.id}>
@@ -53,11 +54,11 @@ async function SearchResults(props: SearchPageProps): Promise<ReactNode> {
 }
 
 export default async function SearchPage(props: SearchPageProps): Promise<ReactNode> {
-	const t = messages[await getLocale()];
+	const t = await getTranslations("SearchPage");
 
 	return (
 		<>
-			<h1>{t.search}</h1>
+			<h1>{t("title")}</h1>
 			<Suspense>
 				<SearchResults searchParams={props.searchParams} />
 			</Suspense>
