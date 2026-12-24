@@ -21,7 +21,12 @@ import { I18nProvider } from "react-aria-components/I18nProvider";
 
 import { type Path, getIn, groupIssues, setIn, toDotPath, validate } from "./data.ts";
 import { EntryUsages } from "./entry-usages.tsx";
-import { FieldsControl, FormContext, isEmptyValue } from "./field-control.tsx";
+import {
+	FieldsControl,
+	FormContext,
+	type FormContextValue,
+	isEmptyValue,
+} from "./field-control.tsx";
 import { FieldLabel } from "./field-label.tsx";
 import { LanguageMenu } from "./language-menu.tsx";
 import { MissingTranslation } from "./missing-translation.tsx";
@@ -223,9 +228,18 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const isBusy = status.type === "busy";
 
 	const clientIssues = useMemo(() => validate(descriptor.schema, data), [descriptor, data]);
+	/** Keeps its identity until the issues change, so that not every field renders again on every keystroke. */
+	const issuesKey = JSON.stringify([...clientIssues, ...serverIssues]);
 	const issues = useMemo(
-		() => groupIssues([...clientIssues, ...serverIssues]),
-		[clientIssues, serverIssues],
+		() => groupIssues(JSON.parse(issuesKey) as Array<{ path: string; message: string }>),
+		[issuesKey],
+	);
+	const collectionLabels = useMemo(
+		() =>
+			Object.fromEntries(
+				Object.entries(config.collections).map(([name, { label }]) => [name, label]),
+			),
+		[config],
 	);
 
 	const slugSource =
@@ -521,41 +535,36 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 							action: "Delete",
 						};
 
+	const translation: FormContextValue["translation"] =
+		isTranslatable(descriptor) && locale != null
+			? {
+					locales: config.locales,
+					locale,
+					onSelectLocale: selectLocale,
+					entryLocales,
+					copies,
+					getValue: (path) => getIn(data, path),
+					onCopyField({ path, source, field, sourceLabel }) {
+						if (isEmptyValue(field, getIn(data, path))) {
+							copyField(path, source);
+						} else {
+							setCopy({ path, source, label: field.label, from: sourceLabel });
+							setConfirm("copy-field");
+						}
+					},
+				}
+			: undefined;
+	const context = useMemo(() => {
+		return { issues, showIssues, referenceOptions, collectionLabels, translation };
+	}, [issues, showIssues, referenceOptions, collectionLabels, translation]);
+
 	/**
 	 * The admin ui is english-only - also for editors whose browser prefers another language, for which react aria's
 	 * strings are not bundled, if the app limits them, see the readme.
 	 */
 	return (
 		<I18nProvider locale="en-GB">
-			<FormContext
-				value={{
-					issues,
-					showIssues,
-					referenceOptions,
-					collectionLabels: Object.fromEntries(
-						Object.entries(config.collections).map(([name, { label }]) => [name, label]),
-					),
-					translation:
-						isTranslatable(descriptor) && locale != null
-							? {
-									locales: config.locales,
-									locale,
-									onSelectLocale: selectLocale,
-									entryLocales,
-									copies,
-									getValue: (path) => getIn(data, path),
-									onCopyField({ path, source, field, sourceLabel }) {
-										if (isEmptyValue(field, getIn(data, path))) {
-											copyField(path, source);
-										} else {
-											setCopy({ path, source, label: field.label, from: sourceLabel });
-											setConfirm("copy-field");
-										}
-									},
-								}
-							: undefined,
-				}}
-			>
+			<FormContext value={context}>
 				<Form
 					className="cms:flex cms:flex-col cms:gap-6"
 					style={{ "--entry-header-block-size": `${String(headerBlockSize)}px` } as CSSProperties}
