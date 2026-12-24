@@ -57,6 +57,8 @@ export interface FormContextValue {
 	/** Issues are only shown once the editor tried to save, rather than while they are still typing. */
 	showIssues: boolean;
 	referenceOptions: Readonly<Record<string, ReadonlyArray<Option>>>;
+	/** The labels of all collections, by name. */
+	collectionLabels: Readonly<Record<string, string>>;
 	/** For blocks with translated fields. Not set for entries which are not translated. */
 	translation?: {
 		locales: Locales;
@@ -77,6 +79,7 @@ export const FormContext = createContext<FormContextValue>({
 	issues: new Map(),
 	showIssues: false,
 	referenceOptions: {},
+	collectionLabels: {},
 });
 
 function useIssues(path: Path, nested = false): Array<string> {

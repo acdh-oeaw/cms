@@ -71,6 +71,11 @@ export type MediaEntryData = InferEntry<Collection<MediaFields>>;
 /** The media collection must be configured with this name - image fields refer to it. */
 export const mediaCollectionName = "media";
 
+/** The url of the file as uploaded, served by `/media/[id]/[file]`. */
+export function getMediaUrl(id: string, data: Pick<MediaEntryData, "key">): string {
+	return `/media/${id}/${data.key.slice(data.key.lastIndexOf("/") + 1)}`;
+}
+
 /**
  * The media library: one entry per uploaded file, holding its metadata - the file itself is stored with an asset
  * storage, see `assets.ts`. Entries are created by uploading, so the file metadata cannot be edited.

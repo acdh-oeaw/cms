@@ -1,5 +1,5 @@
 ---
-import type { RichTextMark } from "../../schema/rich-text.ts";
+import { type RichTextMark, getLinkHref } from "../../schema/rich-text.ts";
 
 export interface Props {
 	text: string;
@@ -23,7 +23,7 @@ const elements: Record<string, string> = {
 };
 
 const Element = mark != null ? elements[mark.type] : undefined;
-const attributes = mark?.type === "link" ? { href: mark.attrs?.href as string } : {};
+const attributes = mark?.type === "link" ? { href: getLinkHref(mark) } : {};
 ---
 
 {mark == null ? (

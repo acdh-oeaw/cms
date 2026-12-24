@@ -13,7 +13,16 @@
 						"content": [
 							{
 								"type": "text",
-								"text": "Welcome to the example site."
+								"text": "Welcome to the "
+							},
+							{
+								"type": "text",
+								"text": "example site",
+								"marks": [{ "type": "link", "attrs": { "href": "entry:pages/about" } }]
+							},
+							{
+								"type": "text",
+								"text": "."
 							}
 						]
 					},

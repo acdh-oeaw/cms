@@ -7,7 +7,13 @@ import type {
 	ObjectField,
 	ReferenceField,
 } from "./fields.ts";
-import { type RichTextField, type RichTextNode, getCustomNodes, isTextNode } from "./rich-text.ts";
+import {
+	type RichTextField,
+	type RichTextNode,
+	getCustomNodes,
+	isTextNode,
+	parseEntryLink,
+} from "./rich-text.ts";
 
 export interface EntryReference {
 	collection: string;
@@ -18,7 +24,7 @@ export interface EntryReference {
 
 /**
  * Finds all references in an entry's (validated) data, including references nested in objects, arrays, blocks, and rich
- * text blocks - e.g. to resolve them, to check for dangling references, or to rewrite them when an entry is renamed.
+ * text blocks, and links to entries - e.g. to resolve them, to check for dangling references, or to rewrite them when an entry is renamed.
  */
 export function collectReferences(fields: Fields, data: unknown): Array<EntryReference> {
 	const references: Array<EntryReference> = [];
@@ -108,10 +114,20 @@ function visitValue(
 		case "richText": {
 			const blocks = getCustomNodes(field as RichTextField);
 			let index = 0;
+			let linkIndex = 0;
 
 			/** Indices count block nodes in document order, which is stable enough to point an editor at a problem. */
 			function visitNode(node: RichTextNode): void {
 				if (isTextNode(node)) {
+					for (const mark of node.marks ?? []) {
+						const link = mark.type === "link" ? parseEntryLink(mark.attrs?.href) : undefined;
+
+						if (link != null) {
+							references.push({ ...link, path: `${path}<link>[${String(linkIndex)}]` });
+							linkIndex++;
+						}
+					}
+
 					return;
 				}
 

@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-import { type Block, type Field, type FieldParams, refine } from "./fields.ts";
+import { type Block, EntryIdSchema, type Field, type FieldParams, refine } from "./fields.ts";
 
 /**
  * Rich text is stored as prosemirror json. Node and mark names follow tiptap's extensions, which the admin editor is
@@ -90,11 +90,40 @@ export function isSafeHref(href: string): boolean {
 	return safeHrefPattern.test(href.trim());
 }
 
-const SafeHrefSchema = v.pipe(
-	v.string(),
-	v.trim(),
-	v.regex(safeHrefPattern, "Must be an http(s), mailto, tel, or relative url."),
-);
+const entryLinkPattern = /^entry:([^/]+)\/([^/]+)$/;
+
+/** Links to entries are stored like urls, as `entry:<collection>/<id>`, and resolved by `resolveLinks()` of the reader. */
+export function createEntryLink(collection: string, id: string): string {
+	return `entry:${collection}/${id}`;
+}
+
+export function parseEntryLink(href: unknown): { collection: string; id: string } | undefined {
+	const match = typeof href === "string" ? entryLinkPattern.exec(href) : null;
+
+	return match != null ? { collection: match[1]!, id: match[2]! } : undefined;
+}
+
+/** For renderers: a link to an entry has no url yet, so it would lead nowhere. */
+export function getLinkHref(mark: RichTextMark): string {
+	const href = mark.attrs?.href as string;
+
+	if (parseEntryLink(href) != null) {
+		throw new Error(
+			`The link to "${href}" is not resolved. Pass the content through \`resolveLinks()\` of the reader before rendering it.`,
+		);
+	}
+
+	return href;
+}
+
+/** Whether the field allows the link, i.e. a safe url, or an entry of one of its `linkCollections`. */
+export function isAllowedLink(linkCollections: ReadonlyArray<string>, href: string): boolean {
+	const link = parseEntryLink(href);
+
+	return link != null
+		? linkCollections.includes(link.collection) && v.is(EntryIdSchema, link.id)
+		: isSafeHref(href);
+}
 
 /** Without translated fields, since the text around them is not the same in all languages either. */
 export type RichTextBlocks = Readonly<Record<string, Block>>;
@@ -108,6 +137,7 @@ export interface RichTextField<
 	readonly headingLevels: ReadonlyArray<HeadingLevel>;
 	readonly blocks: TBlocks;
 	readonly inlineBlocks: TInlineBlocks;
+	readonly linkCollections: ReadonlyArray<string>;
 }
 
 /** All custom nodes, by name: names are unique across blocks and inline blocks. */
@@ -131,6 +161,11 @@ export function richText<
 		blocks?: TBlocks;
 		/** Custom nodes within a line of text, e.g. a button or footnote. Defined, and stored, like `blocks`. */
 		inlineBlocks?: TInlineBlocks;
+		/**
+		 * Collections whose entries links can lead to, besides urls - including `media`, for files. Needs the mark `link`, and
+		 * `resolveLinks()` of the reader to render them.
+		 */
+		linkCollections?: ReadonlyArray<string>;
 	},
 ): RichTextField<TBlocks, TInlineBlocks> {
 	const {
@@ -142,6 +177,7 @@ export function richText<
 		headingLevels = [2, 3, 4],
 		blocks = {} as TBlocks,
 		inlineBlocks = {} as TInlineBlocks,
+		linkCollections = [],
 	} = params;
 
 	for (const type of [...Object.keys(blocks), ...Object.keys(inlineBlocks)]) {
@@ -154,6 +190,10 @@ export function richText<
 		}
 	}
 
+	if (linkCollections.length > 0 && !marks.includes("link")) {
+		throw new Error('Rich text with `linkCollections` needs the mark "link".');
+	}
+
 	return {
 		kind: "richText",
 		label,
@@ -163,8 +203,9 @@ export function richText<
 		headingLevels,
 		blocks,
 		inlineBlocks,
+		linkCollections,
 		schema: refine(
-			createRichTextSchema({ marks, nodes, headingLevels, blocks, inlineBlocks }),
+			createRichTextSchema({ marks, nodes, headingLevels, blocks, inlineBlocks, linkCollections }),
 			validation,
 		),
 		defaultValue: () => {
@@ -183,17 +224,27 @@ function createRichTextSchema(params: {
 	headingLevels: ReadonlyArray<HeadingLevel>;
 	blocks: RichTextBlocks;
 	inlineBlocks: RichTextBlocks;
+	linkCollections: ReadonlyArray<string>;
 }): v.GenericSchema<RichTextDocument> {
-	const { marks, nodes, headingLevels, blocks, inlineBlocks } = params;
+	const { marks, nodes, headingLevels, blocks, inlineBlocks, linkCollections } = params;
 
 	const allowedNodes = new Set(nodes);
 
 	// oxlint-disable-next-line typescript/no-explicit-any
 	type AnyVariantOption = any;
 
+	const HrefSchema = v.pipe(
+		v.string(),
+		v.trim(),
+		v.check(
+			(href) => isAllowedLink(linkCollections, href),
+			"Must be an http(s), mailto, tel, or relative url.",
+		),
+	);
+
 	const markOptions: Array<AnyVariantOption> = marks.map((type) => {
 		if (type === "link") {
-			return v.object({ type: v.literal("link"), attrs: v.object({ href: SafeHrefSchema }) });
+			return v.object({ type: v.literal("link"), attrs: v.object({ href: HrefSchema }) });
 		}
 
 		return v.object({ type: v.literal(type) });

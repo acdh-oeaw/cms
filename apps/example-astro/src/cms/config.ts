@@ -63,6 +63,7 @@ const content = fields.richText({
 	marks: ["bold", "italic", "link", "code"],
 	nodes: ["heading", "bulletList", "orderedList", "blockquote"],
 	blocks: { callout, figure },
+	linkCollections: ["pages", "news", "media"],
 	inlineBlocks: { button, footnote },
 });
 

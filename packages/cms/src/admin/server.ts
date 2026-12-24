@@ -3,6 +3,7 @@ import * as v from "valibot";
 import type { Cms } from "../cms.ts";
 import type { Draft } from "../drafts.ts";
 import { type MediaEntryData, mediaCollectionName } from "../media/collection.ts";
+import type { RichTextField } from "../schema/rich-text.ts";
 import type { AnyCollection, AnySingleton } from "../schema/config.ts";
 import { type Fields, isReferenceField } from "../schema/fields.ts";
 import { forEachField } from "../schema/index.ts";
@@ -123,6 +124,12 @@ export async function loadReferenceOptions(
 	forEachField(fields, (field) => {
 		if (isReferenceField(field)) {
 			names.add(field.collection);
+		}
+
+		if (field.kind === "richText") {
+			for (const name of (field as RichTextField).linkCollections) {
+				names.add(name);
+			}
 		}
 	});
 

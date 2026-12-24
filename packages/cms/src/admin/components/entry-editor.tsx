@@ -529,6 +529,9 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 					issues,
 					showIssues,
 					referenceOptions,
+					collectionLabels: Object.fromEntries(
+						Object.entries(config.collections).map(([name, { label }]) => [name, label]),
+					),
 					translation:
 						isTranslatable(descriptor) && locale != null
 							? {

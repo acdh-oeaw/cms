@@ -33,7 +33,7 @@ export default async function HomePage(): Promise<ReactNode> {
 		<>
 			<h1>{data.title}</h1>
 			<p>{data.lead}</p>
-			<Sections sections={data.sections} />
+			<Sections sections={await content.resolveLinks(data.sections)} />
 			<LanguageLinks path="/" available={home.locales} />
 		</>
 	);

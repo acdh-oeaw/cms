@@ -21,6 +21,7 @@ import {
 	withLocales,
 } from "./fields.ts";
 import { type RichTextField, getCustomNodes } from "./rich-text.ts";
+import { mediaCollectionName } from "../media/collection.ts";
 import { findMissingBlockTranslations } from "./translate-blocks.ts";
 
 export interface PreviewEntry<TFields extends Fields> {
@@ -382,6 +383,23 @@ export function defineConfig<
 		paths.push([name, item.path]);
 
 		forEachField(item.storedFields, (field, fieldPath) => {
+			if (field.kind === "richText") {
+				for (const target of (field as RichTextField).linkCollections) {
+					if (!Object.hasOwn(collections, target)) {
+						throw new Error(
+							`Field "${name}.${fieldPath}" links to unknown collection "${target}".`,
+						);
+					}
+
+					/** Files have a url without it. */
+					if (collections[target]!.preview == null && target !== mediaCollectionName) {
+						throw new Error(
+							`Field "${name}.${fieldPath}" links to collection "${target}", which needs a \`preview\` for the path of its entries.`,
+						);
+					}
+				}
+			}
+
 			if (isReferenceField(field)) {
 				const target = field.collection;
 

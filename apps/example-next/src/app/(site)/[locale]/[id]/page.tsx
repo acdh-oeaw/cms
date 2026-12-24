@@ -41,7 +41,13 @@ async function CachedSections(props: { id: string }): Promise<ReactNode> {
 
 	const page = await getPage(props.id);
 
-	return page?.isTranslated === true ? <Sections sections={page.data.sections} /> : null;
+	if (page?.isTranslated !== true) {
+		return null;
+	}
+
+	const content = await getContent();
+
+	return <Sections sections={await content.resolveLinks(page.data.sections)} />;
 }
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
