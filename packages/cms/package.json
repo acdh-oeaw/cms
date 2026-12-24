@@ -124,6 +124,7 @@
 			"types": "./dist/admin/components/public.d.ts",
 			"default": "./dist/admin/components/public.js"
 		},
+		"./admin/theme.css": "./dist/admin/styles/theme.css",
 		"./admin/components/page-header": {
 			"types": "./dist/admin/components/page-header.d.ts",
 			"default": "./dist/admin/components/page-header.js"

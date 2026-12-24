@@ -13,7 +13,7 @@ import type { InvalidateTags } from "./request.ts";
 import type { Config } from "./schema/config.ts";
 import { type SearchIndex, type SearchOptions, createSearchIndex } from "./search/index.ts";
 import type { SearchQuery, SearchResults } from "./search/types.ts";
-import { type ContentStorage, publishedRef } from "./storage/types.ts";
+import { type ContentStorage, publishedRef, resolveRef } from "./storage/types.ts";
 import type { ContentWebhook } from "./webhooks/types.ts";
 
 export interface AssetsOptions {
@@ -187,15 +187,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		return createSearchIndex({
 			backend,
 			alwaysStale,
-			async getRevision() {
-				const revision = await storage.resolve(publishedRef);
-
-				if (revision == null) {
-					throw new Error(`Ref "${publishedRef}" does not exist.`);
-				}
-
-				return revision;
-			},
+			getRevision: () => resolveRef(storage, publishedRef),
 			loadDocuments: (revision) => loadDocuments(createReader({ config, storage, revision })),
 			onError: logSearchError,
 		});

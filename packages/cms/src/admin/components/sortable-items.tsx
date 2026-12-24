@@ -227,9 +227,9 @@ export function DragHandle(props: {
 			role="button"
 			tabIndex={0}
 			aria-label={`Drag ${label}`}
-			className="flex shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-fg outline-offset-2 outline-ring block-8 inline-6 hover:bg-secondary hover:text-fg focus-visible:outline-2 active:cursor-grabbing"
+			className="cms:flex cms:shrink-0 cms:cursor-grab cms:touch-none cms:items-center cms:justify-center cms:rounded-md cms:text-muted-fg cms:outline-offset-2 cms:outline-ring cms:block-8 cms:inline-6 cms:hover:bg-secondary cms:hover:text-fg cms:focus-visible:outline-2 cms:active:cursor-grabbing"
 		>
-			<GripVertical aria-hidden={true} className="block-4 inline-4" />
+			<GripVertical aria-hidden={true} className="cms:block-4 cms:inline-4" />
 		</div>
 	);
 }
@@ -270,7 +270,7 @@ export function InsertionZone(props: {
 			role="button"
 			tabIndex={-1}
 			aria-label={`Move here, ${label}`}
-			className={`flex items-center justify-center rounded-lg border-2 border-dashed text-xs font-medium outline-none block-10 ${isDropTarget ? "border-primary bg-primary-subtle text-primary-subtle-fg" : "border-input text-muted-fg"} ${className}`}
+			className={`cms:flex cms:items-center cms:justify-center cms:rounded-lg cms:border-2 cms:border-dashed cms:text-xs cms:font-medium cms:outline-none cms:block-10 ${isDropTarget ? "cms:border-primary cms:bg-primary-subtle cms:text-primary-subtle-fg" : "cms:border-input cms:text-muted-fg"} ${className}`}
 		>
 			Move here
 		</div>
@@ -280,7 +280,7 @@ export function InsertionZone(props: {
 /** Polite, so that it does not interrupt e.g. the label of the focused button. */
 export function SortableAnnouncer(props: { sortable: SortableList }): ReactNode {
 	return (
-		<div aria-live="polite" className="sr-only">
+		<div aria-live="polite" className="cms:sr-only">
 			{props.sortable.announcement}
 		</div>
 	);
@@ -315,7 +315,7 @@ export function ItemActions(props: {
 	}
 
 	return (
-		<div className="flex shrink-0 gap-0.5">
+		<div className="cms:flex cms:shrink-0 cms:gap-0.5">
 			<Button
 				ref={upRef}
 				intent="plain"

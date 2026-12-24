@@ -16,9 +16,9 @@ import {
 	SubmenuTrigger as SubmenuTriggerPrimitive,
 	type SubmenuTriggerProps,
 } from "react-aria-components/Menu";
-import { twMerge } from "tailwind-merge";
-import { type VariantProps, tv } from "tailwind-variants";
+import type { VariantProps } from "tailwind-variants";
 
+import { tv, twMerge } from "./class-names.ts";
 import {
 	DropdownDescription,
 	DropdownKeyboard,
@@ -47,8 +47,8 @@ const MenuTrigger = ({ className, ref, ...props }: MenuTriggerProps): ReactNode 
 		ref={ref}
 		data-slot="menu-trigger"
 		className={cx(
-			"relative inline text-start outline-hidden focus-visible:ring-1 focus-visible:ring-primary",
-			"*:data-[slot=chevron]:block-5 *:data-[slot=chevron]:inline-5 sm:*:data-[slot=chevron]:block-4 sm:*:data-[slot=chevron]:inline-4",
+			"cms:relative cms:inline cms:text-start cms:outline-hidden cms:focus-visible:ring-1 cms:focus-visible:ring-primary",
+			"cms:*:data-[slot=chevron]:block-5 cms:*:data-[slot=chevron]:inline-5 cms:sm:*:data-[slot=chevron]:block-4 cms:sm:*:data-[slot=chevron]:inline-4",
 			className,
 		)}
 		{...props}
@@ -77,7 +77,7 @@ interface MenuContentProps<T>
 }
 
 const menuContentStyles = tv({
-	base: "grid grid-cols-[auto_minmax(0,1fr)] gap-y-1 overflow-x-hidden overflow-y-auto overscroll-contain p-1 outline-hidden [clip-path:inset(0_0_0_0_round_calc(var(--radius-xl)-(--spacing(1))))] max-block-[inherit] [&>[data-slot=menu-section]+[data-slot=menu-section]:not([class*='mt-']):not([class*='my-'])]:mbs-3",
+	base: "cms:grid cms:grid-cols-[auto_minmax(0,1fr)] cms:gap-y-1 cms:overflow-x-hidden cms:overflow-y-auto cms:overscroll-contain cms:p-1 cms:outline-hidden cms:[clip-path:inset(0_0_0_0_round_calc(var(--cms-radius-xl)-(--spacing(1))))] cms:max-block-[inherit] cms:[&>[data-slot=menu-section]+[data-slot=menu-section]:not([class*='mt-']):not([class*='my-'])]:mbs-3",
 });
 
 const MenuContent = <T extends object>({
@@ -87,7 +87,10 @@ const MenuContent = <T extends object>({
 	...props
 }: MenuContentProps<T>): ReactNode => (
 	<PopoverContent
-		className={cx("min-inline-32 *:data-[slot=popover-inner]:overflow-hidden", popover?.className)}
+		className={cx(
+			"cms:min-inline-32 cms:*:data-[slot=popover-inner]:overflow-hidden",
+			popover?.className,
+		)}
 		placement={placement}
 		{...popover}
 	>
@@ -112,10 +115,11 @@ const MenuItem = ({ className, intent, children, ...props }: MenuItemProps): Rea
 					intent,
 					className: hasSubmenu
 						? twMerge(
-								intent === "danger" && "open:bg-danger-subtle open:text-danger-subtle-fg",
-								intent === "warning" && "open:bg-warning-subtle open:text-warning-subtle-fg",
+								intent === "danger" && "cms:open:bg-danger-subtle cms:open:text-danger-subtle-fg",
+								intent === "warning" &&
+									"cms:open:bg-warning-subtle cms:open:text-warning-subtle-fg",
 								intent === undefined &&
-									"open:bg-accent open:text-accent-fg open:*:[.text-muted-fg]:text-accent-fg open:*:[svg]:text-accent-fg",
+									"cms:open:bg-accent cms:open:text-accent-fg cms:open:*:[[class~='cms:text-muted-fg']]:text-accent-fg cms:open:*:[svg]:text-accent-fg",
 								className,
 							)
 						: className,
@@ -135,9 +139,9 @@ const MenuItem = ({ className, intent, children, ...props }: MenuItemProps): Rea
 					{values.hasSubmenu && (
 						<ChevronRightIcon
 							data-slot="chevron"
-							className="absolute inset-e-0 -translate-y-1/2 block-4 inline-4"
+							className="cms:absolute cms:inset-e-0 cms:-translate-y-1/2 cms:block-4 cms:inline-4"
 							style={{
-								top: "calc(var(--spacing) * 3)",
+								top: "calc(var(--cms-spacing) * 3)",
 							}}
 						/>
 					)}
@@ -154,8 +158,8 @@ export interface MenuHeaderProps extends React.ComponentProps<typeof Header> {
 const MenuHeader = ({ className, separator = false, ...props }: MenuHeaderProps): ReactNode => (
 	<Header
 		className={twMerge(
-			"col-span-full px-2.5 py-2 text-base font-medium sm:text-sm",
-			separator && "-mx-1 border-be sm:px-3 sm:pbe-2.5",
+			"cms:col-span-full cms:px-2.5 cms:py-2 cms:text-base cms:font-medium cms:sm:text-sm",
+			separator && "cms:-mx-1 cms:border-be cms:sm:px-3 cms:sm:pbe-2.5",
 			className,
 		)}
 		{...props}

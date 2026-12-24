@@ -3,7 +3,7 @@
  * as source, and compiles the stylesheet of the admin ui, so that apps need no tailwind setup.
  */
 
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
 import { $ } from "bun";
@@ -29,10 +29,19 @@ async function copyComponents(): Promise<void> {
 	);
 }
 
+/** Published as source, for apps which use tailwind on admin pages of their own. */
+async function copyTheme(): Promise<void> {
+	const target = path.join(dist, "admin/styles");
+
+	await mkdir(target, { recursive: true });
+	await copyFile(path.join(src, "admin/styles/theme.css"), path.join(target, "theme.css"));
+}
+
 await Promise.all([
 	$`bun run --bun tsc --project tsconfig.build.json`.cwd(root),
 	$`bun run --bun tailwindcss --input src/admin/styles/admin.css --output dist/admin/styles/admin.css --minify`
 		.cwd(root)
 		.quiet(),
 	copyComponents(),
+	copyTheme(),
 ]);

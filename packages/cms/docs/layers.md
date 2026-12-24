@@ -50,7 +50,8 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
 | Webhooks        | `webhooks` | `ContentWebhook`             | `./webhooks/github`, served at `/api/webhooks/<name>`               |
 
 - **Content storage** versions JSON documents and files: named refs point to immutable revisions, and commits detect
-  conflicts. Throw a `RateLimitError` when the backend asks to slow down, so that editors are told when to try again.
+  conflicts. Throw a `RateLimitError` when the backend asks to slow down, so that editors are told when to try again,
+  and a `RefNotFoundError` for commits to a ref which does not exist.
 - **Asset storage**: media entries record the name of the storage which holds their file. To switch, add the new storage,
   set `uploadTo`, and keep the old one in `storages`, so that existing files are still served.
   `createS3AssetStorage()` takes a `Bun.S3Client`, or any object with the same few methods.

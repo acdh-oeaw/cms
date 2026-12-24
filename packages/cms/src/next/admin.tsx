@@ -61,16 +61,20 @@ export function createAdminLayout(
 		const session = await getSession(cms);
 
 		if (session == null) {
-			return <main className="min-h-dvh w-full bg-muted px-4 py-8 sm:px-6">{children}</main>;
+			return (
+				<main className="cms:min-h-dvh cms:w-full cms:bg-muted cms:px-4 cms:py-8 cms:sm:px-6">
+					{children}
+				</main>
+			);
 		}
 
 		return (
-			<div className="flex min-h-dvh flex-col md:flex-row">
+			<div className="cms:flex cms:min-h-dvh cms:flex-col cms:md:flex-row">
 				<AdminNavigation
 					{...getNavigation(cms, { brand, links, userName: session.identity.name })}
 				/>
-				<main className="w-full min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10">
-					<div className="mx-auto max-w-5xl">{children}</div>
+				<main className="cms:w-full cms:min-w-0 cms:flex-1 cms:px-4 cms:py-8 cms:sm:px-6 cms:lg:px-10">
+					<div className="cms:mx-auto cms:max-w-5xl">{children}</div>
 				</main>
 			</div>
 		);

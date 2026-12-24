@@ -34,7 +34,7 @@ const Select = <T extends object, M extends "single" | "multiple" = "single">({
 }: SelectProps<T, M>): ReactNode => (
 	<SelectPrimitive
 		data-slot="control"
-		className={cx(fieldStyles({ className: "group/select" }), className)}
+		className={cx(fieldStyles({ className: "cms:group/select" }), className)}
 		{...props}
 	/>
 );
@@ -56,7 +56,7 @@ const SelectContent = <T extends object>({
 	<PopoverContent
 		placement={popover?.placement ?? "bottom"}
 		className={cx(
-			"overflow-hidden min-inline-(--trigger-width) *:data-[slot=popover-inner]:overflow-hidden",
+			"cms:overflow-hidden cms:min-inline-(--trigger-width) cms:*:data-[slot=popover-inner]:overflow-hidden",
 			popover?.className,
 		)}
 		{...popover}
@@ -65,7 +65,7 @@ const SelectContent = <T extends object>({
 			layout="stack"
 			orientation="vertical"
 			className={cx(
-				"grid grid-cols-[auto_1fr] flex-col gap-y-1 overflow-y-auto p-1 outline-hidden inline-full max-block-[inherit] *:[[role='group']+[role=group]]:mbs-4 *:[[role='group']+[role=separator]]:mbs-1",
+				"cms:grid cms:grid-cols-[auto_1fr] cms:flex-col cms:gap-y-1 cms:overflow-y-auto cms:p-1 cms:outline-hidden cms:inline-full cms:max-block-[inherit] cms:*:[[role='group']+[role=group]]:mbs-4 cms:*:[[role='group']+[role=separator]]:mbs-1",
 				className,
 			)}
 			items={items}
@@ -80,26 +80,26 @@ interface SelectTriggerProps extends React.ComponentProps<typeof Button> {
 }
 
 const SelectTrigger = ({ children, className, ...props }: SelectTriggerProps): ReactNode => (
-	<span data-slot="control" className="relative block inline-full">
+	<span data-slot="control" className="cms:relative cms:block cms:inline-full">
 		<Button
 			className={cx(
-				"group/select-trigger flex cursor-default items-center gap-x-2 rounded-lg border border-input bg-(--control-bg,transparent) px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] text-start text-fg outline-hidden inline-full min-inline-0 sm:px-[calc(--spacing(3)-1px)] sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/6 sm:*:text-sm/6 dark:shadow-none",
-				"focus:border-ring/70 focus:ring-3 focus:ring-ring/20 focus:enabled:hover:border-ring/80",
-				"enabled:hover:border-muted-fg/30",
-				"group-open/select:border-ring/70 group-open/select:ring-3 group-open/select:ring-ring/20",
-				"group-invalid/select:border-danger-subtle-fg/70 group-invalid/select:ring-danger-subtle-fg/20 group-invalid/select:enabled:hover:border-danger-subtle-fg/80 group-focus/select:group-invalid/select:border-danger-subtle-fg/70 group-focus/select:group-invalid/select:ring-danger-subtle-fg/20 group-focus/select:group-invalid/select:enabled:hover:border-danger-subtle-fg/80 group-open/select:invalid:border-danger-subtle-fg/70 group-open/select:invalid:ring-3 group-open/select:invalid:ring-danger-subtle-fg/20",
-				"forced-colors:[--btn-icon:ButtonText] forced-colors:hover:[--btn-icon:ButtonText] *:[svg]:shrink-0 *:[svg]:self-center *:[svg]:text-(--btn-icon) *:[svg]:block-5 *:[svg]:inline-5 focus-visible:*:[svg]:text-(--btn-icon-active)/80 enabled:hover:*:[svg]:text-(--btn-icon-active)/90 sm:*:[svg]:block-4 sm:*:[svg]:inline-4 pressed:*:[svg]:text-(--btn-icon-active)",
-				"*:data-[slot=loader]:shrink-0 *:data-[slot=loader]:self-center *:data-[slot=loader]:text-(--btn-icon) *:data-[slot=loader]:block-5 *:data-[slot=loader]:inline-5 sm:*:data-[slot=loader]:block-4 sm:*:data-[slot=loader]:inline-4",
-				"forced-colors:group-invalid/select:border-[Mark] forced-colors:group-focus/select:border-[Highlight] forced-colors:group-focus/select:group-invalid/select:border-[Mark]",
-				"group-disabled/select:bg-muted group-disabled/select:opacity-50 forced-colors:group-disabled/select:border-[GrayText] forced-colors:group-disabled/select:text-[GrayText]",
-				"in-disabled:bg-muted in-disabled:opacity-50 forced-colors:in-disabled:border-[GrayText] forced-colors:in-disabled:text-[GrayText]",
-				"dark:scheme-dark",
+				"cms:group/select-trigger cms:flex cms:cursor-default cms:items-center cms:gap-x-2 cms:rounded-lg cms:border cms:border-input cms:bg-(--control-bg,transparent) cms:px-[calc(--spacing(3.5)-1px)] cms:py-[calc(--spacing(2.5)-1px)] cms:text-start cms:text-fg cms:outline-hidden cms:inline-full cms:min-inline-0 cms:sm:px-[calc(--spacing(3)-1px)] cms:sm:py-[calc(--spacing(1.5)-1px)] cms:sm:text-sm/6 cms:sm:*:text-sm/6 cms:dark:shadow-none",
+				"cms:focus:border-ring/70 cms:focus:ring-3 cms:focus:ring-ring/20 cms:focus:enabled:hover:border-ring/80",
+				"cms:enabled:hover:border-muted-fg/30",
+				"cms:group-open/select:border-ring/70 cms:group-open/select:ring-3 cms:group-open/select:ring-ring/20",
+				"cms:group-invalid/select:border-danger-subtle-fg/70 cms:group-invalid/select:ring-danger-subtle-fg/20 cms:group-invalid/select:enabled:hover:border-danger-subtle-fg/80 cms:group-focus/select:group-invalid/select:border-danger-subtle-fg/70 cms:group-focus/select:group-invalid/select:ring-danger-subtle-fg/20 cms:group-focus/select:group-invalid/select:enabled:hover:border-danger-subtle-fg/80 cms:group-open/select:invalid:border-danger-subtle-fg/70 cms:group-open/select:invalid:ring-3 cms:group-open/select:invalid:ring-danger-subtle-fg/20",
+				"cms:forced-colors:[--btn-icon:ButtonText] cms:forced-colors:hover:[--btn-icon:ButtonText] cms:*:[svg]:shrink-0 cms:*:[svg]:self-center cms:*:[svg]:text-(--btn-icon) cms:*:[svg]:block-5 cms:*:[svg]:inline-5 cms:focus-visible:*:[svg]:text-(--btn-icon-active)/80 cms:enabled:hover:*:[svg]:text-(--btn-icon-active)/90 cms:sm:*:[svg]:block-4 cms:sm:*:[svg]:inline-4 cms:pressed:*:[svg]:text-(--btn-icon-active)",
+				"cms:*:data-[slot=loader]:shrink-0 cms:*:data-[slot=loader]:self-center cms:*:data-[slot=loader]:text-(--btn-icon) cms:*:data-[slot=loader]:block-5 cms:*:data-[slot=loader]:inline-5 cms:sm:*:data-[slot=loader]:block-4 cms:sm:*:data-[slot=loader]:inline-4",
+				"cms:forced-colors:group-invalid/select:border-[Mark] cms:forced-colors:group-focus/select:border-[Highlight] cms:forced-colors:group-focus/select:group-invalid/select:border-[Mark]",
+				"cms:group-disabled/select:bg-muted cms:group-disabled/select:opacity-50 cms:forced-colors:group-disabled/select:border-[GrayText] cms:forced-colors:group-disabled/select:text-[GrayText]",
+				"cms:in-disabled:bg-muted cms:in-disabled:opacity-50 cms:forced-colors:in-disabled:border-[GrayText] cms:forced-colors:in-disabled:text-[GrayText]",
+				"cms:dark:scheme-dark",
 				className,
 			)}
 		>
 			{(values) => (
 				<>
-					{props.prefix != null && <span className="text-muted-fg">{props.prefix}</span>}
+					{props.prefix != null && <span className="cms:text-muted-fg">{props.prefix}</span>}
 					{typeof children === "function" ? children(values) : children}
 
 					{children == null && (
@@ -107,16 +107,16 @@ const SelectTrigger = ({ children, className, ...props }: SelectTriggerProps): R
 							<SelectValue
 								data-slot="select-value"
 								className={twJoin([
-									"truncate text-start data-placeholder:text-muted-fg sm:text-sm/6 **:[[slot=description]]:hidden",
-									"has-data-[slot=avatar]:grid has-data-[slot=avatar]:grid-cols-[1fr_auto] has-data-[slot=avatar]:items-center has-data-[slot=avatar]:gap-x-2",
-									"has-[svg]:grid has-[svg]:grid-cols-[1fr_auto] has-[svg]:items-center has-[svg]:gap-x-2",
-									"*:[svg]:block-5 *:[svg]:inline-5 sm:*:[svg]:block-4 sm:*:[svg]:inline-4",
-									"*:mbs-0 *:data-[slot=avatar]:[--avatar-size:--spacing(5)] sm:*:data-[slot=avatar]:[--avatar-size:--spacing(4.5)]",
+									"cms:truncate cms:text-start cms:data-placeholder:text-muted-fg cms:sm:text-sm/6 cms:**:[[slot=description]]:hidden",
+									"cms:has-data-[slot=avatar]:grid cms:has-data-[slot=avatar]:grid-cols-[1fr_auto] cms:has-data-[slot=avatar]:items-center cms:has-data-[slot=avatar]:gap-x-2",
+									"cms:has-[svg]:grid cms:has-[svg]:grid-cols-[1fr_auto] cms:has-[svg]:items-center cms:has-[svg]:gap-x-2",
+									"cms:*:[svg]:block-5 cms:*:[svg]:inline-5 cms:sm:*:[svg]:block-4 cms:sm:*:[svg]:inline-4",
+									"cms:*:mbs-0 cms:*:data-[slot=avatar]:[--avatar-size:--spacing(5)] cms:sm:*:data-[slot=avatar]:[--avatar-size:--spacing(4.5)]",
 								])}
 							/>
 							<ChevronsUpDownIcon
 								data-slot="chevron"
-								className="ms-auto -me-1 shrink-0 text-muted-fg block-5 inline-5 sm:block-4 sm:inline-4"
+								className="cms:ms-auto cms:-me-1 cms:shrink-0 cms:text-muted-fg cms:block-5 cms:inline-5 cms:sm:block-4 cms:sm:inline-4"
 							/>
 						</>
 					)}

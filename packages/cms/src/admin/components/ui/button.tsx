@@ -3,84 +3,85 @@ import {
 	Button as ButtonPrimitive,
 	type ButtonProps as ButtonPrimitiveProps,
 } from "react-aria-components/Button";
-import { type VariantProps, tv } from "tailwind-variants";
+import type { VariantProps } from "tailwind-variants";
 
+import { tv } from "./class-names.ts";
 import { cx } from "./primitive.ts";
 
 export const buttonStyles = tv({
 	base: [
-		"[--btn-border:var(--color-fg)]/15 [--btn-icon-active:var(--btn-fg)] [--btn-outline:var(--btn-bg)] [--btn-radius:calc(var(--radius-lg)-1px)] [--btn-ring:var(--btn-bg)]/20",
-		"bg-(--btn-bg) text-(--btn-fg) ring-(--btn-ring) outline-(--btn-outline) hover:bg-(--btn-overlay)",
-		"relative isolate inline-flex items-center justify-center border border-(--btn-border) font-medium hover:no-underline",
-		"focus:outline-0 focus-visible:ring-2 focus-visible:ring-offset-3 focus-visible:ring-offset-bg focus-visible:outline focus-visible:outline-offset-2",
-		"forced-colors:[--btn-icon:ButtonText] forced-colors:hover:[--btn-icon:ButtonText] *:[svg]:-mx-0.5 *:[svg]:shrink-0 *:[svg]:self-center *:[svg]:text-(--btn-icon) hover:*:[svg]:text-(--btn-icon-active)/90 focus-visible:*:[svg]:text-(--btn-icon-active)/80",
-		"*:data-[slot=loader]:-mx-0.5 *:data-[slot=loader]:shrink-0 *:data-[slot=loader]:self-center *:data-[slot=loader]:text-(--btn-icon)",
-		"disabled:opacity-50 forced-colors:disabled:text-[GrayText] pending:opacity-50",
-		"*:data-[slot=color-swatch]:-mx-0.5 *:data-[slot=color-swatch]:shrink-0 *:data-[slot=color-swatch]:self-center *:data-[slot=color-swatch]:[--size:--spacing(5)]",
+		"cms:[--btn-border:var(--cms-color-fg)]/15 cms:[--btn-icon-active:var(--btn-fg)] cms:[--btn-outline:var(--btn-bg)] cms:[--btn-radius:calc(var(--cms-radius-lg)-1px)] cms:[--btn-ring:var(--btn-bg)]/20",
+		"cms:bg-(--btn-bg) cms:text-(--btn-fg) cms:ring-(--btn-ring) cms:outline-(--btn-outline) cms:hover:bg-(--btn-overlay)",
+		"cms:relative cms:isolate cms:inline-flex cms:items-center cms:justify-center cms:border cms:border-(--btn-border) cms:font-medium cms:hover:no-underline",
+		"cms:focus:outline-0 cms:focus-visible:ring-2 cms:focus-visible:ring-offset-3 cms:focus-visible:ring-offset-bg cms:focus-visible:outline cms:focus-visible:outline-offset-2",
+		"cms:forced-colors:[--btn-icon:ButtonText] cms:forced-colors:hover:[--btn-icon:ButtonText] cms:*:[svg]:-mx-0.5 cms:*:[svg]:shrink-0 cms:*:[svg]:self-center cms:*:[svg]:text-(--btn-icon) cms:hover:*:[svg]:text-(--btn-icon-active)/90 cms:focus-visible:*:[svg]:text-(--btn-icon-active)/80",
+		"cms:*:data-[slot=loader]:-mx-0.5 cms:*:data-[slot=loader]:shrink-0 cms:*:data-[slot=loader]:self-center cms:*:data-[slot=loader]:text-(--btn-icon)",
+		"cms:disabled:opacity-50 cms:forced-colors:disabled:text-[GrayText] cms:pending:opacity-50",
+		"cms:*:data-[slot=color-swatch]:-mx-0.5 cms:*:data-[slot=color-swatch]:shrink-0 cms:*:data-[slot=color-swatch]:self-center cms:*:data-[slot=color-swatch]:[--size:--spacing(5)]",
 	],
 	variants: {
 		intent: {
 			primary:
-				"[--btn-bg:var(--color-primary)] [--btn-fg:var(--color-primary-fg)] [--btn-icon-active:var(--primary-fg)]/80 [--btn-icon:var(--primary-fg)]/60 [--btn-overlay:color-mix(in_oklab,var(--color-primary-fg)_10%,var(--color-primary)_90%)]",
+				"cms:[--btn-bg:var(--cms-color-primary)] cms:[--btn-fg:var(--cms-color-primary-fg)] cms:[--btn-icon-active:var(--primary-fg)]/80 cms:[--btn-icon:var(--primary-fg)]/60 cms:[--btn-overlay:color-mix(in_oklab,var(--cms-color-primary-fg)_10%,var(--cms-color-primary)_90%)]",
 			secondary:
-				"[--btn-bg:var(--color-secondary)] [--btn-fg:var(--color-secondary-fg)] [--btn-icon:var(--color-muted-fg)] [--btn-outline:var(--color-secondary-fg)] [--btn-overlay:color-mix(in_oklab,var(--color-secondary-fg)_10%,var(--color-secondary)_90%)] [--btn-ring:var(--color-muted-fg)]/20",
+				"cms:[--btn-bg:var(--cms-color-secondary)] cms:[--btn-fg:var(--cms-color-secondary-fg)] cms:[--btn-icon:var(--cms-color-muted-fg)] cms:[--btn-outline:var(--cms-color-secondary-fg)] cms:[--btn-overlay:color-mix(in_oklab,var(--cms-color-secondary-fg)_10%,var(--cms-color-secondary)_90%)] cms:[--btn-ring:var(--cms-color-muted-fg)]/20",
 			warning:
-				"[--btn-bg:var(--color-warning)] [--btn-fg:var(--color-warning-fg)] [--btn-icon:var(--color-warning-fg)]/60 [--btn-overlay:color-mix(in_oklab,var(--color-white)_10%,var(--color-warning)_90%)]",
+				"cms:[--btn-bg:var(--cms-color-warning)] cms:[--btn-fg:var(--cms-color-warning-fg)] cms:[--btn-icon:var(--cms-color-warning-fg)]/60 cms:[--btn-overlay:color-mix(in_oklab,var(--cms-color-white)_10%,var(--cms-color-warning)_90%)]",
 			danger:
-				"[--btn-bg:var(--color-danger)] [--btn-fg:var(--color-danger-fg)] [--btn-icon:color-mix(in_oklab,var(--color-danger-fg)_60%,var(--danger)_40%)] [--btn-overlay:color-mix(in_oklab,var(--color-white)_10%,var(--color-danger)_90%)]",
+				"cms:[--btn-bg:var(--cms-color-danger)] cms:[--btn-fg:var(--cms-color-danger-fg)] cms:[--btn-icon:color-mix(in_oklab,var(--cms-color-danger-fg)_60%,var(--danger)_40%)] cms:[--btn-overlay:color-mix(in_oklab,var(--cms-color-white)_10%,var(--cms-color-danger)_90%)]",
 			success:
-				"[--btn-bg:var(--color-success)] [--btn-fg:var(--color-success-fg)] [--btn-icon:color-mix(in_oklab,var(--color-success-fg)_60%,var(--success)_40%)] [--btn-overlay:color-mix(in_oklab,var(--color-white)_10%,var(--color-success)_90%)]",
+				"cms:[--btn-bg:var(--cms-color-success)] cms:[--btn-fg:var(--cms-color-success-fg)] cms:[--btn-icon:color-mix(in_oklab,var(--cms-color-success-fg)_60%,var(--success)_40%)] cms:[--btn-overlay:color-mix(in_oklab,var(--cms-color-white)_10%,var(--cms-color-success)_90%)]",
 			outline:
-				"border-border [--btn-bg:transparent] [--btn-icon:var(--color-muted-fg)] [--btn-outline:var(--color-ring)] [--btn-overlay:var(--color-secondary)] [--btn-ring:var(--color-ring)]/20",
+				"cms:border-border cms:[--btn-bg:transparent] cms:[--btn-icon:var(--cms-color-muted-fg)] cms:[--btn-outline:var(--cms-color-ring)] cms:[--btn-overlay:var(--cms-color-secondary)] cms:[--btn-ring:var(--cms-color-ring)]/20",
 			plain:
-				"border-transparent [--btn-bg:transparent] [--btn-icon:var(--color-muted-fg)] [--btn-outline:var(--color-ring)] [--btn-overlay:var(--color-secondary)] [--btn-ring:var(--color-ring)]/20",
+				"cms:border-transparent cms:[--btn-bg:transparent] cms:[--btn-icon:var(--cms-color-muted-fg)] cms:[--btn-outline:var(--cms-color-ring)] cms:[--btn-overlay:var(--cms-color-secondary)] cms:[--btn-ring:var(--cms-color-ring)]/20",
 		},
 		size: {
 			xs: [
-				"gap-x-1.5 px-[calc(--spacing(3)-1px)] py-[calc(--spacing(1.5)-1px)] text-sm min-block-8 sm:px-2 sm:py-[calc(--spacing(1.5)-1px)] sm:text-xs/4 sm:min-block-7",
-				"*:[svg]:-mx-px *:[svg]:block-3.5 *:[svg]:inline-3.5 sm:*:[svg]:block-3 sm:*:[svg]:inline-3",
-				"*:data-[slot=loader]:-mx-px *:data-[slot=loader]:block-3.5 *:data-[slot=loader]:inline-3.5 sm:*:data-[slot=loader]:block-3 sm:*:data-[slot=loader]:inline-3",
+				"cms:gap-x-1.5 cms:px-[calc(--spacing(3)-1px)] cms:py-[calc(--spacing(1.5)-1px)] cms:text-sm cms:min-block-8 cms:sm:px-2 cms:sm:py-[calc(--spacing(1.5)-1px)] cms:sm:text-xs/4 cms:sm:min-block-7",
+				"cms:*:[svg]:-mx-px cms:*:[svg]:block-3.5 cms:*:[svg]:inline-3.5 cms:sm:*:[svg]:block-3 cms:sm:*:[svg]:inline-3",
+				"cms:*:data-[slot=loader]:-mx-px cms:*:data-[slot=loader]:block-3.5 cms:*:data-[slot=loader]:inline-3.5 cms:sm:*:data-[slot=loader]:block-3 cms:sm:*:data-[slot=loader]:inline-3",
 			],
 			sm: [
-				"gap-x-1.5 px-3 py-[calc(--spacing(2)-1px)] min-block-9 sm:px-[calc(--spacing(3)-1px)] sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/5 sm:min-block-8",
-				"*:[svg]:block-4.5 *:[svg]:inline-4.5 sm:*:[svg]:block-4 sm:*:[svg]:inline-4",
-				"*:data-[slot=loader]:block-4.5 *:data-[slot=loader]:inline-4.5 sm:*:data-[slot=loader]:block-4 sm:*:data-[slot=loader]:inline-4",
+				"cms:gap-x-1.5 cms:px-3 cms:py-[calc(--spacing(2)-1px)] cms:min-block-9 cms:sm:px-[calc(--spacing(3)-1px)] cms:sm:py-[calc(--spacing(1.5)-1px)] cms:sm:text-sm/5 cms:sm:min-block-8",
+				"cms:*:[svg]:block-4.5 cms:*:[svg]:inline-4.5 cms:sm:*:[svg]:block-4 cms:sm:*:[svg]:inline-4",
+				"cms:*:data-[slot=loader]:block-4.5 cms:*:data-[slot=loader]:inline-4.5 cms:sm:*:data-[slot=loader]:block-4 cms:sm:*:data-[slot=loader]:inline-4",
 			],
 			md: [
-				"gap-x-2 px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] min-block-10 sm:px-3 sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/6 sm:min-block-9",
-				"*:[svg]:block-5 *:[svg]:inline-5 sm:*:[svg]:block-4 sm:*:[svg]:inline-4",
-				"*:data-[slot=loader]:block-5 *:data-[slot=loader]:inline-5 sm:*:data-[slot=loader]:block-4 sm:*:data-[slot=loader]:inline-4",
+				"cms:gap-x-2 cms:px-[calc(--spacing(3.5)-1px)] cms:py-[calc(--spacing(2.5)-1px)] cms:min-block-10 cms:sm:px-3 cms:sm:py-[calc(--spacing(1.5)-1px)] cms:sm:text-sm/6 cms:sm:min-block-9",
+				"cms:*:[svg]:block-5 cms:*:[svg]:inline-5 cms:sm:*:[svg]:block-4 cms:sm:*:[svg]:inline-4",
+				"cms:*:data-[slot=loader]:block-5 cms:*:data-[slot=loader]:inline-5 cms:sm:*:data-[slot=loader]:block-4 cms:sm:*:data-[slot=loader]:inline-4",
 			],
 			lg: [
-				"gap-x-2 px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(3)-1px)] min-block-10 sm:px-3 sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/7 sm:min-block-9",
-				"*:[svg]:block-5 *:[svg]:inline-5 sm:*:[svg]:block-4.5 sm:*:[svg]:inline-4.5",
-				"*:data-[slot=loader]:block-5 *:data-[slot=loader]:inline-5 sm:*:data-[slot=loader]:block-4.5 sm:*:data-[slot=loader]:inline-4.5",
+				"cms:gap-x-2 cms:px-[calc(--spacing(3.5)-1px)] cms:py-[calc(--spacing(3)-1px)] cms:min-block-10 cms:sm:px-3 cms:sm:py-[calc(--spacing(1.5)-1px)] cms:sm:text-sm/7 cms:sm:min-block-9",
+				"cms:*:[svg]:block-5 cms:*:[svg]:inline-5 cms:sm:*:[svg]:block-4.5 cms:sm:*:[svg]:inline-4.5",
+				"cms:*:data-[slot=loader]:block-5 cms:*:data-[slot=loader]:inline-5 cms:sm:*:data-[slot=loader]:block-4.5 cms:sm:*:data-[slot=loader]:inline-4.5",
 			],
 			"sq-xs": [
-				"touch-target shrink-0 block-8 inline-8 sm:block-7 sm:inline-7",
-				"*:[svg]:block-3.5 *:[svg]:inline-3.5 sm:*:[svg]:block-3 sm:*:[svg]:inline-3",
-				"*:data-[slot=loader]:block-3.5 *:data-[slot=loader]:inline-3.5 sm:*:data-[slot=loader]:block-3 sm:*:data-[slot=loader]:inline-3",
+				"cms:touch-target cms:shrink-0 cms:block-8 cms:inline-8 cms:sm:block-7 cms:sm:inline-7",
+				"cms:*:[svg]:block-3.5 cms:*:[svg]:inline-3.5 cms:sm:*:[svg]:block-3 cms:sm:*:[svg]:inline-3",
+				"cms:*:data-[slot=loader]:block-3.5 cms:*:data-[slot=loader]:inline-3.5 cms:sm:*:data-[slot=loader]:block-3 cms:sm:*:data-[slot=loader]:inline-3",
 			],
 			"sq-sm": [
-				"touch-target shrink-0 block-10 inline-10 sm:block-8 sm:inline-8",
-				"*:[svg]:block-4.5 *:[svg]:inline-4.5 sm:*:[svg]:block-4 sm:*:[svg]:inline-4",
-				"*:data-[slot=loader]:block-4.5 *:data-[slot=loader]:inline-4.5 sm:*:data-[slot=loader]:block-4 sm:*:data-[slot=loader]:inline-4",
+				"cms:touch-target cms:shrink-0 cms:block-10 cms:inline-10 cms:sm:block-8 cms:sm:inline-8",
+				"cms:*:[svg]:block-4.5 cms:*:[svg]:inline-4.5 cms:sm:*:[svg]:block-4 cms:sm:*:[svg]:inline-4",
+				"cms:*:data-[slot=loader]:block-4.5 cms:*:data-[slot=loader]:inline-4.5 cms:sm:*:data-[slot=loader]:block-4 cms:sm:*:data-[slot=loader]:inline-4",
 			],
 			"sq-md": [
-				"touch-target shrink-0 block-11 inline-11 sm:block-9 sm:inline-9",
-				"*:[svg]:block-5 *:[svg]:inline-5 sm:*:[svg]:block-4.5 sm:*:[svg]:inline-4.5",
-				"*:data-[slot=loader]:block-5 *:data-[slot=loader]:inline-5 sm:*:data-[slot=loader]:block-4.5 sm:*:data-[slot=loader]:inline-4.5",
+				"cms:touch-target cms:shrink-0 cms:block-11 cms:inline-11 cms:sm:block-9 cms:sm:inline-9",
+				"cms:*:[svg]:block-5 cms:*:[svg]:inline-5 cms:sm:*:[svg]:block-4.5 cms:sm:*:[svg]:inline-4.5",
+				"cms:*:data-[slot=loader]:block-5 cms:*:data-[slot=loader]:inline-5 cms:sm:*:data-[slot=loader]:block-4.5 cms:sm:*:data-[slot=loader]:inline-4.5",
 			],
 			"sq-lg": [
-				"touch-target shrink-0 block-12 inline-12 sm:block-10 sm:inline-10",
-				"*:[svg]:block-6 *:[svg]:inline-6 sm:*:[svg]:block-5 sm:*:[svg]:inline-5",
-				"*:data-[slot=loader]:block-6 *:data-[slot=loader]:inline-6 sm:*:data-[slot=loader]:block-5 sm:*:data-[slot=loader]:inline-5",
+				"cms:touch-target cms:shrink-0 cms:block-12 cms:inline-12 cms:sm:block-10 cms:sm:inline-10",
+				"cms:*:[svg]:block-6 cms:*:[svg]:inline-6 cms:sm:*:[svg]:block-5 cms:sm:*:[svg]:inline-5",
+				"cms:*:data-[slot=loader]:block-6 cms:*:data-[slot=loader]:inline-6 cms:sm:*:data-[slot=loader]:block-5 cms:sm:*:data-[slot=loader]:inline-5",
 			],
 		},
 
 		isCircle: {
-			true: "rounded-full",
-			false: "rounded-lg",
+			true: "cms:rounded-full",
+			false: "cms:rounded-lg",
 		},
 	},
 	defaultVariants: {

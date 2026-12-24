@@ -152,17 +152,17 @@ export function MediaUploader(props: {
 	const isUploading = uploads.some((item) => item.status === "uploading");
 
 	return (
-		<div className="flex flex-col gap-3">
+		<div className="cms:flex cms:flex-col cms:gap-3">
 			<DropZone
 				onDrop={(event) => {
 					void Promise.all(
 						event.items.filter((item) => item.kind === "file").map((item) => item.getFile()),
 					).then((files) => uploadAll(allowsMultiple ? files : files.slice(0, 1)));
 				}}
-				className="flex-col gap-3 bg-muted/50 text-center"
+				className="cms:flex-col cms:gap-3 cms:bg-muted/50 cms:text-center"
 			>
-				<span className="flex items-center justify-center rounded-full bg-bg text-muted-fg shadow-xs ring ring-border block-10 inline-10">
-					<Upload aria-hidden={true} className="block-5 inline-5" />
+				<span className="cms:flex cms:items-center cms:justify-center cms:rounded-full cms:bg-bg cms:text-muted-fg cms:shadow-xs cms:ring cms:ring-border cms:block-10 cms:inline-10">
+					<Upload aria-hidden={true} className="cms:block-5 cms:inline-5" />
 				</span>
 				<Text>Drop files here, or</Text>
 				<FileTrigger
@@ -177,26 +177,29 @@ export function MediaUploader(props: {
 				>
 					{allowsMultiple ? "Choose files" : "Choose a file"}
 				</FileTrigger>
-				<Text className="text-xs/5">Images (jpeg, png, webp, avif, gif, svg) and pdfs.</Text>
+				<Text className="cms:text-xs/5">Images (jpeg, png, webp, avif, gif, svg) and pdfs.</Text>
 			</DropZone>
 			{uploads.length > 0 && (
-				<ul aria-live="polite" className="flex flex-col gap-1 text-sm/6">
+				<ul aria-live="polite" className="cms:flex cms:flex-col cms:gap-1 cms:text-sm/6">
 					{uploads.map((item, index) => (
 						<li
 							key={index}
-							className={`flex items-center gap-2 ${item.status === "error" ? "text-danger-subtle-fg" : "text-fg"}`}
+							className={`cms:flex cms:items-center cms:gap-2 ${item.status === "error" ? "cms:text-danger-subtle-fg" : "cms:text-fg"}`}
 						>
 							{item.status === "uploading" ? (
-								<Loader aria-label="Uploading" className="text-muted-fg block-4 inline-4" />
+								<Loader
+									aria-label="Uploading"
+									className="cms:text-muted-fg cms:block-4 cms:inline-4"
+								/>
 							) : item.status === "done" ? (
 								<CircleCheck
 									aria-hidden={true}
-									className="text-success-subtle-fg block-4 inline-4"
+									className="cms:text-success-subtle-fg cms:block-4 cms:inline-4"
 								/>
 							) : (
-								<CircleAlert aria-hidden={true} className="block-4 inline-4" />
+								<CircleAlert aria-hidden={true} className="cms:block-4 cms:inline-4" />
 							)}
-							<span className="truncate min-inline-0">
+							<span className="cms:truncate cms:min-inline-0">
 								{item.name}:{" "}
 								{item.status === "uploading"
 									? "uploading…"

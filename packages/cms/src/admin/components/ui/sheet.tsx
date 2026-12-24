@@ -34,13 +34,14 @@ interface SheetContentProps
 }
 
 const positionVariants = {
-	top: "[--sheet-stack-y:8px] w-full max-w-[800px] rounded-b-4xl border-b data-[float=false]:border-x data-[float=true]:mx-2 data-[float=true]:mt-2 data-[float=true]:w-[calc(100%-1rem)] data-[float=true]:border-b-0",
+	top: "cms:[--sheet-stack-y:8px] cms:w-full cms:max-w-[800px] cms:rounded-b-4xl cms:border-b cms:data-[float=false]:border-x cms:data-[float=true]:mx-2 cms:data-[float=true]:mt-2 cms:data-[float=true]:w-[calc(100%-1rem)] cms:data-[float=true]:border-b-0",
 	bottom:
-		"[--sheet-stack-y:-8px] w-full max-w-[800px] rounded-t-4xl border-t data-[float=false]:border-x data-[float=true]:mx-2 data-[float=true]:mb-2 data-[float=true]:w-[calc(100%-1rem)] data-[float=true]:border-t-0",
-	left: "[--sheet-stack-x:8px] h-dvh w-3/4 border-r sm:max-w-80 data-[float=true]:my-2 data-[float=true]:ml-2 data-[float=true]:h-[calc(100dvh-1rem)] data-[float=true]:border-r-0",
+		"cms:[--sheet-stack-y:-8px] cms:w-full cms:max-w-[800px] cms:rounded-t-4xl cms:border-t cms:data-[float=false]:border-x cms:data-[float=true]:mx-2 cms:data-[float=true]:mb-2 cms:data-[float=true]:w-[calc(100%-1rem)] cms:data-[float=true]:border-t-0",
+	left: "cms:[--sheet-stack-x:8px] cms:h-dvh cms:w-3/4 cms:border-r cms:sm:max-w-80 cms:data-[float=true]:my-2 cms:data-[float=true]:ml-2 cms:data-[float=true]:h-[calc(100dvh-1rem)] cms:data-[float=true]:border-r-0",
 	right:
-		"[--sheet-stack-x:-8px] h-dvh w-3/4 border-l sm:max-w-80 data-[float=true]:my-2 data-[float=true]:mr-2 data-[float=true]:h-[calc(100dvh-1rem)] data-[float=true]:border-l-0",
-	center: "w-[calc(100%-2rem)] max-w-lg rounded-2xl border data-[float=true]:border-0",
+		"cms:[--sheet-stack-x:-8px] cms:h-dvh cms:w-3/4 cms:border-l cms:sm:max-w-80 cms:data-[float=true]:my-2 cms:data-[float=true]:mr-2 cms:data-[float=true]:h-[calc(100dvh-1rem)] cms:data-[float=true]:border-l-0",
+	center:
+		"cms:w-[calc(100%-2rem)] cms:max-w-lg cms:rounded-2xl cms:border cms:data-[float=true]:border-0",
 };
 
 const SheetContent = ({
@@ -71,11 +72,11 @@ const SheetContent = ({
 			snapPoints={snapPoints}
 			position={position}
 			preventDismissal={preventDismissal}
-			className={cx("z-50", overlay?.className)}
+			className={cx("cms:z-50", overlay?.className)}
 		>
 			<SheetBackdrop
 				swipeAnimation="sheet-backdrop"
-				className="data-[stack-index='0']:bg-black/15"
+				className="cms:data-[stack-index='0']:bg-black/15"
 				swipeAnimationRange={snapPoints ? { start: snapPoints.length - 1 } : undefined}
 			/>
 			<SheetPrimitive
@@ -83,9 +84,9 @@ const SheetContent = ({
 				stackAnimation="sheet-scale-back"
 				data-float={isFloat}
 				className={cx(
-					"relative box-content shrink-0 origin-top border-fg/20 bg-overlay text-overlay-fg shadow-lg transition-transform [--sheet-gap:0px] motion-reduce:transition-none dark:border-border data-[float=true]:[--sheet-gap:16px]",
-					"not-supports-[animation-timeline:view()]:data-has-descendants:transform-[translate(var(--sheet-stack-x,0px),var(--sheet-stack-y,0px))_scale(0.95)]",
-					"dark:data-[float=true]:ring-border data-[float=true]:rounded-lg data-[float=true]:ring data-[float=true]:ring-fg/5",
+					"cms:relative cms:box-content cms:shrink-0 cms:origin-top cms:border-fg/20 cms:bg-overlay cms:text-overlay-fg cms:shadow-lg cms:transition-transform cms:[--sheet-gap:0px] cms:motion-reduce:transition-none cms:dark:border-border cms:data-[float=true]:[--sheet-gap:16px]",
+					"cms:not-supports-[animation-timeline:view()]:data-has-descendants:transform-[translate(var(--sheet-stack-x,0px),var(--sheet-stack-y,0px))_scale(0.95)]",
+					"cms:dark:data-[float=true]:ring-border cms:data-[float=true]:rounded-lg cms:data-[float=true]:ring cms:data-[float=true]:ring-fg/5",
 					positionVariants[resolvedPosition],
 					className,
 				)}
@@ -93,12 +94,12 @@ const SheetContent = ({
 				{preventDismissal !== true && position === "bottom" && (
 					<div
 						aria-hidden="true"
-						className="pointer-events-none absolute inset-s-1/2 inset-bs-2 -translate-x-1/2 rounded-full bg-fg/30 block-1 inline-10"
+						className="cms:pointer-events-none cms:absolute cms:inset-s-1/2 cms:inset-bs-2 cms:-translate-x-1/2 cms:rounded-full cms:bg-fg/30 cms:block-1 cms:inline-10"
 					/>
 				)}
 				<SheetContentPrimitive
 					data-slot="dialog"
-					className="peer/dialog group/dialog relative flex flex-col overflow-hidden outline-hidden [--gutter:--spacing(6)] max-block-[calc(var(--visual-viewport-height)-var(--sheet-gap))]"
+					className="cms:peer/dialog cms:group/dialog cms:relative cms:flex cms:flex-col cms:overflow-hidden cms:outline-hidden cms:[--gutter:--spacing(6)] cms:max-block-[calc(var(--visual-viewport-height)-var(--sheet-gap))]"
 				>
 					{children}
 				</SheetContentPrimitive>

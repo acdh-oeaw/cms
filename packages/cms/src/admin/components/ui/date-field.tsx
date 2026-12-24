@@ -20,25 +20,25 @@ export function DateField<T extends DateValue>({
 		<DateFieldPrimitive
 			{...props}
 			data-slot="control"
-			className={cx(fieldStyles({ className: "w-fit" }), className)}
+			className={cx(fieldStyles({ className: "cms:w-fit" }), className)}
 		/>
 	);
 }
 
 export function DateInput({ className, ...props }: Omit<DateInputProps, "children">): ReactNode {
 	return (
-		<span data-slot="control" className="relative block">
+		<span data-slot="control" className="cms:relative cms:block">
 			<DateInputPrimitive
 				className={cx(
-					"relative block appearance-none rounded-lg px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] sm:px-[calc(--spacing(3)-1px)] sm:py-[calc(--spacing(1.5)-1px)]",
-					"text-base/6 text-fg placeholder:text-muted-fg sm:text-sm/6",
-					"bg-(--control-bg,transparent)",
-					"border border-input enabled:hover:border-muted-fg/30",
-					"focus-within:border-ring/70 focus-within:bg-primary-subtle/5 focus-within:ring-3 focus-within:ring-ring/20 focus-within:outline-hidden focus-within:hover:border-ring/80",
-					"group-open:border-ring/70 group-open:bg-primary-subtle/5 group-open:ring-3 group-open:ring-ring/20 group-open:outline-hidden group-open:enabled:hover:border-ring/80",
-					"invalid:border-danger-subtle-fg/70 invalid:bg-danger-subtle/5 invalid:enabled:hover:border-danger-subtle-fg/80 focus-within:invalid:border-danger-subtle-fg/70 focus-within:invalid:bg-danger-subtle/5 focus-within:invalid:ring-danger-subtle-fg/20 focus-within:invalid:hover:border-danger-subtle-fg/80",
-					"disabled:bg-muted in-disabled:bg-muted forced-colors:disabled:text-[GrayText] forced-colors:in-disabled:text-[GrayText]",
-					"dark:scheme-dark",
+					"cms:relative cms:block cms:appearance-none cms:rounded-lg cms:px-[calc(--spacing(3.5)-1px)] cms:py-[calc(--spacing(2.5)-1px)] cms:sm:px-[calc(--spacing(3)-1px)] cms:sm:py-[calc(--spacing(1.5)-1px)]",
+					"cms:text-base/6 cms:text-fg cms:placeholder:text-muted-fg cms:sm:text-sm/6",
+					"cms:bg-(--control-bg,transparent)",
+					"cms:border cms:border-input cms:enabled:hover:border-muted-fg/30",
+					"cms:focus-within:border-ring/70 cms:focus-within:bg-primary-subtle/5 cms:focus-within:ring-3 cms:focus-within:ring-ring/20 cms:focus-within:outline-hidden cms:focus-within:hover:border-ring/80",
+					"cms:group-open:border-ring/70 cms:group-open:bg-primary-subtle/5 cms:group-open:ring-3 cms:group-open:ring-ring/20 cms:group-open:outline-hidden cms:group-open:enabled:hover:border-ring/80",
+					"cms:invalid:border-danger-subtle-fg/70 cms:invalid:bg-danger-subtle/5 cms:invalid:enabled:hover:border-danger-subtle-fg/80 cms:focus-within:invalid:border-danger-subtle-fg/70 cms:focus-within:invalid:bg-danger-subtle/5 cms:focus-within:invalid:ring-danger-subtle-fg/20 cms:focus-within:invalid:hover:border-danger-subtle-fg/80",
+					"cms:disabled:bg-muted cms:in-disabled:bg-muted cms:forced-colors:disabled:text-[GrayText] cms:forced-colors:in-disabled:text-[GrayText]",
+					"cms:dark:scheme-dark",
 					className,
 				)}
 				{...props}
@@ -47,10 +47,10 @@ export function DateInput({ className, ...props }: Omit<DateInputProps, "childre
 					<DateSegment
 						segment={segment}
 						className={twJoin(
-							"inline shrink-0 rounded-sm px-1 py-0.5 tracking-wider text-fg caret-transparent outline-0 data-placeholder:not-data-focused:text-muted-fg sm:text-sm type-literal:px-0",
-							"focus:bg-primary-subtle focus:text-primary-subtle-fg focus:data-invalid:bg-danger-subtle focus:data-invalid:text-danger-subtle-fg forced-colors:focus:bg-[Highlight] forced-colors:focus:text-[HighlightText]",
-							"forced-color-adjust-none forced-colors:text-[ButtonText]",
-							"disabled:bg-muted in-disabled:bg-muted forced-colors:disabled:text-[GrayText]",
+							"cms:inline cms:shrink-0 cms:rounded-sm cms:px-1 cms:py-0.5 cms:tracking-wider cms:text-fg cms:caret-transparent cms:outline-0 cms:data-placeholder:not-data-focused:text-muted-fg cms:sm:text-sm cms:type-literal:px-0",
+							"cms:focus:bg-primary-subtle cms:focus:text-primary-subtle-fg cms:focus:data-invalid:bg-danger-subtle cms:focus:data-invalid:text-danger-subtle-fg cms:forced-colors:focus:bg-[Highlight] cms:forced-colors:focus:text-[HighlightText]",
+							"cms:forced-color-adjust-none cms:forced-colors:text-[ButtonText]",
+							"cms:disabled:bg-muted cms:in-disabled:bg-muted cms:forced-colors:disabled:text-[GrayText]",
 						)}
 					/>
 				)}

@@ -20,9 +20,9 @@ export function MissingTranslation(props: {
 	const { locales, locale, entryLocales } = translation;
 
 	return (
-		<div className="flex flex-col items-center gap-4 rounded-lg border border-dashed border-input p-8 text-center">
+		<div className="cms:flex cms:flex-col cms:items-center cms:gap-4 cms:rounded-lg cms:border cms:border-dashed cms:border-input cms:p-8 cms:text-center">
 			<Text>This entry is not translated to {locales[locale]!.label} yet.</Text>
-			<div className="flex flex-wrap justify-center gap-2">
+			<div className="cms:flex cms:flex-wrap cms:justify-center cms:gap-2">
 				<Button
 					intent="outline"
 					onPress={() => {

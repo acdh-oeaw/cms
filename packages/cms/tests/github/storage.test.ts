@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { createGitHubClient, createStaticTokenProvider } from "../../src/storage/github/client.ts";
 import { createGitHubStorage } from "../../src/storage/github/storage.ts";
-import { ConflictError } from "../../src/storage/types.ts";
+import { ConflictError, RefNotFoundError } from "../../src/storage/types.ts";
 import { createFakeGitHub } from "./fake-github.ts";
 import { getRejection } from "../helpers.ts";
 
@@ -202,6 +202,32 @@ describe("github storage", () => {
 			expect(String(error)).toContain("Repository rule violations found");
 		}
 		expect(github.ref("main")).toBe(base);
+	});
+
+	test("throws if github does not find the ref when writing it", async () => {
+		const { github } = setup();
+		const client = createGitHubClient({
+			repository: "owner/repo",
+			auth: createStaticTokenProvider("token"),
+			fetch: (url, init) =>
+				init?.method === "PATCH"
+					? Promise.resolve(Response.json({ message: "Not Found" }, { status: 404 }))
+					: github.fetch(url, init),
+		});
+		const storage = createGitHubStorage({ client });
+
+		const rejection = await getRejection(
+			storage.commit({
+				ref: "main",
+				expectedRevision: (await storage.resolve("main"))!,
+				changes: [{ type: "put", path: "content/news/c", data: { title: "C" } }],
+				message: "Add c",
+				author,
+			}),
+		);
+
+		expect(rejection).toBeInstanceOf(RefNotFoundError);
+		expect(rejection).toMatchObject({ ref: "main" });
 	});
 
 	test("lists changed paths between revisions", async () => {

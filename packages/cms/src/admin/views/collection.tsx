@@ -52,7 +52,7 @@ export function CollectionView(props: CollectionViewProps): ReactNode {
 				</a>
 			</PageHeader>
 			{languages.length > 0 && (
-				<nav aria-label="Languages" className="mb-4 flex flex-wrap gap-1">
+				<nav aria-label="Languages" className="cms:mb-4 cms:flex cms:flex-wrap cms:gap-1">
 					{[{ id: null, label: "All languages", isSelected: language == null }, ...languages].map(
 						(item) => (
 							<a
@@ -71,12 +71,12 @@ export function CollectionView(props: CollectionViewProps): ReactNode {
 				</nav>
 			)}
 			{entries.length === 0 ? (
-				<div className="rounded-lg border border-dashed border-input p-10 text-center text-sm text-muted-fg">
+				<div className="cms:rounded-lg cms:border cms:border-dashed cms:border-input cms:p-10 cms:text-center cms:text-sm cms:text-muted-fg">
 					No entries yet.
 				</div>
 			) : (
-				<Card className="gap-0 overflow-hidden py-0">
-					<ul className="divide-y divide-border" role="list">
+				<Card className="cms:gap-0 cms:overflow-hidden cms:py-0">
+					<ul className="cms:divide-y cms:divide-border" role="list">
 						{entries.map((entry) => {
 							const status = statusBadges[entry.status];
 
@@ -84,13 +84,17 @@ export function CollectionView(props: CollectionViewProps): ReactNode {
 								<li key={entry.id}>
 									<a
 										href={`${url}/entries/${entry.id}${search}`}
-										className="flex items-center justify-between gap-4 px-4 py-3 -outline-offset-2 hover:bg-muted"
+										className="cms:flex cms:items-center cms:justify-between cms:gap-4 cms:px-4 cms:py-3 cms:-outline-offset-2 cms:hover:bg-muted"
 									>
-										<span className="flex min-w-0 flex-col">
-											<span className="truncate text-sm/6 font-medium text-fg">{entry.label}</span>
-											<span className="truncate font-mono text-xs/5 text-muted-fg">{entry.id}</span>
+										<span className="cms:flex cms:min-w-0 cms:flex-col">
+											<span className="cms:truncate cms:text-sm/6 cms:font-medium cms:text-fg">
+												{entry.label}
+											</span>
+											<span className="cms:truncate cms:font-mono cms:text-xs/5 cms:text-muted-fg">
+												{entry.id}
+											</span>
 										</span>
-										<span className="flex shrink-0 items-center gap-2">
+										<span className="cms:flex cms:shrink-0 cms:items-center cms:gap-2">
 											{!entry.isValid && (
 												<Badge intent="danger">
 													<AlertCircle aria-hidden="true" data-slot="icon" />
@@ -107,7 +111,7 @@ export function CollectionView(props: CollectionViewProps): ReactNode {
 												</Badge>
 											)}
 											{status != null && <Badge intent={status.intent}>{status.label}</Badge>}
-											<ChevronRight aria-hidden="true" className="size-4 text-muted-fg" />
+											<ChevronRight aria-hidden="true" className="cms:size-4 cms:text-muted-fg" />
 										</span>
 									</a>
 								</li>
