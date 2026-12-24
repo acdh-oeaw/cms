@@ -1,0 +1,24 @@
+{
+	"publicationDate": "2026-12-10",
+	"authors": [],
+	"translations": {
+		"en-GB": {
+			"title": "Only in English",
+			"summary": "An entry without a German translation.",
+			"content": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "On the German site, this entry is not listed, and its page links to this one."
+							}
+						]
+					}
+				]
+			}
+		}
+	}
+}

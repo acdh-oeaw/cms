@@ -27,6 +27,7 @@ import {
 } from "@acdh-oeaw/cms/storage/github";
 import { createGitHubWebhook } from "@acdh-oeaw/cms/webhooks/github";
 
+import { getLocalizedPath, localeNames } from "../i18n/locales.ts";
 import { config } from "./config.ts";
 
 /** Picks an implementation for each layer. A real app would usually only need the ones it deploys with. */
@@ -131,17 +132,30 @@ function create() {
 			return revision;
 		},
 		async loadDocuments() {
-			const news = await cms.createReader().list("news");
+			const reader = cms.createReader();
 
-			return news.map(({ id, data }) => {
-				return {
-					id: `news:${id}`,
-					type: "news",
-					title: data.title,
-					text: extractText(config.collections.news.fields, { ...data, title: undefined }),
-					url: `/news/${id}`,
-				};
-			});
+			/** One document per language, which only has the entries translated to it. */
+			const documents = await Promise.all(
+				localeNames.map(async (locale) => {
+					const news = await reader.withLocale(locale).list("news");
+
+					return news.map(({ id, data }) => {
+						return {
+							id: `${locale}:news:${id}`,
+							type: "news",
+							locale,
+							title: data.title,
+							text: extractText(config.collections.news.translatedFields, {
+								...data,
+								title: undefined,
+							}),
+							url: getLocalizedPath(locale, `/news/${id}`),
+						};
+					});
+				}),
+			);
+
+			return documents.flat();
 		},
 	});
 

@@ -11,14 +11,20 @@ export type { AssetStorage } from "./media/assets.ts";
 export { type MediaEntryData, isRasterImage, mediaCollectionName } from "./media/collection.ts";
 export type { ImageLoader, ImageOptions, ImageService, ImageSource } from "./media/images.ts";
 export type { MediaService, MediaUsage } from "./media/service.ts";
-export { getContentPaths } from "./paths.ts";
+export { getContentAlternates, getContentPaths } from "./paths.ts";
 export {
 	type CollectionEntry,
 	ContentValidationError,
 	type Entry,
+	type LocalizedCollectionEntry,
+	type LocalizedReader,
+	type LocalizedSingleton,
 	type Reader,
 	RefNotFoundError,
 	type SingletonData,
+	type Translated,
+	type TranslatedCollectionEntry,
+	type Untranslated,
 	createReader,
 } from "./reader.ts";
 export type { CookieOptions, CookieStore, InvalidateTags, RequestContext } from "./request.ts";

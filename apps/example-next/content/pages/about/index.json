@@ -1,25 +1,53 @@
 {
-	"title": "About",
 	"sections": [
 		{
 			"type": "text",
 			"data": {
-				"title": "What this is",
-				"content": {
-					"type": "doc",
-					"content": [
-						{
-							"type": "paragraph",
+				"translations": {
+					"en-GB": {
+						"title": "What this is",
+						"content": {
+							"type": "doc",
 							"content": [
 								{
-									"type": "text",
-									"text": "An example app for the cms package."
+									"type": "paragraph",
+									"content": [
+										{
+											"type": "text",
+											"text": "An example app for the cms package."
+										}
+									]
 								}
 							]
 						}
-					]
+					},
+					"de-AT": {
+						"title": "Was das ist",
+						"content": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "paragraph",
+									"content": [
+										{
+											"type": "text",
+											"text": "Eine Beispiel-App für das CMS-Paket."
+										}
+									]
+								}
+							]
+						}
+					}
 				}
 			}
 		}
-	]
+	],
+	"translations": {
+		"en-GB": {
+			"title": "About"
+		},
+		"de-AT": {
+			"title": "Über uns"
+		}
+	}
 }

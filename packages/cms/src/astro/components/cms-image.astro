@@ -1,12 +1,15 @@
 ---
 import { cms } from "virtual:acdh-cms/server";
 
-import { type MediaEntryData, mediaCollectionName } from "../../media/collection.ts";
+import { mediaCollectionName } from "../../media/collection.ts";
+import { getImageData } from "../../media/entry.ts";
 export interface Props {
 	/** The id of a media entry. */
 	id: string;
 	/** Overrides the media entry's alternative text. */
 	alt?: string;
+	/** The locale of the alternative text. Required if the media collection is `translated`, unless there is an `alt`. */
+	locale?: string;
 	/**
 	 * Matches the image's rendered width at different viewport sizes, e.g. `(min-width: 48rem) 48rem, 100vw` - or a
 	 * function of the image's size, e.g. for images whose width follows from their height.
@@ -24,6 +27,7 @@ export interface Props {
 const {
 	id,
 	alt,
+	locale,
 	sizes = "100vw",
 	widths = [320, 640, 960, 1280, 1920],
 	loading = "lazy",
@@ -34,7 +38,7 @@ const {
 
 /** Tags the page, so that e.g. editing the alternative text in the media library updates it. */
 const entry = await Astro.locals.content.entry(mediaCollectionName, id);
-const data = entry?.data as MediaEntryData | undefined;
+const data = getImageData(cms.config, entry?.data, { alt, locale });
 ---
 
 {data != null && data.contentType.startsWith("image/") && (
@@ -42,7 +46,7 @@ const data = entry?.data as MediaEntryData | undefined;
 		src={cms.getImageUrl(id, data, { width: 960 })}
 		srcset={cms.getImageSrcSet(id, data, widths)}
 		sizes={typeof sizes === "function" ? sizes(data) : sizes}
-		alt={alt ?? data.alt}
+		alt={data.alt}
 		width={data.width}
 		height={data.height}
 		loading={loading}

@@ -1,17 +1,37 @@
 {
-	"title": "Example site",
-	"lead": "A site for trying out the cms.",
 	"sections": [
 		{
 			"type": "links",
 			"data": {
-				"links": [
-					{
-						"label": "Read the news",
-						"href": "/news"
+				"translations": {
+					"en-GB": {
+						"links": [
+							{
+								"label": "Read the news",
+								"href": "/en/news"
+							}
+						]
+					},
+					"de-AT": {
+						"links": [
+							{
+								"label": "Zu den Neuigkeiten",
+								"href": "/de/news"
+							}
+						]
 					}
-				]
+				}
 			}
 		}
-	]
+	],
+	"translations": {
+		"en-GB": {
+			"title": "Example site",
+			"lead": "A site for trying out the cms."
+		},
+		"de-AT": {
+			"title": "Beispielseite",
+			"lead": "Eine Website zum Ausprobieren des CMS."
+		}
+	}
 }

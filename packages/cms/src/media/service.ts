@@ -182,7 +182,7 @@ export function createMediaService(params: {
 				checks.push(
 					check(
 						{ kind: "collection", collection: name, id: entryId },
-						item.fields,
+						item.storedFields,
 						`${item.path}/${entryId}`,
 					),
 				);
@@ -190,7 +190,7 @@ export function createMediaService(params: {
 		});
 
 		for (const [name, item] of Object.entries(config.singletons)) {
-			checks.push(check({ kind: "singleton", singleton: name }, item.fields, item.path));
+			checks.push(check({ kind: "singleton", singleton: name }, item.storedFields, item.path));
 		}
 
 		await Promise.all(checks);
@@ -277,10 +277,15 @@ export function createMediaService(params: {
 				);
 			}
 
+			const [defaultLocale] = mediaCollection.translationLocales;
+
 			return writer.save({
 				target: { kind: "collection", collection, id },
 				data: {
-					alt,
+					/** Not translated yet, unless there is an alternative text. */
+					...(defaultLocale != null
+						? { translations: alt !== "" ? { [defaultLocale]: { alt } } : {} }
+						: { alt }),
 					filename,
 					contentType,
 					size: stat.size,

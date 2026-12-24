@@ -1,4 +1,9 @@
-import { type Collection, type InferEntry, collection } from "../schema/config.ts";
+import {
+	type Collection,
+	type InferEntry,
+	type TranslatedCollection,
+	collection,
+} from "../schema/config.ts";
 import { number, optional, readOnly, select, text, textarea } from "../schema/fields.ts";
 
 /** Content types which can be uploaded, with the file extension they are stored with. */
@@ -23,7 +28,8 @@ export function isRasterImage(contentType: string): boolean {
 	return contentType.startsWith("image/") && contentType !== "image/svg+xml";
 }
 
-const mediaFields = {
+/** Describe the image, so they can be translated. */
+const mediaTextFields = {
 	alt: textarea({
 		label: "Alternative text",
 		description:
@@ -34,6 +40,10 @@ const mediaFields = {
 		text({ label: "Credit", description: "E.g. the photographer, or the copyright holder." }),
 	),
 	license: optional(text({ label: "License", description: "E.g. CC BY 4.0." })),
+};
+
+/** Describe the file. */
+const mediaFileFields = {
 	filename: readOnly(text({ label: "File name" })),
 	contentType: readOnly(
 		select({
@@ -52,6 +62,8 @@ const mediaFields = {
 	key: readOnly(text({ label: "Storage key" })),
 };
 
+const mediaFields = { ...mediaTextFields, ...mediaFileFields };
+
 export type MediaFields = typeof mediaFields;
 
 export type MediaEntryData = InferEntry<Collection<MediaFields>>;
@@ -62,14 +74,25 @@ export const mediaCollectionName = "media";
 /**
  * The media library: one entry per uploaded file, holding its metadata - the file itself is stored with an asset
  * storage, see `assets.ts`. Entries are created by uploading, so the file metadata cannot be edited.
+ *
+ * With `translated`, alternative text, caption, credit, and license are translated to the config's `locales`.
  */
-export function createMediaCollection(params: { path?: string } = {}): Collection<MediaFields> {
-	const { path = "content/media" } = params;
+export function createMediaCollection(params: {
+	path?: string;
+	translated: true;
+}): TranslatedCollection<typeof mediaFileFields, typeof mediaTextFields>;
+export function createMediaCollection(params?: {
+	path?: string;
+	translated?: false;
+}): Collection<MediaFields>;
+export function createMediaCollection(
+	params: { path?: string; translated?: boolean } = {},
+): Collection<MediaFields> | TranslatedCollection<typeof mediaFileFields, typeof mediaTextFields> {
+	const { path = "content/media", translated = false } = params;
 
-	return collection({
-		label: "Media",
-		path,
-		slug: { from: "filename" },
-		fields: mediaFields,
-	});
+	const common = { label: "Media", path, slug: { from: "filename" } } as const;
+
+	return translated
+		? collection({ ...common, fields: mediaFileFields, translatedFields: mediaTextFields })
+		: collection({ ...common, fields: mediaFields });
 }

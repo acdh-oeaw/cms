@@ -6,10 +6,15 @@
 
 /** One search result - e.g. an entry, or an anchored section of a page. */
 export interface SearchDocument {
-	/** Unique across all types, e.g. `news:project-kick-off`, or `pages:about#objectives`. */
+	/**
+	 * Unique across all types, and locales, e.g. `news:project-kick-off`, `pages:about#objectives`, or
+	 * `de-AT:pages:about`.
+	 */
 	id: string;
 	/** Used to filter results, e.g. `news` - and counted per type, for filters with result counts. */
 	type: string;
+	/** For sites in several languages, to only return results in the language of the page. */
+	locale?: string;
 	title: string;
 	/** Plain text, searched and excerpted for snippets. */
 	text: string;
@@ -20,6 +25,8 @@ export interface SearchDocument {
 export interface SearchQuery {
 	/** Trimmed, and not empty. */
 	query: string;
+	/** Only returns, and counts, results in this locale. */
+	locale?: string;
 	/** Only returns results of these types. Counts per type are not filtered by it. */
 	types?: ReadonlyArray<string>;
 	/** 1-based. */

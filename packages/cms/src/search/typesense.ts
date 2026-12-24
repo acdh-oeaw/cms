@@ -17,6 +17,7 @@ const highlightEnd = "\u0003";
 
 const fields = [
 	{ name: "type", type: "string", facet: true },
+	{ name: "locale", type: "string", facet: true, optional: true },
 	{ name: "title", type: "string" },
 	{ name: "text", type: "string" },
 	{ name: "url", type: "string", index: false, optional: true },
@@ -51,6 +52,7 @@ const SearchResultSchema = v.object({
 				document: v.object({
 					id: v.string(),
 					type: v.string(),
+					locale: v.optional(v.string()),
 					title: v.string(),
 					url: v.string(),
 					text: v.string(),
@@ -254,7 +256,16 @@ export function createTypesenseSearchBackend(params: {
 			}
 		},
 
-		async search({ query, types, page, perPage }) {
+		async search({ query, locale, types, page, perPage }) {
+			const localeFilter = locale != null ? [`locale:=${escapeFilterValue(locale)}`] : [];
+			const typeFilter =
+				types != null && types.length > 0
+					? [`type:=[${types.map(escapeFilterValue).join(",")}]`]
+					: [];
+
+			const toFilter = (filters: Array<string>): { filter_by?: string } =>
+				filters.length > 0 ? { filter_by: filters.join(" && ") } : {};
+
 			const common = {
 				collection: alias,
 				q: query,
@@ -268,19 +279,24 @@ export function createTypesenseSearchBackend(params: {
 						searches: [
 							{
 								...common,
-								...(types != null && types.length > 0
-									? { filter_by: `type:=[${types.map(escapeFilterValue).join(",")}]` }
-									: {}),
+								...toFilter([...localeFilter, ...typeFilter]),
 								page,
 								per_page: perPage,
-								include_fields: "id,type,title,url,text",
+								include_fields:
+									locale != null ? "id,type,locale,title,url,text" : "id,type,title,url,text",
 								highlight_fields: "text",
 								highlight_start_tag: highlightStart,
 								highlight_end_tag: highlightEnd,
 								highlight_affix_num_tokens: 16,
 							},
 							/** Counts per type, without the type filter. */
-							{ ...common, facet_by: "type", max_facet_values: 100, per_page: 0 },
+							{
+								...common,
+								...toFilter(localeFilter),
+								facet_by: "type",
+								max_facet_values: 100,
+								per_page: 0,
+							},
 						],
 					}),
 					contentType: "application/json",
