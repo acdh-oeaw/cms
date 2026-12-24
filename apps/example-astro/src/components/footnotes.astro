@@ -1,0 +1,26 @@
+---
+import RichText from "@acdh-oeaw/cms/astro/components/rich-text.astro";
+import type { NumberedBlock } from "@acdh-oeaw/cms/schema";
+
+import type { footnote } from "../cms/config.ts";
+
+/** The notes at the end of a page. Pages number them with `numberBlocks()`. */
+interface Props {
+	footnotes: Array<NumberedBlock<{ footnote: typeof footnote }>>;
+}
+
+const { footnotes } = Astro.props;
+---
+
+{footnotes.length > 0 && (
+	<section aria-label="Footnotes">
+		<ol>
+			{footnotes.map(({ number, text }) => (
+				<li id={`footnote-${number}`}>
+					<RichText value={text} />
+					<a href={`#footnote-ref-${number}`} aria-label={`Back to footnote ${number} in the text`}>↩</a>
+				</li>
+			))}
+		</ol>
+	</section>
+)}

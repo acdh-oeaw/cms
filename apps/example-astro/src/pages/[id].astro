@@ -1,4 +1,8 @@
 ---
+import { numberBlocks } from "@acdh-oeaw/cms/schema";
+
+import { footnote } from "../cms/config.ts";
+import Footnotes from "../components/footnotes.astro";
 import Sections from "../components/sections.astro";
 import Layout from "../layouts/layout.astro";
 
@@ -7,9 +11,13 @@ const page = await Astro.locals.content.entry("pages", Astro.params.id!);
 if (page == null) {
 	return new Response(null, { status: 404 });
 }
+
+/** Numbered across all sections. */
+const { value: sections, blocks: footnotes } = numberBlocks(page.data.sections, { footnote });
 ---
 
 <Layout title={page.data.title}>
 	<h1>{page.data.title}</h1>
-	<Sections sections={page.data.sections} />
+	<Sections sections={sections} />
+	<Footnotes footnotes={footnotes} />
 </Layout>

@@ -1,4 +1,8 @@
 ---
+import { numberBlocks } from "@acdh-oeaw/cms/schema";
+
+import { footnote } from "../cms/config.ts";
+import Footnotes from "../components/footnotes.astro";
 import Sections from "../components/sections.astro";
 import Layout from "../layouts/layout.astro";
 
@@ -7,10 +11,13 @@ const home = await Astro.locals.content.singleton("home");
 if (home == null) {
 	return new Response(null, { status: 404 });
 }
+
+const { value: sections, blocks: footnotes } = numberBlocks(home.sections, { footnote });
 ---
 
 <Layout title={home.title}>
 	<h1>{home.title}</h1>
 	<p>{home.lead}</p>
-	<Sections sections={home.sections} />
+	<Sections sections={sections} />
+	<Footnotes footnotes={footnotes} />
 </Layout>

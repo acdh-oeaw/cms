@@ -1,7 +1,10 @@
 ---
 import CmsImage from "@acdh-oeaw/cms/astro/components/cms-image.astro";
+import { numberBlocks } from "@acdh-oeaw/cms/schema";
 
+import { footnote } from "../../cms/config.ts";
 import Content from "../../components/content.astro";
+import Footnotes from "../../components/footnotes.astro";
 import Layout from "../../layouts/layout.astro";
 
 const entry = await Astro.locals.content.entry("news", Astro.params.id!);
@@ -12,6 +15,7 @@ if (entry == null) {
 
 const { data } = entry;
 const authors = await Astro.locals.content.entries("people", data.authors);
+const { value: content, blocks: footnotes } = numberBlocks(data.content, { footnote });
 ---
 
 <Layout title={data.title}>
@@ -19,5 +23,6 @@ const authors = await Astro.locals.content.entries("people", data.authors);
 	<p>{[data.publicationDate, ...authors.map((author) => author.data.name)].join(", ")}</p>
 	<p>{data.summary}</p>
 	{data.image != null && <CmsImage id={data.image} sizes="45rem" loading="eager" />}
-	<Content value={data.content} />
+	<Content value={content} />
+	<Footnotes footnotes={footnotes} />
 </Layout>

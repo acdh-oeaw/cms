@@ -4,6 +4,7 @@ import {
 	createMediaCollection,
 	defineConfig,
 	fields,
+	hasRichTextContent,
 	isSafeHref,
 	optional,
 	singleton,
@@ -45,12 +46,24 @@ const button = block({
 	},
 });
 
+/** Exported to number them in pages, see `components/footnotes.astro`. */
+export const footnote = block({
+	label: "Footnote",
+	fields: {
+		text: fields.richText({
+			label: "Text",
+			marks: ["italic", "link"],
+			validation: [v.check(hasRichTextContent, "Must not be empty.")],
+		}),
+	},
+});
+
 const content = fields.richText({
 	label: "Content",
 	marks: ["bold", "italic", "link", "code"],
 	nodes: ["heading", "bulletList", "orderedList", "blockquote"],
 	blocks: { callout, figure },
-	inlineBlocks: { button },
+	inlineBlocks: { button, footnote },
 });
 
 const link = fields.object({

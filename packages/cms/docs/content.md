@@ -130,6 +130,17 @@ const button = block({
 const content = fields.richText({ label: "Content", inlineBlocks: { button } });
 ```
 
+For numbered elements, e.g. footnotes, use `numberBlocks` from `@acdh-oeaw/cms/schema`. It numbers them in reading order, and
+returns the content for `RichText`, where their component gets the prop `number`, and a list of them. To number across all
+sections of a page, pass these instead of the value of a single field:
+
+```ts
+const { value, blocks: footnotes } = numberBlocks(entry.data.content, { footnote });
+```
+
+[The Astro example](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro) has footnotes, with links to the notes
+and back.
+
 Use `InferEntry` for the types of props:
 
 ```ts
