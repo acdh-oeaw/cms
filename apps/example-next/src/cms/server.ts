@@ -3,7 +3,6 @@ import {
 	type ContentStorage,
 	type ContentWebhook,
 	createCms,
-	publishedRef,
 } from "@acdh-oeaw/cms";
 import { createRepositoryAssetStorage } from "@acdh-oeaw/cms/assets/repository";
 import { createS3AssetStorage } from "@acdh-oeaw/cms/assets/s3";
@@ -17,7 +16,7 @@ import {
 import { createDevelopmentAuthProvider } from "@acdh-oeaw/cms/auth/development";
 import { createGitHubAuthProvider } from "@acdh-oeaw/cms/auth/github";
 import { createSingleton } from "@acdh-oeaw/cms/next";
-import { createSearchIndex, extractText } from "@acdh-oeaw/cms/search";
+import { extractText } from "@acdh-oeaw/cms/search";
 import { createMemorySearchBackend } from "@acdh-oeaw/cms/search/memory";
 import { createFilesystemStorage } from "@acdh-oeaw/cms/storage/filesystem";
 import {
@@ -120,63 +119,48 @@ function create() {
 		};
 	}
 
-	const search = createSearchIndex({
-		backend: createMemorySearchBackend(),
-		async getRevision() {
-			const revision = await storage.resolve(publishedRef);
-
-			if (revision == null) {
-				throw new Error(`Ref "${publishedRef}" does not exist.`);
-			}
-
-			return revision;
-		},
-		async loadDocuments() {
-			const reader = cms.createReader();
-
-			/** One document per language, which only has the entries translated to it. */
-			const documents = await Promise.all(
-				localeNames.map(async (locale) => {
-					const news = await reader.withLocale(locale).list("news");
-
-					return news.map(({ id, data }) => {
-						return {
-							id: `${locale}:news:${id}`,
-							type: "news",
-							locale,
-							title: data.title,
-							text: extractText(config.collections.news.translatedFields, {
-								...data,
-								title: undefined,
-							}),
-							url: getLocalizedPath(locale, `/news/${id}`),
-						};
-					});
-				}),
-			);
-
-			return documents.flat();
-		},
-	});
-
 	const webhookSecret = env("CMS_GITHUB_WEBHOOK_SECRET");
 	const webhooks: Record<string, ContentWebhook> =
 		githubStorage != null && webhookSecret != null
 			? { github: createGitHubWebhook({ storage: githubStorage, secret: webhookSecret }) }
 			: {};
 
-	const cms = createCms({
+	return createCms({
 		config,
 		baseUrl: env("BASE_URL") ?? "http://localhost:3000",
 		storage,
 		assets: { storages: assetStorages, uploadTo: env("CMS_ASSETS") ?? "repo" },
 		auth: createAuth,
-		search,
+		search: {
+			backend: createMemorySearchBackend(),
+			async loadDocuments(reader) {
+				/** One document per language, which only has the entries translated to it. */
+				const documents = await Promise.all(
+					localeNames.map(async (locale) => {
+						const news = await reader.withLocale(locale).list("news");
+
+						return news.map(({ id, data }) => {
+							return {
+								id: `${locale}:news:${id}`,
+								type: "news",
+								locale,
+								title: data.title,
+								text: extractText(config.collections.news.translatedFields, {
+									...data,
+									title: undefined,
+								}),
+								url: getLocalizedPath(locale, `/news/${id}`),
+							};
+						});
+					}),
+				);
+
+				return documents.flat();
+			},
+		},
 		webhooks,
 	});
-
-	return { cms, search };
 }
 
 /** Shared, since next.js loads this module separately for pages, route handlers, and the proxy. */
-export const { cms, search } = createSingleton("cms", create);
+export const cms = createSingleton("cms", create);

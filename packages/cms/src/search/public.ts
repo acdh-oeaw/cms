@@ -1,4 +1,4 @@
-export { type SearchIndex, createSearchIndex } from "./index.ts";
+export type { SearchOptions } from "./index.ts";
 export { extractText } from "./text.ts";
 export type {
 	SearchBackend,
