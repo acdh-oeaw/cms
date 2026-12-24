@@ -16,6 +16,7 @@ import {
 	getSingleton,
 	listEntrySummaries,
 	listMediaOptions,
+	describeUsages,
 	loadReferenceOptions,
 } from "./server.ts";
 import type { CollectionViewProps } from "./views/collection.tsx";
@@ -351,29 +352,7 @@ export async function loadMediaEntry(
 		return notFound;
 	}
 
-	const usages = await Promise.all(
-		(await cms.getMedia().findUsages(id)).map(async (usage) => {
-			if (usage.target.kind === "singleton") {
-				return {
-					isDraft: usage.isDraft,
-					href: `/admin/singletons/${usage.target.singleton}`,
-					label: usage.target.singleton,
-				};
-			}
-
-			const collection = getCollection(cms, usage.target.collection)!;
-			const entry = await cms.storage.read(
-				published.revision,
-				`${collection.path}/${usage.target.id}`,
-			);
-
-			return {
-				isDraft: usage.isDraft,
-				href: `/admin/collections/${usage.target.collection}/entries/${usage.target.id}`,
-				label: `${collection.label}: ${getEntryLabel(collection, usage.target.id, entry)}`,
-			};
-		}),
-	);
+	const usages = await describeUsages(cms, await cms.getMedia().findUsages(id));
 
 	return {
 		type: "ok",

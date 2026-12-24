@@ -1,11 +1,12 @@
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Badge } from "../components/ui/badge.tsx";
 import { buttonStyles } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
 import { Heading } from "../components/ui/heading.tsx";
-import { Text, TextLink } from "../components/ui/text.tsx";
+import { Text } from "../components/ui/text.tsx";
+import { UsageList } from "../components/usage-list.tsx";
+import type { UsageSummary } from "../server.ts";
 
 export interface MediaDetailsProps {
 	contentType: string;
@@ -16,7 +17,7 @@ export interface MediaDetailsProps {
 	/** Of the image in pixels, if known, to reserve space for it while it loads. */
 	width?: number;
 	height?: number;
-	usages: ReadonlyArray<{ href: string; label: string; isDraft: boolean }>;
+	usages: ReadonlyArray<UsageSummary>;
 }
 
 /** Shown above the editor for a media entry. */
@@ -56,19 +57,7 @@ export function MediaDetails(props: MediaDetailsProps): ReactNode {
 					{usages.length === 0 ? (
 						<Text>Not used anywhere yet - it can be deleted.</Text>
 					) : (
-						<ul className="cms:flex cms:flex-col cms:gap-1 cms:text-sm/6" role="list">
-							{usages.map((usage) => {
-								return (
-									<li
-										key={`${usage.href}-${String(usage.isDraft)}`}
-										className="cms:flex cms:flex-wrap cms:items-center cms:gap-2"
-									>
-										<TextLink href={usage.href}>{usage.label}</TextLink>
-										{usage.isDraft && <Badge intent="secondary">Draft</Badge>}
-									</li>
-								);
-							})}
-						</ul>
+						<UsageList usages={usages} />
 					)}
 				</section>
 			</div>

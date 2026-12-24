@@ -2,21 +2,14 @@ import { Result, TaggedError } from "better-result";
 import * as v from "valibot";
 
 import type { SealedCodec } from "../auth/sealed.ts";
-import { type Drafts, getDraftRef } from "../drafts.ts";
+import type { Drafts } from "../drafts.ts";
 import type { AssetStorage } from "./assets.ts";
 import { type MediaContentType, isMediaContentType, mediaContentTypes } from "./collection.ts";
 import type { Config } from "../schema/config.ts";
-import type { Fields } from "../schema/fields.ts";
-import { collectReferences } from "../schema/references.ts";
 import { slugify } from "../slug.ts";
-import {
-	type Author,
-	type ContentStorage,
-	type Revision,
-	publishedRef,
-	resolveRef,
-} from "../storage/types.ts";
-import { type EntryTarget, type WriteError, type WriteResult, createWriter } from "../writer.ts";
+import type { Author, ContentStorage, Revision } from "../storage/types.ts";
+import { type EntryUsage, findUsages } from "../usages.ts";
+import { type WriteError, type WriteResult, createWriter } from "../writer.ts";
 
 export class MediaUploadError extends TaggedError("MediaUploadError")<{
 	readonly message: string;
@@ -27,12 +20,7 @@ export class MediaInUseError extends TaggedError("MediaInUseError")<{
 	readonly usages: ReadonlyArray<MediaUsage>;
 }> {}
 
-export interface MediaUsage {
-	target: EntryTarget;
-	/** Where in the entry the media is used, e.g. `image`, or `content<figure>[0].image`. */
-	path: string;
-	isDraft: boolean;
-}
+export type MediaUsage = EntryUsage;
 
 /** Sealed into the upload url for uploads through the server, so that it accepts exactly the announced file. */
 export const UploadTokenSchema = v.object({
@@ -142,61 +130,8 @@ export function createMediaService(params: {
 		return asset;
 	}
 
-	async function findUsages(id: string): Promise<Array<MediaUsage>> {
-		const revision = await resolveRef(storage, publishedRef);
-		const draftList = await drafts.list();
-		const usages: Array<MediaUsage> = [];
-
-		const check = async (target: EntryTarget, fields: Fields, path: string): Promise<void> => {
-			const draft = draftList.find((item) => getDraftRef(item.target) === getDraftRef(target));
-			const versions = [
-				{ isDraft: false, data: await storage.read(revision, path) },
-				...(draft != null
-					? [{ isDraft: true, data: await storage.read(draft.revision, path) }]
-					: []),
-			];
-
-			for (const { isDraft, data } of versions) {
-				for (const reference of collectReferences(fields, data)) {
-					if (reference.collection === collection && reference.id === id) {
-						usages.push({ target, path: reference.path, isDraft });
-					}
-				}
-			}
-		};
-
-		const checks: Array<Promise<void>> = [];
-
-		const collections = Object.entries(config.collections).filter(([name]) => name !== collection);
-		const ids = await Promise.all(collections.map(([, item]) => storage.list(revision, item.path)));
-
-		collections.forEach(([name, item], index) => {
-			const entryIds = new Set(ids[index]);
-
-			for (const draft of draftList) {
-				if (draft.target.kind === "collection" && draft.target.collection === name) {
-					entryIds.add(draft.target.id);
-				}
-			}
-
-			for (const entryId of entryIds) {
-				checks.push(
-					check(
-						{ kind: "collection", collection: name, id: entryId },
-						item.storedFields,
-						`${item.path}/${entryId}`,
-					),
-				);
-			}
-		});
-
-		for (const [name, item] of Object.entries(config.singletons)) {
-			checks.push(check({ kind: "singleton", singleton: name }, item.storedFields, item.path));
-		}
-
-		await Promise.all(checks);
-
-		return usages;
+	function findMediaUsages(id: string): Promise<Array<EntryUsage>> {
+		return findUsages({ config, storage, drafts }, { collection, id });
 	}
 
 	return {
@@ -301,10 +236,10 @@ export function createMediaService(params: {
 			});
 		},
 
-		findUsages,
+		findUsages: findMediaUsages,
 
 		async remove({ id, revision, author }) {
-			const usages = await findUsages(id);
+			const usages = await findMediaUsages(id);
 
 			if (usages.length > 0) {
 				return Result.err(

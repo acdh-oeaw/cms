@@ -1,10 +1,13 @@
 import * as v from "valibot";
 
+import { describeUsages } from "./admin/server.ts";
 import { type Session, canPublish } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { mediaCollectionName } from "./media/collection.ts";
 import type { RequestContext } from "./request.ts";
+import { EntryIdSchema } from "./schema/fields.ts";
 import type { Author } from "./storage/types.ts";
+import { findUsages } from "./usages.ts";
 import type { EntryTarget, WriteError } from "./writer.ts";
 
 export function getAuthor(session: Session): Author {
@@ -211,4 +214,18 @@ export function createEntryHandlers(cms: Cms): {
 			return Response.json({});
 		},
 	};
+}
+
+/** Where an entry is used, for the admin ui to warn before it is deleted. */
+export async function getEntryUsages(
+	cms: Cms,
+	entry: { collection: string; id: string },
+): Promise<Response> {
+	const { collection, id } = entry;
+
+	if (!Object.hasOwn(cms.config.collections, collection) || !v.is(EntryIdSchema, id)) {
+		return Response.json({ message: "Not found." }, { status: 404 });
+	}
+
+	return Response.json({ usages: await describeUsages(cms, await findUsages(cms, entry)) });
 }

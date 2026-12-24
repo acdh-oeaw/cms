@@ -1,14 +1,15 @@
 import * as v from "valibot";
 
 import type { Cms } from "../cms.ts";
-import type { Draft } from "../drafts.ts";
+import { type Draft, getDraftRef } from "../drafts.ts";
 import { type MediaEntryData, mediaCollectionName } from "../media/collection.ts";
-import type { RichTextField } from "../schema/rich-text.ts";
 import type { AnyCollection, AnySingleton } from "../schema/config.ts";
 import { type Fields, isReferenceField } from "../schema/fields.ts";
 import { forEachField } from "../schema/index.ts";
+import type { RichTextField } from "../schema/rich-text.ts";
 import { getEntryLocales, getFieldValue, isTranslatable } from "../schema/translations.ts";
 import { type Revision, publishedRef, resolveRef } from "../storage/types.ts";
+import type { EntryUsage } from "../usages.ts";
 
 /**
  * Server-side helpers for the admin pages. These read raw, unvalidated data - unlike the reader - so that entries which
@@ -106,6 +107,49 @@ export async function listEntrySummaries(
 				isValid: v.is(collection.schema, data),
 				status,
 				missingTranslations: getMissingTranslations(cms, collection, data),
+			};
+		}),
+	);
+
+	return summaries.toSorted((a, b) => a.label.localeCompare(b.label));
+}
+
+export interface UsageSummary {
+	href: string;
+	label: string;
+	/** Only used in the draft of the entry. */
+	isDraft: boolean;
+}
+
+/** For display: one item per entry, however often it uses the other one. */
+export async function describeUsages(
+	cms: Cms,
+	usages: ReadonlyArray<EntryUsage>,
+): Promise<Array<UsageSummary>> {
+	const published = new Set(
+		usages.filter((usage) => !usage.isDraft).map((usage) => getDraftRef(usage.target)),
+	);
+	const targets = new Map(usages.map((usage) => [getDraftRef(usage.target), usage.target]));
+
+	const summaries = await Promise.all(
+		[...targets].map(async ([ref, target]): Promise<UsageSummary> => {
+			const isDraft = !published.has(ref);
+
+			if (target.kind === "singleton") {
+				return {
+					isDraft,
+					href: `/admin/singletons/${target.singleton}`,
+					label: cms.config.singletons[target.singleton]!.label,
+				};
+			}
+
+			const collection = cms.config.collections[target.collection]!;
+			const entry = await cms.drafts.load(target);
+
+			return {
+				isDraft,
+				href: `/admin/collections/${target.collection}/entries/${target.id}`,
+				label: `${collection.label}: ${getEntryLabel(collection, target.id, entry.published.data ?? entry.draft?.data)}`,
 			};
 		}),
 	);

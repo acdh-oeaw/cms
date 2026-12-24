@@ -1,7 +1,7 @@
 import { handleCallback, login, logout } from "./auth/api.ts";
 import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
-import { createEntryHandlers } from "./entry-api.ts";
+import { createEntryHandlers, getEntryUsages } from "./entry-api.ts";
 import { handleRateLimits } from "./http.ts";
 import { getLogger } from "./logger.ts";
 import { completeUpload, createUpload, receiveUpload, serveFile } from "./media-api.ts";
@@ -151,6 +151,10 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 		[collectionEntry]: {
 			DELETE: (context, params, session) =>
 				entries.remove(context, { target: getCollectionTarget(params), session }),
+		},
+		[`${collectionEntry}/usages`]: {
+			GET: (_context, params) =>
+				getEntryUsages(cms, { collection: params.collection!, id: params.id! }),
 		},
 		"/api/cms/media": {
 			POST: (context, _params, session) => completeUpload(cms, context, { session }),

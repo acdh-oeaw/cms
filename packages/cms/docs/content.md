@@ -148,8 +148,8 @@ const value = await content.resolveLinks(entry.data.content);
 ```
 
 The path of an entry is its `preview`, in the locale of the reader. Links to entries which do not exist, or are not
-translated to the locale, are shown as plain text. The CMS does not check for links when an entry is deleted, only when a
-file is.
+translated to the locale, are shown as plain text. Before an entry is deleted, the
+admin UI lists the entries which link to it, or reference it. Files which are still used cannot be deleted.
 
 For numbered elements, e.g. footnotes, use `numberBlocks` from `@acdh-oeaw/cms/schema`. It numbers them in reading order, and
 returns the content for `RichText`, where their component gets the prop `number`, and a list of them. To number across all

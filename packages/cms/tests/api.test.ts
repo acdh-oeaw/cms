@@ -254,3 +254,20 @@ test("warns when the content storage is limiting requests, with the logger of th
 	]);
 	expect(frameworkLogs).toEqual([]);
 });
+
+test("returns the usages of an entry, to signed-in users only", async () => {
+	const { createBrowser } = setup();
+	const browser = createBrowser();
+
+	expect((await browser.send("GET", `${entry}/usages`)).status).toBe(401);
+
+	await browser.signIn("con");
+
+	const response = await browser.send("GET", `${entry}/usages`);
+
+	expect(response.status).toBe(200);
+	expect(await response.json()).toEqual({ usages: [] });
+	expect((await browser.send("GET", "/api/cms/collections/unknown/entries/a/usages")).status).toBe(
+		404,
+	);
+});

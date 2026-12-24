@@ -20,6 +20,7 @@ import { Form } from "react-aria-components/Form";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 
 import { type Path, getIn, groupIssues, setIn, toDotPath, validate } from "./data.ts";
+import { EntryUsages } from "./entry-usages.tsx";
 import { FieldsControl, FormContext, isEmptyValue } from "./field-control.tsx";
 import { FieldLabel } from "./field-label.tsx";
 import { LanguageMenu } from "./language-menu.tsx";
@@ -44,6 +45,7 @@ import {
 } from "./ui/modal.tsx";
 import { Note } from "./ui/note.tsx";
 import { TextField } from "./ui/text-field.tsx";
+import { mediaCollectionName } from "../../media/collection.ts";
 import type { AnyCollection, AnySingleton, Config } from "../../schema/config.ts";
 import {
 	addTranslation,
@@ -260,6 +262,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		locale != null
 			? `${listUrl}?locale=${encodeURIComponent(locale)}`
 			: listUrl;
+	const isMedia = target.kind === "collection" && target.collection === mediaCollectionName;
 	const entryUrl =
 		target.kind === "collection"
 			? `/api/cms/collections/${target.collection}/entries/${id}`
@@ -703,6 +706,8 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 								</ModalHeader>
 								<ModalBody>
 									<ModalDescription>{confirmation.description}</ModalDescription>
+									{/* Files which are used cannot be deleted, and their page lists where. */}
+									{confirm === "delete" && !isMedia && <EntryUsages entryUrl={entryUrl} />}
 								</ModalBody>
 								<ModalFooter>
 									<ModalClose intent="outline" autoFocus={true}>
