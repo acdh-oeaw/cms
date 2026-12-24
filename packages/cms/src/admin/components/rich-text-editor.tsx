@@ -1,6 +1,7 @@
-import { type Extensions, type JSONContent, Node, createDocument } from "@tiptap/core";
+import { Extension, type Extensions, type JSONContent, Node, createDocument } from "@tiptap/core";
 import { Subscript as SubscriptExtension } from "@tiptap/extension-subscript";
 import { Superscript as SuperscriptExtension } from "@tiptap/extension-superscript";
+import { Selection, TextSelection } from "@tiptap/pm/state";
 import {
 	type Editor,
 	EditorContent,
@@ -45,6 +46,7 @@ import {
 } from "react";
 import { Form } from "react-aria-components/Form";
 
+import { CollapseButton, CollapsibleContent, getSummary, isCompactField } from "./collapsible.tsx";
 import { groupIssues, validate } from "./data.ts";
 import { FieldsControl, FormContext } from "./field-control.tsx";
 import { FieldLabel } from "./field-label.tsx";
@@ -131,7 +133,7 @@ function createBlockNode(name: string, block: Block, inline = false): Node {
 }
 
 interface BlockStorage {
-	/** Set before inserting an inline block, to show its form right away. */
+	/** Set before inserting a block, to show its form right away. */
 	openNext: boolean;
 }
 
@@ -268,26 +270,41 @@ function InlineBlockNodeView(props: NodeViewProps): ReactNode {
 }
 
 function BlockNodeView(props: NodeViewProps): ReactNode {
-	const { deleteNode, selected } = props;
-	const { block } = useBlockNode(props);
+	const { deleteNode, extension, node, selected } = props;
+	const { block, issues } = useBlockNode(props);
+	const { referenceOptions, showIssues } = use(FormContext);
+	const storage = extension.storage as BlockStorage;
+	/** Collapsed at first, so that the text around blocks can be read, unless it was just inserted. */
+	const [isCollapsed, setCollapsed] = useState(!storage.openNext);
+	const contentId = useId();
+
+	useEffect(() => {
+		storage.openNext = false;
+	}, [storage]);
 
 	return (
 		<NodeViewWrapper
 			data-selected={selected}
-			className="not-prose cms:my-4 cms:rounded-lg cms:border cms:border-border cms:bg-muted/50 cms:p-4 cms:data-[selected=true]:border-primary cms:data-[selected=true]:ring-3 cms:data-[selected=true]:ring-ring/20"
+			className="not-prose cms:my-4 cms:rounded-lg cms:border cms:border-border cms:bg-muted/50 cms:p-2 cms:data-[selected=true]:border-primary cms:data-[selected=true]:ring-3 cms:data-[selected=true]:ring-ring/20"
 		>
 			<div contentEditable={false} suppressContentEditableWarning={true}>
-				<div className="cms:mbe-4 cms:flex cms:items-center cms:justify-between cms:gap-2">
+				<div className="cms:flex cms:items-center cms:gap-1">
 					<span
 						data-drag-handle=""
-						className="cms:flex cms:cursor-grab cms:items-center cms:gap-1.5 cms:text-sm/6 cms:font-medium cms:text-fg"
+						className="cms:flex cms:shrink-0 cms:cursor-grab cms:items-center cms:justify-center cms:text-muted-fg cms:block-8 cms:inline-6"
 					>
-						<GripVertical
-							aria-hidden={true}
-							className="cms:text-muted-fg cms:block-4 cms:inline-4"
-						/>
-						{block.label}
+						<GripVertical aria-hidden={true} className="cms:block-4 cms:inline-4" />
 					</span>
+					<CollapseButton
+						label={block.label}
+						summary={getSummary(block.fields, node.attrs, referenceOptions)}
+						isCollapsed={isCollapsed}
+						hasErrors={showIssues && issues.size > 0}
+						contentId={contentId}
+						onToggle={() => {
+							setCollapsed(!isCollapsed);
+						}}
+					/>
 					<Button
 						intent="plain"
 						size="sq-sm"
@@ -297,11 +314,50 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 						<Trash2 aria-hidden={true} />
 					</Button>
 				</div>
-				<BlockFields {...props} />
+				<CollapsibleContent
+					id={contentId}
+					isCollapsed={isCollapsed}
+					className="cms:px-2 cms:pbs-4 cms:pbe-2"
+				>
+					<BlockFields {...props} />
+				</CollapsibleContent>
 			</div>
 		</NodeViewWrapper>
 	);
 }
+
+/**
+ * Moves to the start or end of the text. Browsers would leave a rich text field in a block for the text around it.
+ */
+function moveToBoundary(editor: Editor, boundary: "end" | "start", isExtending: boolean): boolean {
+	return editor.commands.command(({ state, tr, dispatch }) => {
+		const target = boundary === "start" ? Selection.atStart(tr.doc) : Selection.atEnd(tr.doc);
+		const selection = isExtending
+			? TextSelection.between(state.selection.$anchor, target.$head)
+			: target;
+
+		dispatch?.(tr.setSelection(selection).scrollIntoView());
+
+		return true;
+	});
+}
+
+const BoundaryKeys = Extension.create({
+	name: "boundaryKeys",
+
+	addKeyboardShortcuts() {
+		const keys = { start: ["Ctrl-Home", "Meta-ArrowUp"], end: ["Ctrl-End", "Meta-ArrowDown"] };
+
+		return Object.fromEntries(
+			(["start", "end"] as const).flatMap((boundary) =>
+				keys[boundary].flatMap((key) => [
+					[key, () => moveToBoundary(this.editor, boundary, false)],
+					[`Shift-${key}`, () => moveToBoundary(this.editor, boundary, true)],
+				]),
+			),
+		);
+	},
+});
 
 function createExtensions(field: RichTextField): Extensions {
 	const marks = new Set(field.marks);
@@ -310,6 +366,7 @@ function createExtensions(field: RichTextField): Extensions {
 
 	/** Disabled extensions also disable their input rules, keyboard shortcuts, and paste handling. */
 	return [
+		BoundaryKeys,
 		StarterKit.configure({
 			heading: nodes.has("heading") ? { levels: [...field.headingLevels] } : false,
 			bulletList: nodes.has("bulletList") ? {} : false,
@@ -381,14 +438,6 @@ function toggle(
 			<Icon aria-hidden={true} />
 		</ToolbarItem>
 	);
-}
-
-/**
- * Fields for text without headings, lists, or blocks, e.g. a caption, or an answer in a quiz. A page can have hundreds of
- * them, so they look like a text input, and only have a toolbar while they are used.
- */
-function isCompactField(field: RichTextField): boolean {
-	return field.nodes.length === 0 && Object.keys(field.blocks).length === 0;
 }
 
 function EditorToolbar(props: {
@@ -511,10 +560,7 @@ function EditorToolbar(props: {
 								const name = String(type);
 								const block = getCustomNodes(field)[name]!;
 
-								if (Object.hasOwn(field.inlineBlocks, name)) {
-									(editor.storage as unknown as Record<string, BlockStorage>)[name]!.openNext =
-										true;
-								}
+								(editor.storage as unknown as Record<string, BlockStorage>)[name]!.openNext = true;
 
 								editor
 									.chain()

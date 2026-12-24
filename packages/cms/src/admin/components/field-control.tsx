@@ -4,9 +4,25 @@ import {
 	parseAbsoluteToLocal,
 	parseDate,
 } from "@internationalized/date";
-import { AlertCircle, ChevronDown, Copy, Globe, Plus } from "lucide-react";
-import { type ReactNode, createContext, use, useId, useState } from "react";
+import { ChevronDown, Copy, Globe, Plus } from "lucide-react";
+import {
+	type ReactNode,
+	createContext,
+	memo,
+	use,
+	useCallback,
+	useId,
+	useLayoutEffect,
+	useRef,
+} from "react";
 
+import {
+	CollapseButton,
+	CollapsibleContent,
+	getSummary,
+	hasLongFields,
+	useCollapsedItems,
+} from "./collapsible.tsx";
 import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "./data.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
@@ -18,9 +34,9 @@ import {
 	ItemActions,
 	SortableAnnouncer,
 	type SortableItems,
+	type SortableList,
 	useSortableItems,
 } from "./sortable-items.tsx";
-import { Badge } from "./ui/badge.tsx";
 import { Button, buttonStyles } from "./ui/button.tsx";
 import { Checkbox, CheckboxField, CheckboxGroup } from "./ui/checkbox.tsx";
 import { ComboBox, ComboBoxContent, ComboBoxInput, ComboBoxItem } from "./ui/combo-box.tsx";
@@ -122,7 +138,47 @@ export interface FieldControlProps {
 	onChange: (value: unknown) => void;
 }
 
+/** Fields are plain objects, which are partly created while rendering, e.g. with the label of an array item. */
+function isSameField(a: Field, b: Field): boolean {
+	if (a === b) {
+		return true;
+	}
+
+	const keys = Object.keys(a) as Array<keyof Field>;
+
+	return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
+
+/**
+ * Only renders again when its own value changes, because some fields are slow to render, e.g. references to one of many
+ * entries, and the whole form renders on every keystroke.
+ */
 export function FieldControl(props: FieldControlProps): ReactNode {
+	const { onChange } = props;
+	const latestOnChange = useRef(onChange);
+
+	/** `onChange` replaces the value in the current data of the form, so it must not be an earlier one. */
+	useLayoutEffect(() => {
+		latestOnChange.current = onChange;
+	}, [onChange]);
+
+	const stableOnChange = useCallback((value: unknown) => {
+		latestOnChange.current(value);
+	}, []);
+
+	return <MemoizedFieldControl {...props} onChange={stableOnChange} />;
+}
+
+const MemoizedFieldControl = memo(FieldInput, (a, b) => {
+	return (
+		a.value === b.value &&
+		a.onChange === b.onChange &&
+		toDotPath(a.path) === toDotPath(b.path) &&
+		isSameField(a.field, b.field)
+	);
+});
+
+function FieldInput(props: FieldControlProps): ReactNode {
 	const { field, path, value, onChange } = props;
 	const { referenceOptions } = use(FormContext);
 	const errors = useIssues(path, field.kind === "richText");
@@ -524,6 +580,11 @@ function ArrayControl(
 	}
 
 	const sortable = useSortableItems({ items, onChange, getLabel });
+	const collapsed = useCollapsedItems(sortable.keys);
+	const isCollapsible =
+		field.item.kind === "object" &&
+		field.item.readOnly !== true &&
+		hasLongFields((field.item as ObjectField).fields);
 
 	return (
 		<Fieldset legend={field.label} description={field.description} errors={errors}>
@@ -531,9 +592,28 @@ function ArrayControl(
 				<ol className="cms:flex cms:flex-col cms:gap-3">
 					{items.map((item, index) => {
 						const label = getLabel(index);
+						const key = sortable.keys[index]!;
+
+						if (isCollapsible) {
+							return (
+								<ObjectItem
+									key={key}
+									field={field.item as ObjectField}
+									value={item}
+									index={index}
+									label={label}
+									path={[...path, index]}
+									isCollapsed={collapsed.isCollapsed(key)}
+									onToggle={() => {
+										collapsed.toggle(key);
+									}}
+									sortable={sortable}
+								/>
+							);
+						}
 
 						return (
-							<li key={sortable.keys[index]}>
+							<li key={key}>
 								<InsertionZone
 									sortable={sortable}
 									position={index}
@@ -575,7 +655,7 @@ function ArrayControl(
 				</ol>
 			)}
 			<SortableAnnouncer sortable={sortable} />
-			<div>
+			<div className="cms:flex cms:flex-wrap cms:items-center cms:justify-between cms:gap-2">
 				<Button
 					intent="outline"
 					size="sm"
@@ -586,6 +666,12 @@ function ArrayControl(
 					<Plus aria-hidden={true} />
 					Add {field.item.label.toLowerCase()}
 				</Button>
+				{isCollapsible && items.length > 1 && (
+					<CollapseAllButton
+						isAllCollapsed={collapsed.isAllCollapsed}
+						onPress={collapsed.toggleAll}
+					/>
+				)}
 			</div>
 		</Fieldset>
 	);
@@ -602,35 +688,25 @@ function toRecord(value: unknown): Record<string, unknown> {
 	return value != null && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
 
-/** The first text of a block, e.g. its title - to tell sections apart while they are collapsed. */
-function getBlockSummary(
-	block: AnyBlock,
-	data: unknown,
-	locale: string | undefined,
-): string | undefined {
+function useBlockSummary(block: AnyBlock | undefined, data: unknown): string | undefined {
+	const { referenceOptions, translation: context } = use(FormContext);
+
+	if (block == null) {
+		return undefined;
+	}
+
 	const values = toRecord(data);
 	const translations = toRecord(values.translations);
 	/** In another language, rather than none. */
 	const translation = toRecord(
-		(locale != null ? translations[locale] : undefined) ?? Object.values(translations)[0],
+		(context != null ? translations[context.locale] : undefined) ?? Object.values(translations)[0],
 	);
 
-	for (const [name, field] of [
-		...Object.entries(block.translatedFields ?? {}),
-		...Object.entries(block.fields),
-	]) {
-		const value = translation[name] ?? values[name];
-
-		if (
-			(field.kind === "text" || field.kind === "textarea") &&
-			typeof value === "string" &&
-			value.trim() !== ""
-		) {
-			return value;
-		}
-	}
-
-	return undefined;
+	return getSummary(
+		{ ...block.translatedFields, ...block.fields },
+		{ ...values, ...translation },
+		referenceOptions,
+	);
 }
 
 /** The translated fields of a block, in the locale which is edited. */
@@ -688,24 +764,21 @@ function BlockTranslationControl(props: {
 	);
 }
 
-function BlockItem(props: {
-	item: BlockValue;
-	block: AnyBlock | undefined;
+/** An item of a list which can be collapsed, with everything else about it in the header. */
+function CollapsibleItem(props: {
 	index: number;
 	label: string;
+	summary: string | undefined;
 	path: Path;
 	isCollapsed: boolean;
 	onToggle: () => void;
-	sortable: SortableItems<BlockValue>;
+	sortable: SortableList;
+	children: ReactNode;
 }): ReactNode {
-	const { item, block, index, label, path, isCollapsed, onToggle, sortable } = props;
+	const { index, label, summary, path, isCollapsed, onToggle, sortable, children } = props;
 	const count = sortable.keys.length;
-	/** Collapsed sections hide their fields' errors, so they are summarised in the header instead. */
-	const hasErrors = useIssues([...path, index], true).length > 0;
+	const hasErrors = useIssues(path, true).length > 0;
 	const contentId = useId();
-	const { translation } = use(FormContext);
-	const summary =
-		block != null ? getBlockSummary(block, item.data, translation?.locale) : undefined;
 
 	return (
 		<li>
@@ -720,61 +793,23 @@ function BlockItem(props: {
 			>
 				<div className="cms:flex cms:items-center cms:gap-1">
 					<DragHandle sortable={sortable} index={index} label={label} />
-					<Button
-						intent="plain"
-						size="sm"
-						aria-expanded={!isCollapsed}
-						aria-controls={contentId}
-						onPress={onToggle}
-						className="cms:flex-1 cms:justify-start cms:min-inline-0"
-					>
-						<ChevronDown
-							aria-hidden={true}
-							className={`cms:shrink-0 cms:transition-transform cms:block-4 cms:inline-4 ${isCollapsed ? "cms:-rotate-90" : ""}`}
-						/>
-						<span className="cms:shrink-0">{label}</span>
-						{isCollapsed && summary != null && (
-							<span className="cms:truncate cms:font-normal cms:text-muted-fg cms:min-inline-0">
-								{summary}
-							</span>
-						)}
-					</Button>
-					{isCollapsed && hasErrors && (
-						<Badge intent="danger" className="cms:shrink-0">
-							<AlertCircle aria-hidden={true} data-slot="icon" />
-							Has errors
-						</Badge>
-					)}
+					<CollapseButton
+						label={label}
+						summary={summary}
+						isCollapsed={isCollapsed}
+						hasErrors={hasErrors}
+						contentId={contentId}
+						onToggle={onToggle}
+					/>
 					<ItemActions label={label} index={index} sortable={sortable} />
 				</div>
-				<div id={contentId} hidden={isCollapsed} className="cms:px-2 cms:pbs-4 cms:pbe-2">
-					{block != null ? (
-						<div className="cms:flex cms:flex-col cms:gap-6">
-							{block.translatedFields != null && (
-								<BlockTranslationControl
-									block={block}
-									path={[...path, index, "data"]}
-									value={item.data}
-									onChange={(data) => {
-										sortable.update(index, { ...item, data });
-									}}
-								/>
-							)}
-							{(block.translatedFields == null || Object.keys(block.fields).length > 0) && (
-								<FieldsControl
-									fields={block.fields}
-									path={[...path, index, "data"]}
-									value={item.data}
-									onChange={(data) => {
-										sortable.update(index, { ...item, data });
-									}}
-								/>
-							)}
-						</div>
-					) : (
-						<Text className="cms:text-danger-subtle-fg">Unknown block type "{item.type}".</Text>
-					)}
-				</div>
+				<CollapsibleContent
+					id={contentId}
+					isCollapsed={isCollapsed}
+					className="cms:px-2 cms:pbs-4 cms:pbe-2"
+				>
+					{children}
+				</CollapsibleContent>
 			</div>
 			{index === count - 1 && (
 				<InsertionZone
@@ -785,6 +820,95 @@ function BlockItem(props: {
 				/>
 			)}
 		</li>
+	);
+}
+
+function CollapseAllButton(props: { isAllCollapsed: boolean; onPress: () => void }): ReactNode {
+	return (
+		<Button intent="plain" size="sm" onPress={props.onPress}>
+			{props.isAllCollapsed ? "Expand all" : "Collapse all"}
+		</Button>
+	);
+}
+
+/** An item of an array of objects with e.g. lists, or long texts. */
+function ObjectItem(props: {
+	field: ObjectField;
+	value: unknown;
+	index: number;
+	label: string;
+	path: Path;
+	isCollapsed: boolean;
+	onToggle: () => void;
+	sortable: SortableItems<unknown>;
+}): ReactNode {
+	const { field, value, index, path, sortable } = props;
+	const { referenceOptions } = use(FormContext);
+	const errors = useIssues(path);
+
+	return (
+		<CollapsibleItem
+			{...props}
+			summary={getSummary(field.fields, toRecord(value), referenceOptions)}
+		>
+			{field.description != null && <Text className="cms:mbe-4">{field.description}</Text>}
+			<FieldsControl
+				fields={field.fields}
+				path={path}
+				value={value}
+				onChange={(itemValue) => {
+					sortable.update(index, itemValue);
+				}}
+			/>
+			{errors.length > 0 && (
+				<Text className="cms:mbs-4 cms:text-danger-subtle-fg">{errors.join(" ")}</Text>
+			)}
+		</CollapsibleItem>
+	);
+}
+
+function BlockItem(props: {
+	item: BlockValue;
+	block: AnyBlock | undefined;
+	index: number;
+	label: string;
+	path: Path;
+	isCollapsed: boolean;
+	onToggle: () => void;
+	sortable: SortableItems<BlockValue>;
+}): ReactNode {
+	const { item, block, index, path, sortable } = props;
+	const summary = useBlockSummary(block, item.data);
+
+	function update(data: unknown): void {
+		sortable.update(index, { ...item, data });
+	}
+
+	return (
+		<CollapsibleItem {...props} summary={summary}>
+			{block != null ? (
+				<div className="cms:flex cms:flex-col cms:gap-6">
+					{block.translatedFields != null && (
+						<BlockTranslationControl
+							block={block}
+							path={[...path, "data"]}
+							value={item.data}
+							onChange={update}
+						/>
+					)}
+					{(block.translatedFields == null || Object.keys(block.fields).length > 0) && (
+						<FieldsControl
+							fields={block.fields}
+							path={[...path, "data"]}
+							value={item.data}
+							onChange={update}
+						/>
+					)}
+				</div>
+			) : (
+				<Text className="cms:text-danger-subtle-fg">Unknown block type "{item.type}".</Text>
+			)}
+		</CollapsibleItem>
 	);
 }
 
@@ -803,9 +927,7 @@ function BlocksControl(
 	}
 
 	const sortable = useSortableItems({ items, onChange, getLabel });
-	/** By item key, so that it moves along with its item. */
-	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-	const isAllCollapsed = sortable.keys.every((key) => collapsed.has(key));
+	const collapsed = useCollapsedItems(sortable.keys);
 
 	return (
 		<Fieldset legend={field.label} description={field.description} errors={errors}>
@@ -821,16 +943,10 @@ function BlocksControl(
 								block={blocks[item.type]}
 								index={index}
 								label={getLabel(index)}
-								path={path}
-								isCollapsed={collapsed.has(key)}
+								path={[...path, index]}
+								isCollapsed={collapsed.isCollapsed(key)}
 								onToggle={() => {
-									const next = new Set(collapsed);
-
-									if (!next.delete(key)) {
-										next.add(key);
-									}
-
-									setCollapsed(next);
+									collapsed.toggle(key);
 								}}
 								sortable={sortable}
 							/>
@@ -881,15 +997,10 @@ function BlocksControl(
 					</MenuContent>
 				</Menu>
 				{items.length > 1 && (
-					<Button
-						intent="plain"
-						size="sm"
-						onPress={() => {
-							setCollapsed(isAllCollapsed ? new Set() : new Set(sortable.keys));
-						}}
-					>
-						{isAllCollapsed ? "Expand all" : "Collapse all"}
-					</Button>
+					<CollapseAllButton
+						isAllCollapsed={collapsed.isAllCollapsed}
+						onPress={collapsed.toggleAll}
+					/>
 				)}
 			</div>
 		</Fieldset>

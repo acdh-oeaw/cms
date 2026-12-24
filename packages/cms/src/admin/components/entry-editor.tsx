@@ -16,7 +16,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { Form } from "react-aria-components/Form";
+import { FormContext as FormPropsContext, type FormProps } from "react-aria-components/Form";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 
 import { type Path, getIn, groupIssues, setIn, toDotPath, validate } from "./data.ts";
@@ -133,6 +133,9 @@ const busyLabels: Record<Action, string> = {
 function formatTime(date: Date): string {
 	return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
+
+/** For the inputs in the form: issues are shown by the form itself, not by the browser. */
+const formProps: FormProps = { validationBehavior: "aria" };
 
 export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const { config, target, referenceOptions, canPublish } = props;
@@ -565,264 +568,267 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	return (
 		<I18nProvider locale="en-GB">
 			<FormContext value={context}>
-				<Form
+				{/* Not react aria's `Form`: it renders all inputs in it again whenever it renders, i.e. on every keystroke. */}
+				<form
 					className="cms:flex cms:flex-col cms:gap-6"
 					style={{ "--entry-header-block-size": `${String(headerBlockSize)}px` } as CSSProperties}
-					validationBehavior="aria"
+					noValidate={true}
 					onSubmit={(event) => {
 						event.preventDefault();
 						void run("save");
 					}}
 				>
-					<div
-						ref={headerRef}
-						className="cms:sticky cms:inset-bs-14 cms:z-20 cms:-mx-4 cms:flex cms:flex-wrap cms:items-end cms:justify-between cms:gap-x-6 cms:gap-y-3 cms:border-be cms:border-border cms:bg-bg/95 cms:p-4 cms:backdrop-blur-md cms:sm:-mx-6 cms:sm:px-6 cms:md:inset-bs-0 cms:lg:-mx-10 cms:lg:px-10"
-					>
-						<div className="cms:flex cms:flex-col cms:gap-1 cms:min-inline-0">
-							<Link
-								href={backUrl}
-								className="cms:flex cms:items-center cms:gap-1 cms:text-sm/6 cms:font-normal cms:text-muted-fg cms:inline-fit cms:hover:text-fg"
-							>
-								<ChevronLeft aria-hidden={true} className="cms:block-4 cms:inline-4" />
-								{descriptor.label}
-							</Link>
-							<Heading className="cms:truncate">{title}</Heading>
-							<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2 cms:text-sm/6">
-								<Badge intent={state.intent}>{state.label}</Badge>
-								{hasDraft && isReviewRequested && <Badge intent="info">Ready for review</Badge>}
-								<span aria-live="polite" className="cms:text-muted-fg">
-									{status.type === "busy" && busyLabels[status.action]}
-									{status.type === "done" && !isDirty && status.message}
-									{status.type !== "busy" && isDirty && "Unsaved changes"}
-								</span>
-							</div>
-						</div>
-						<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2">
-							<LanguageMenu
-								onRemove={() => {
-									setConfirm("remove-translation");
-								}}
-							/>
-							{siteUrl != null && hasDraft && (
+					<FormPropsContext value={formProps}>
+						<div
+							ref={headerRef}
+							className="cms:sticky cms:inset-bs-14 cms:z-20 cms:-mx-4 cms:flex cms:flex-wrap cms:items-end cms:justify-between cms:gap-x-6 cms:gap-y-3 cms:border-be cms:border-border cms:bg-bg/95 cms:p-4 cms:backdrop-blur-md cms:sm:-mx-6 cms:sm:px-6 cms:md:inset-bs-0 cms:lg:-mx-10 cms:lg:px-10"
+						>
+							<div className="cms:flex cms:flex-col cms:gap-1 cms:min-inline-0">
 								<Link
-									href={`${siteUrl}${siteUrl.includes("?") ? "&" : "?"}preview`}
-									target="_blank"
-									rel="noreferrer"
-									className={buttonStyles({ intent: "plain" })}
+									href={backUrl}
+									className="cms:flex cms:items-center cms:gap-1 cms:text-sm/6 cms:font-normal cms:text-muted-fg cms:inline-fit cms:hover:text-fg"
 								>
-									<Eye aria-hidden={true} />
-									Preview
+									<ChevronLeft aria-hidden={true} className="cms:block-4 cms:inline-4" />
+									{descriptor.label}
 								</Link>
-							)}
-							{siteUrl != null &&
-								isPublished &&
-								(locale == null || publishedLocales.includes(locale)) && (
+								<Heading className="cms:truncate">{title}</Heading>
+								<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2 cms:text-sm/6">
+									<Badge intent={state.intent}>{state.label}</Badge>
+									{hasDraft && isReviewRequested && <Badge intent="info">Ready for review</Badge>}
+									<span aria-live="polite" className="cms:text-muted-fg">
+										{status.type === "busy" && busyLabels[status.action]}
+										{status.type === "done" && !isDirty && status.message}
+										{status.type !== "busy" && isDirty && "Unsaved changes"}
+									</span>
+								</div>
+							</div>
+							<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2">
+								<LanguageMenu
+									onRemove={() => {
+										setConfirm("remove-translation");
+									}}
+								/>
+								{siteUrl != null && hasDraft && (
 									<Link
-										href={siteUrl}
+										href={`${siteUrl}${siteUrl.includes("?") ? "&" : "?"}preview`}
 										target="_blank"
 										rel="noreferrer"
 										className={buttonStyles({ intent: "plain" })}
 									>
-										<ExternalLink aria-hidden={true} />
-										View on site
+										<Eye aria-hidden={true} />
+										Preview
 									</Link>
 								)}
-							{((hasDraft && isPublished) || (hasDraft && isReviewRequested) || canDelete) && (
-								<Menu>
-									<MenuTrigger
-										aria-label="More actions"
-										isDisabled={isBusy}
-										className={buttonStyles({ intent: "plain", size: "sq-md" })}
-									>
-										<EllipsisVertical aria-hidden={true} />
-									</MenuTrigger>
-									<MenuContent
-										placement="bottom end"
-										onAction={(key) => {
-											if (key === "withdraw-review") {
-												void run("withdraw-review");
-												return;
-											}
+								{siteUrl != null &&
+									isPublished &&
+									(locale == null || publishedLocales.includes(locale)) && (
+										<Link
+											href={siteUrl}
+											target="_blank"
+											rel="noreferrer"
+											className={buttonStyles({ intent: "plain" })}
+										>
+											<ExternalLink aria-hidden={true} />
+											View on site
+										</Link>
+									)}
+								{((hasDraft && isPublished) || (hasDraft && isReviewRequested) || canDelete) && (
+									<Menu>
+										<MenuTrigger
+											aria-label="More actions"
+											isDisabled={isBusy}
+											className={buttonStyles({ intent: "plain", size: "sq-md" })}
+										>
+											<EllipsisVertical aria-hidden={true} />
+										</MenuTrigger>
+										<MenuContent
+											placement="bottom end"
+											onAction={(key) => {
+												if (key === "withdraw-review") {
+													void run("withdraw-review");
+													return;
+												}
 
-											setConfirm(key === "discard" ? "discard" : "delete");
-										}}
-									>
-										{hasDraft && isReviewRequested && (
-											<MenuItem id="withdraw-review" textValue="Withdraw review request">
-												<MessageSquareX aria-hidden={true} />
-												<MenuLabel>Withdraw review request</MenuLabel>
-											</MenuItem>
-										)}
-										{hasDraft && isPublished && (
-											<MenuItem id="discard" textValue="Discard draft">
-												<Undo2 aria-hidden={true} />
-												<MenuLabel>Discard draft</MenuLabel>
-											</MenuItem>
-										)}
-										{canDelete && (
-											<MenuItem id="delete" textValue="Delete" intent="danger">
-												<Trash2 aria-hidden={true} />
-												<MenuLabel>Delete</MenuLabel>
-											</MenuItem>
-										)}
-									</MenuContent>
-								</Menu>
-							)}
-							<Button
-								type="submit"
-								intent={canPublish || !isReviewRequested ? "outline" : "primary"}
-								isDisabled={isBusy}
-							>
-								Save draft
-							</Button>
-							{!canPublish && !isReviewRequested && (
-								<Button
-									isDisabled={isBusy}
-									onPress={() => {
-										void run("review");
-									}}
-								>
-									Request review
-								</Button>
-							)}
-							{canPublish && (
-								<Button
-									isDisabled={isBusy}
-									onPress={() => {
-										void run("publish");
-									}}
-								>
-									Publish
-								</Button>
-							)}
-						</div>
-					</div>
-
-					<ModalContent
-						role="alertdialog"
-						size="md"
-						isOpen={confirm != null}
-						onOpenChange={(isOpen) => {
-							if (!isOpen) {
-								setConfirm(null);
-							}
-						}}
-					>
-						{({ close }) => (
-							<>
-								<ModalHeader>
-									<ModalTitle>{confirmation.title}</ModalTitle>
-								</ModalHeader>
-								<ModalBody>
-									<ModalDescription>{confirmation.description}</ModalDescription>
-									{/* Files which are used cannot be deleted, and their page lists where. */}
-									{confirm === "delete" && !isMedia && <EntryUsages entryUrl={entryUrl} />}
-								</ModalBody>
-								<ModalFooter>
-									<ModalClose intent="outline" autoFocus={true}>
-										Cancel
-									</ModalClose>
-									<Button
-										intent="danger"
-										onPress={() => {
-											close();
-
-											if (confirm === "remove-translation") {
-												setData(removeTranslation(descriptor, data, locale!));
-												return;
-											}
-
-											if (confirm === "copy-field") {
-												copyField(copy!.path, copy!.source);
-												return;
-											}
-
-											const action = confirm ?? "delete";
-											void run(action);
-										}}
-									>
-										{confirmation.action}
-									</Button>
-								</ModalFooter>
-							</>
-						)}
-					</ModalContent>
-
-					{status.type === "error" && (
-						<Note intent="danger" role="alert">
-							{status.message}
-						</Note>
-					)}
-
-					{/* Empty for entries which only have translated sections. */}
-					{(isNew || isTranslationMissing || hasOwnFields) && (
-						<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
-							<CardContent className="cms:flex cms:flex-col cms:gap-6">
-								{isNew && (
-									<TextField
-										value={id}
-										onChange={(value) => {
-											setCustomId(value === "" ? undefined : value);
-										}}
-										isInvalid={showIssues && idIssues.length > 0}
-										validationBehavior="aria"
-									>
-										<FieldLabel
-											label="Id"
-											description="Used in the url. Derived from the title, unless changed. Cannot be changed later."
-										/>
-										<Input className="cms:font-mono" />
-										<FieldError>
-											{id === ""
-												? "Enter an id."
-												: idIssues.map((issue) => issue.message).join(" ")}
-										</FieldError>
-									</TextField>
+												setConfirm(key === "discard" ? "discard" : "delete");
+											}}
+										>
+											{hasDraft && isReviewRequested && (
+												<MenuItem id="withdraw-review" textValue="Withdraw review request">
+													<MessageSquareX aria-hidden={true} />
+													<MenuLabel>Withdraw review request</MenuLabel>
+												</MenuItem>
+											)}
+											{hasDraft && isPublished && (
+												<MenuItem id="discard" textValue="Discard draft">
+													<Undo2 aria-hidden={true} />
+													<MenuLabel>Discard draft</MenuLabel>
+												</MenuItem>
+											)}
+											{canDelete && (
+												<MenuItem id="delete" textValue="Delete" intent="danger">
+													<Trash2 aria-hidden={true} />
+													<MenuLabel>Delete</MenuLabel>
+												</MenuItem>
+											)}
+										</MenuContent>
+									</Menu>
 								)}
-								{isTranslationMissing ? (
-									<MissingTranslation
-										onAdd={(source) => {
-											setData(addTranslation(descriptor, data, locale, source));
+								<Button
+									type="submit"
+									intent={canPublish || !isReviewRequested ? "outline" : "primary"}
+									isDisabled={isBusy}
+								>
+									Save draft
+								</Button>
+								{!canPublish && !isReviewRequested && (
+									<Button
+										isDisabled={isBusy}
+										onPress={() => {
+											void run("review");
 										}}
-									/>
-								) : descriptor.translatedFields != null && locale != null ? (
-									/** Remounts, since e.g. the rich text editor keeps its own state. */
-									<FieldsControl
-										key={locale}
-										fields={descriptor.translatedFields}
-										path={["translations", locale]}
-										value={getIn(data, ["translations", locale])}
-										onChange={(value) => {
-											setData((current: unknown) =>
-												setIn(current, ["translations", locale], value),
-											);
+									>
+										Request review
+									</Button>
+								)}
+								{canPublish && (
+									<Button
+										isDisabled={isBusy}
+										onPress={() => {
+											void run("publish");
 										}}
-									/>
-								) : (
+									>
+										Publish
+									</Button>
+								)}
+							</div>
+						</div>
+
+						<ModalContent
+							role="alertdialog"
+							size="md"
+							isOpen={confirm != null}
+							onOpenChange={(isOpen) => {
+								if (!isOpen) {
+									setConfirm(null);
+								}
+							}}
+						>
+							{({ close }) => (
+								<>
+									<ModalHeader>
+										<ModalTitle>{confirmation.title}</ModalTitle>
+									</ModalHeader>
+									<ModalBody>
+										<ModalDescription>{confirmation.description}</ModalDescription>
+										{/* Files which are used cannot be deleted, and their page lists where. */}
+										{confirm === "delete" && !isMedia && <EntryUsages entryUrl={entryUrl} />}
+									</ModalBody>
+									<ModalFooter>
+										<ModalClose intent="outline" autoFocus={true}>
+											Cancel
+										</ModalClose>
+										<Button
+											intent="danger"
+											onPress={() => {
+												close();
+
+												if (confirm === "remove-translation") {
+													setData(removeTranslation(descriptor, data, locale!));
+													return;
+												}
+
+												if (confirm === "copy-field") {
+													copyField(copy!.path, copy!.source);
+													return;
+												}
+
+												const action = confirm ?? "delete";
+												void run(action);
+											}}
+										>
+											{confirmation.action}
+										</Button>
+									</ModalFooter>
+								</>
+							)}
+						</ModalContent>
+
+						{status.type === "error" && (
+							<Note intent="danger" role="alert">
+								{status.message}
+							</Note>
+						)}
+
+						{/* Empty for entries which only have translated sections. */}
+						{(isNew || isTranslationMissing || hasOwnFields) && (
+							<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
+								<CardContent className="cms:flex cms:flex-col cms:gap-6">
+									{isNew && (
+										<TextField
+											value={id}
+											onChange={(value) => {
+												setCustomId(value === "" ? undefined : value);
+											}}
+											isInvalid={showIssues && idIssues.length > 0}
+											validationBehavior="aria"
+										>
+											<FieldLabel
+												label="Id"
+												description="Used in the url. Derived from the title, unless changed. Cannot be changed later."
+											/>
+											<Input className="cms:font-mono" />
+											<FieldError>
+												{id === ""
+													? "Enter an id."
+													: idIssues.map((issue) => issue.message).join(" ")}
+											</FieldError>
+										</TextField>
+									)}
+									{isTranslationMissing ? (
+										<MissingTranslation
+											onAdd={(source) => {
+												setData(addTranslation(descriptor, data, locale, source));
+											}}
+										/>
+									) : descriptor.translatedFields != null && locale != null ? (
+										/** Remounts, since e.g. the rich text editor keeps its own state. */
+										<FieldsControl
+											key={locale}
+											fields={descriptor.translatedFields}
+											path={["translations", locale]}
+											value={getIn(data, ["translations", locale])}
+											onChange={(value) => {
+												setData((current: unknown) =>
+													setIn(current, ["translations", locale], value),
+												);
+											}}
+										/>
+									) : (
+										<FieldsControl
+											fields={descriptor.fields}
+											path={[]}
+											value={data}
+											onChange={setData}
+										/>
+									)}
+								</CardContent>
+							</Card>
+						)}
+						{descriptor.translatedFields != null && Object.keys(descriptor.fields).length > 0 && (
+							<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
+								<CardContent className="cms:flex cms:flex-col cms:gap-6">
+									<Heading level={2}>All languages</Heading>
 									<FieldsControl
 										fields={descriptor.fields}
 										path={[]}
 										value={data}
 										onChange={setData}
 									/>
-								)}
-							</CardContent>
-						</Card>
-					)}
-					{descriptor.translatedFields != null && Object.keys(descriptor.fields).length > 0 && (
-						<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
-							<CardContent className="cms:flex cms:flex-col cms:gap-6">
-								<Heading level={2}>All languages</Heading>
-								<FieldsControl
-									fields={descriptor.fields}
-									path={[]}
-									value={data}
-									onChange={setData}
-								/>
-							</CardContent>
-						</Card>
-					)}
-				</Form>
+								</CardContent>
+							</Card>
+						)}
+					</FormPropsContext>
+				</form>
 			</FormContext>
 		</I18nProvider>
 	);
