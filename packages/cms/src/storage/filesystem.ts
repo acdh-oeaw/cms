@@ -7,6 +7,7 @@ import {
 	ConflictError,
 	type ContentStorage,
 	type Ref,
+	RefNotFoundError,
 	type Revision,
 	publishedRef,
 } from "./types.ts";
@@ -146,7 +147,7 @@ export function createFilesystemStorage(params: { root: string }): ContentStorag
 			const base = ref === publishedRef ? root : getRefDirectory(ref);
 
 			if (ref !== publishedRef && !(await refExists(ref))) {
-				throw new Error(`Ref "${ref}" does not exist.`);
+				throw new RefNotFoundError({ message: `Ref "${ref}" does not exist.`, ref });
 			}
 
 			/** Sequentially, since changes are ordered - e.g. deleting an entry directory, then writing a file into it. */

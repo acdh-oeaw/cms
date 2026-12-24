@@ -7,6 +7,7 @@ import {
 	ConflictError,
 	type ContentStorage,
 	type Ref,
+	RefNotFoundError,
 	type Revision,
 } from "../types.ts";
 
@@ -328,7 +329,7 @@ export function createGitHubStorage(params: {
 				});
 
 				if (updated == null) {
-					throw new Error(`Ref "${ref}" does not exist.`);
+					throw new RefNotFoundError({ message: `Ref "${ref}" does not exist.`, ref });
 				}
 			} catch (error) {
 				/** E.g. "Update is not a fast forward": the ref has moved on since `expectedRevision`, or was deleted. */

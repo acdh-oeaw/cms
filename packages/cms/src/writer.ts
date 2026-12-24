@@ -15,6 +15,7 @@ import {
 	type Revision,
 	getChangedFilePath,
 	publishedRef,
+	resolveRef,
 } from "./storage/types.ts";
 
 export interface ValidationIssue {
@@ -185,11 +186,7 @@ export function createWriter(params: {
 
 		for (let attempt = 1; attempt <= maxAttempts; attempt++) {
 			// oxlint-disable-next-line no-await-in-loop
-			const head = await storage.resolve(ref);
-
-			if (head == null) {
-				throw new Error(`Ref "${ref}" does not exist.`);
-			}
+			const head = await resolveRef(storage, ref);
 
 			// oxlint-disable-next-line no-await-in-loop
 			const current = await storage.read(head, path);

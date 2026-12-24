@@ -11,6 +11,7 @@ import {
 	type Ref,
 	type Revision,
 	publishedRef,
+	resolveRef,
 } from "./storage/types.ts";
 import {
 	EntryConflictError,
@@ -142,14 +143,8 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 	const writer = createWriter({ config, storage });
 
-	async function resolvePublished(): Promise<Revision> {
-		const revision = await storage.resolve(publishedRef);
-
-		if (revision == null) {
-			throw new Error(`Ref "${publishedRef}" does not exist.`);
-		}
-
-		return revision;
+	function resolvePublished(): Promise<Revision> {
+		return resolveRef(storage, publishedRef);
 	}
 
 	/**

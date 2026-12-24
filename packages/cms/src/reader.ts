@@ -14,7 +14,13 @@ import type {
 } from "./schema/config.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
 import { getEntryLocales, getFieldValue, getLocales, localize } from "./schema/translations.ts";
-import { type ContentStorage, type Ref, type Revision, publishedRef } from "./storage/types.ts";
+import {
+	type ContentStorage,
+	type Ref,
+	type Revision,
+	publishedRef,
+	resolveRef,
+} from "./storage/types.ts";
 
 export interface Entry<TCollection extends string = string, TData = unknown> {
 	collection: TCollection;
@@ -79,11 +85,6 @@ export class ContentValidationError extends TaggedError("ContentValidationError"
 	readonly message: string;
 	readonly path: string;
 	readonly revision: Revision;
-}> {}
-
-export class RefNotFoundError extends TaggedError("RefNotFoundError")<{
-	readonly message: string;
-	readonly ref: Ref;
 }> {}
 
 export interface Reader<TConfig extends Config> {
@@ -164,13 +165,7 @@ export function createReader<TConfig extends Config>(params: {
 	let revision: Promise<Revision> | undefined;
 
 	function getRevision(): Promise<Revision> {
-		revision ??= storage.resolve(ref).then((resolved) => {
-			if (resolved == null) {
-				throw new RefNotFoundError({ message: `Ref "${ref}" does not exist.`, ref });
-			}
-
-			return resolved;
-		});
+		revision ??= resolveRef(storage, ref);
 
 		return revision;
 	}
