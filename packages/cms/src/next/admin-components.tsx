@@ -10,12 +10,12 @@ import {
 	type AdminNavigationProps,
 } from "../admin/components/admin-navigation.tsx";
 import { EntryEditor, type EntryEditorProps } from "../admin/components/entry-editor.tsx";
-import { Loader } from "../admin/components/ui/loader.tsx";
 import { getCurrentRoute } from "../admin/current-route.ts";
 import type { Config } from "../schema/config.ts";
 
 export { MediaUploader } from "../admin/components/media-uploader.tsx";
 export { PageHeader } from "../admin/components/page-header.tsx";
+export { PageLoader } from "../admin/components/page-loader.tsx";
 export { CollectionView } from "../admin/views/collection.tsx";
 export { DashboardView } from "../admin/views/dashboard.tsx";
 export { LoginView } from "../admin/views/login.tsx";
@@ -26,15 +26,6 @@ function subscribe(): () => void {
 	return () => {
 		/** Never changes after hydration. */
 	};
-}
-
-/** Shown while a page of the admin ui loads. */
-export function PageLoader(): ReactNode {
-	return (
-		<div className="flex min-h-64 items-center justify-center text-muted-fg">
-			<Loader aria-label="Loading" />
-		</div>
-	);
 }
 
 /** Editors depend on the browser, e.g. its time zone, so they are not rendered on the server. */

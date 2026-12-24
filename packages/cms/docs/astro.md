@@ -100,8 +100,8 @@ they are sent, instead of streaming them, see [astro#18499](https://github.com/w
 - `head` is the path of an Astro component, which is rendered in the `<head>` of all admin pages, e.g. to use a
   [font](https://docs.astro.build/en/guides/fonts/) of the site, see below.
 - `navigation` adds links, e.g. to a page of your own below `/admin`, which only signed-in users can open. Use
-  `@acdh-oeaw/cms/astro/components/admin-layout.astro` for its layout, with the React components
-  `@acdh-oeaw/cms/admin/components/page-header` and `.../stats-table`.
+  `@acdh-oeaw/cms/astro/components/admin-layout.astro` for its layout, and see
+  [admin pages of your own](admin-ui.md) for components and styles.
 - `middleware: false` leaves out the middleware, for apps which call `onRequest` from
   `@acdh-oeaw/cms/astro/middleware` in their own, e.g. to skip it for health checks. Without it, the pages of the admin
   UI do not work. The API guards itself.

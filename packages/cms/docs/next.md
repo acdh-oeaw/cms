@@ -162,8 +162,8 @@ uploads would fail.
 
 - Import a stylesheet in the admin layout, e.g. to set `--palette-primary` or `--cms-font-sans` on `:root`.
 - `navigation` in the options adds links, e.g. to a page of your own below `/admin`, which gets the same layout. Check the
-  session there too, with `getSession(cms)` from `@acdh-oeaw/cms/next`, instead of relying on the proxy alone. There are
-  components for its header and tables, `@acdh-oeaw/cms/admin/components/page-header` and `.../stats-table`.
+  session there too, with `getSession(cms)` from `@acdh-oeaw/cms/next`, instead of relying on the proxy alone. See
+  [admin pages of your own](admin-ui.md) for components and styles.
 
 ## Look out for
 
