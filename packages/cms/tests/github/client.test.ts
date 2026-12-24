@@ -37,13 +37,17 @@ describe("github client", () => {
 			auth: createStaticTokenProvider("secret"),
 			fetch(input) {
 				urls.push(input.href);
-				return Promise.resolve(Response.json({}));
+				return Promise.resolve(Response.json({ data: { repository: {} } }));
 			},
 		});
 
 		await client.request<unknown>({ path: "/git/trees/main" });
+		await client.readBlobs(["a", "b"]);
 
-		expect(urls).toEqual(["https://github.example.org/api/v3/repos/owner/repo/git/trees/main"]);
+		expect(urls).toEqual([
+			"https://github.example.org/api/v3/repos/owner/repo/git/trees/main",
+			"https://github.example.org/api/graphql",
+		]);
 	});
 
 	test("resolves 404s with undefined, and throws on other errors", async () => {

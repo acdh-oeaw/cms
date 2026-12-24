@@ -120,6 +120,60 @@ describe("rate limits", () => {
 		);
 	});
 
+	test("recognises rate limits of the graphql api, which responds with 200", async () => {
+		const { client } = setup([
+			() =>
+				Response.json(
+					{ errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }] },
+					{ headers: rateLimitHeaders(0, 600) },
+				),
+		]);
+
+		const error = await getRejection(client.readBlobs(["a", "b"]));
+
+		expect(error).toBeInstanceOf(RateLimitError);
+		expect((error as RateLimitError).retryAt).toEqual(new Date(now + 600_000));
+	});
+
+	test("fails for other errors of the graphql api", async () => {
+		const { client } = setup([
+			() => Response.json({ data: null, errors: [{ message: "Something went wrong" }] }),
+		]);
+
+		expect(await getRejection(client.readBlobs(["a", "b"]))).toBeInstanceOf(GitHubApiError);
+	});
+
+	test("limits how many requests are sent at a time", async () => {
+		let running = 0;
+		let max = 0;
+		const client = createGitHubClient({
+			repository: "owner/repo",
+			auth: createStaticTokenProvider("token"),
+			maxConcurrentRequests: 3,
+			async fetch(url) {
+				running += 1;
+				max = Math.max(max, running);
+				await new Promise((resolve) => {
+					setTimeout(resolve, 1);
+				});
+				running -= 1;
+
+				return url.pathname.endsWith("/4")
+					? Response.json({}, { status: 500 })
+					: Response.json(url.pathname);
+			},
+		});
+
+		const results = await Promise.allSettled(
+			Array.from({ length: 10 }, (_, index) => client.request({ path: `/${String(index)}` })),
+		);
+
+		expect(max).toBe(3);
+		expect(results.map((result) => result.status === "fulfilled")).toEqual(
+			Array.from({ length: 10 }, (_, index) => index !== 4),
+		);
+	});
+
 	test("warns once per window when less than 10% remain", async () => {
 		const { client, warnings } = setup([
 			() => Response.json({}, { headers: rateLimitHeaders(600, 600) }),

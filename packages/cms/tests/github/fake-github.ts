@@ -236,7 +236,7 @@ export function createFakeGitHub(params: {
 				sha,
 				truncated: false,
 				tree: [...tree].map(([path, sha]) => {
-					return { path, type: "blob", sha };
+					return { path, type: "blob", sha, size: blobs.get(sha)?.length };
 				}),
 			});
 		}
@@ -244,6 +244,32 @@ export function createFakeGitHub(params: {
 		if ((match = /^\/git\/blobs\/(?<sha>[^/]+)$/.exec(path)) && method === "GET") {
 			const blob = blobs.get(match.groups!.sha!);
 			return blob != null ? new Response(blob as BodyInit) : json({ message: "Not Found" }, 404);
+		}
+
+		/** Only what `readBlobs()` queries. Like github, leaves out the text of large blobs. */
+		if (path === "/graphql" && method === "POST") {
+			const { repo: _repo, owner: _owner, ...shas } = body!.variables as Record<string, string>;
+
+			return json({
+				data: {
+					repository: Object.fromEntries(
+						Object.entries(shas).map(([name, sha]) => {
+							const blob = blobs.get(sha);
+							const isTruncated = blob != null && blob.length > 500_000;
+
+							return [
+								name.replace("sha", "blob"),
+								blob != null
+									? {
+											text: typeof blob === "string" ? blob.slice(0, 500_000) : null,
+											isTruncated,
+										}
+									: null,
+							];
+						}),
+					),
+				},
+			});
 		}
 
 		if (path === "/git/blobs" && method === "POST") {
