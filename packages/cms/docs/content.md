@@ -208,7 +208,14 @@ A site in several languages lists them as `locales`, and the fields to translate
 
 ```ts
 /** Names of locales are up to the app, and so are the URLs. */
-const prefixes: Record<string, string> = { "en-GB": "en", "de-AT": "de" };
+const prefixes = { "en-GB": "en", "de-AT": "de" };
+
+/** So that the `locale` in `preview` is not just a `string`. */
+declare module "@acdh-oeaw/cms/schema" {
+	interface Register {
+		locale: keyof typeof prefixes;
+	}
+}
 
 export const config = defineConfig({
 	locales: { "en-GB": { label: "English" }, "de-AT": { label: "Deutsch" } },
@@ -232,6 +239,7 @@ export const config = defineConfig({
 - Rich text is translated as a whole, including images in it. So are `blocks` in `translatedFields`: use this if pages may
   have different sections in each language. Otherwise, see [below](#translated-sections).
 - Collections without `translatedFields` are the same in all languages. Their `preview` is called for every locale.
+- With `Register`, `locales` can only have the registered names. Without it, `locale` is a `string` in `preview`.
 - The first locale is the one new entries start with. It is not a fallback.
 - In the admin UI, the language menu in the header of the editor switches the language of all translated fields. The
   menu next to a field copies its value from another language. Lists of entries can be shown in one language, to see what

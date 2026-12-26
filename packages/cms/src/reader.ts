@@ -7,6 +7,7 @@ import type {
 	AnyCollection,
 	CollectionName,
 	Config,
+	EntryLocale,
 	InferEntry,
 	InferStoredEntry,
 	InferUntranslatedEntry,
@@ -46,19 +47,19 @@ export type SingletonData<
 	TName extends SingletonName<TConfig>,
 > = InferStoredEntry<TConfig["singletons"][TName]>;
 
-interface Localized {
+interface Localized<TLocale extends string> {
 	/** All locales the entry can be shown in, e.g. for links to its translations. */
-	locales: Array<string>;
+	locales: Array<TLocale>;
 }
 
 /** With the values of all fields in the reader's locale. */
-export interface Translated<TData> extends Localized {
+export interface Translated<TData, TLocale extends string = string> extends Localized<TLocale> {
 	isTranslated: true;
 	data: TData;
 }
 
 /** The entry exists, but is not translated to the reader's locale. */
-export interface Untranslated<TData> extends Localized {
+export interface Untranslated<TData, TLocale extends string = string> extends Localized<TLocale> {
 	isTranslated: false;
 	/** Only has the fields which are not translated. */
 	data: TData;
@@ -67,7 +68,7 @@ export interface Untranslated<TData> extends Localized {
 export type TranslatedCollectionEntry<
 	TConfig extends Config,
 	TName extends CollectionName<TConfig>,
-> = Translated<InferEntry<TConfig["collections"][TName]>> & {
+> = Translated<InferEntry<TConfig["collections"][TName]>, EntryLocale<TConfig>> & {
 	collection: TName;
 	id: string;
 };
@@ -78,15 +79,15 @@ export type LocalizedCollectionEntry<
 	TName extends CollectionName<TConfig>,
 > =
 	| TranslatedCollectionEntry<TConfig, TName>
-	| (Untranslated<InferUntranslatedEntry<TConfig["collections"][TName]>> & {
+	| (Untranslated<InferUntranslatedEntry<TConfig["collections"][TName]>, EntryLocale<TConfig>> & {
 			collection: TName;
 			id: string;
 	  });
 
 /** See `LocalizedCollectionEntry`. */
 export type LocalizedSingleton<TConfig extends Config, TName extends SingletonName<TConfig>> =
-	| Translated<InferEntry<TConfig["singletons"][TName]>>
-	| Untranslated<InferUntranslatedEntry<TConfig["singletons"][TName]>>;
+	| Translated<InferEntry<TConfig["singletons"][TName]>, EntryLocale<TConfig>>
+	| Untranslated<InferUntranslatedEntry<TConfig["singletons"][TName]>, EntryLocale<TConfig>>;
 
 /** Content in the repository does not match the schema, e.g. after a manual edit, or a schema change. */
 export class ContentValidationError extends TaggedError("ContentValidationError")<{

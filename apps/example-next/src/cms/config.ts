@@ -12,6 +12,12 @@ import * as v from "valibot";
 
 import { type Locale, getLocalizedPath, locales } from "../i18n/routing.ts";
 
+declare module "@acdh-oeaw/cms/schema" {
+	interface Register {
+		locale: Locale;
+	}
+}
+
 /** Imported by both the server and the admin ui, so this module must not import server-only code. */
 
 const callout = block({
@@ -97,7 +103,7 @@ export const config = defineConfig({
 			fields: { date: fields.date({ label: "Date" }) },
 			translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
 			preview({ locale }) {
-				return getLocalizedPath(locale as Locale, "/events");
+				return getLocalizedPath(locale, "/events");
 			},
 		}),
 		news: collection({
@@ -121,7 +127,7 @@ export const config = defineConfig({
 				content,
 			},
 			preview({ id, locale }) {
-				return getLocalizedPath(locale as Locale, `/news/${id}`);
+				return getLocalizedPath(locale, `/news/${id}`);
 			},
 		}),
 		pages: collection({
@@ -137,7 +143,7 @@ export const config = defineConfig({
 			fields: { sections: fields.blocks({ label: "Sections", blocks: sections }) },
 			translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
 			preview({ id, locale }) {
-				return getLocalizedPath(locale as Locale, `/${id}`);
+				return getLocalizedPath(locale, `/${id}`);
 			},
 		}),
 		people: collection({
@@ -161,7 +167,7 @@ export const config = defineConfig({
 				lead: fields.textarea({ label: "Lead" }),
 			},
 			preview({ locale }) {
-				return getLocalizedPath(locale as Locale, "/");
+				return getLocalizedPath(locale, "/");
 			},
 		}),
 	},
