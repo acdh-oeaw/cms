@@ -17,6 +17,7 @@ import type {
 } from "./schema/config.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
 import { getPreviewData } from "./schema/incomplete.ts";
+import { addSectionIds } from "./schema/section-ids.ts";
 import { resolveEntryLinks } from "./schema/resolve-links.ts";
 import {
 	getEntryLocales,
@@ -206,7 +207,7 @@ export function createReader<TConfig extends Config>(params: {
 			const data = getPreviewData(descriptor, await storage.read(overlay, path));
 
 			if (data !== undefined) {
-				return data;
+				return addSectionIds(descriptor, data);
 			}
 		}
 
@@ -227,7 +228,7 @@ export function createReader<TConfig extends Config>(params: {
 			});
 		}
 
-		return result.output;
+		return addSectionIds(descriptor, result.output);
 	}
 
 	async function readEntry<TName extends CollectionName<TConfig>>(

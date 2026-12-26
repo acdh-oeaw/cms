@@ -16,7 +16,13 @@ export type BlockData = Record<string, unknown> & { translations?: Record<string
 
 type Path = Array<number | string>;
 
-type Transform = (block: TranslatedBlock, data: BlockData, path: Path) => Record<string, unknown>;
+type Transform = (
+	block: TranslatedBlock,
+	data: BlockData,
+	path: Path,
+	/** Empty for sections without an id, see `addSectionIds`. */
+	id: string,
+) => Record<string, unknown>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value != null && !Array.isArray(value);
@@ -80,7 +86,7 @@ function mapValue(field: Field, value: unknown, transform: Transform, path: Path
 							...item,
 							data:
 								block.translatedFields != null && isRecord(data)
-									? transform(block, data, blockPath)
+									? transform(block, data, blockPath, typeof item.id === "string" ? item.id : "")
 									: data,
 						};
 					})

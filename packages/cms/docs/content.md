@@ -85,7 +85,7 @@ export const config = defineConfig({
 | `image`                 | `string`, a media entry's ID  | Render it with the `CmsImage` component                                                                        |
 | `object`                | an object                     | Takes `fields`                                                                                                 |
 | `array(item, params)`   | an array                      | The first argument is the field for items                                                                      |
-| `blocks`                | `Array<{ type, data }>`       | A list of different `block()`s, e.g. page sections. Switch on `type`                                           |
+| `blocks`                | `Array<{ id, type, data }>`   | A list of different `block()`s, e.g. page sections. Switch on `type`                                           |
 | `richText`              | a Tiptap document             | Only allows the `marks`, `nodes`, `blocks`, and `inlineBlocks` listed. The level 1 heading is the page's title |
 
 Fields are required, unless wrapped in `optional()`, and then `undefined` when empty. `readOnly()` shows a field without
@@ -337,6 +337,10 @@ show the published version, if there is one.
 
 Published content is on the `main` branch. With GitHub storage, drafts are on branches of their own: do not merge or
 delete these by hand. With filesystem storage, drafts are in `.cms/`, which should be ignored by Git.
+
+Each item of `blocks` has an `id`, by which it is recognized after it was moved, or edited, and which can be used e.g. as
+`key` in React. It is optional in files written by hand: until the entry is saved in the admin UI, the item is numbered,
+e.g. `section-1`. If you add one, it has to be unique in the entry.
 
 Translated fields are nested by locale: `{ "publicationDate": "2026-12-01", "translations": { "de-AT": { "title": "…" } } }`.
 The same goes for the `data` of blocks with translated fields.

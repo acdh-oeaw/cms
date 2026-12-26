@@ -4,6 +4,7 @@ import * as v from "valibot";
 
 import { createDrafts } from "../src/drafts.ts";
 import { getLocaleVersion } from "../src/schema/publish-locale.ts";
+import { addSectionIds } from "../src/schema/section-ids.ts";
 import { block, collection, defineConfig, fields } from "../src/schema/public.ts";
 import { createGitHubClient, createStaticTokenProvider } from "../src/storage/github/client.ts";
 import { createGitHubStorage } from "../src/storage/github/storage.ts";
@@ -42,8 +43,15 @@ const config = defineConfig({
 });
 const { pages } = config.collections;
 
-const section = (type: string, en: string | undefined, de: string | undefined, image?: string) => {
+const section = (
+	id: string | undefined,
+	type: string,
+	en: string | undefined,
+	de: string | undefined,
+	image?: string,
+) => {
 	return {
+		...(id != null ? { id } : {}),
 		type,
 		data: {
 			...(image != null ? { image } : {}),
@@ -88,55 +96,56 @@ describe("the version to publish in one language", () => {
 		});
 	});
 
-	test("keeps the published texts of sections, also when these were moved", () => {
-		const a = section("hero", "A", "A", "a");
-		const b = section("hero", "B", "B", "b");
-		const published = page("Page", "Seite", [a, b]);
+	test("keeps the published texts of sections, also when these were moved, and changed", () => {
+		const published = page("Page", "Seite", [
+			section("a", "hero", "A", "A", "a"),
+			section("b", "hero", "B", "B", "b"),
+		]);
+		const data = page("Page", "Seite", [
+			section("b", "hero", "B2", "B3", "c"),
+			section("c", "quote", "New", "Neu"),
+			section("a", "hero", "A2", "A3", "d"),
+		]);
 
-		expect(
-			getVersion(
-				page("Page", "Seite", [section("hero", "A2", "A3", "a"), section("hero", "B2", "B3", "c")]),
-				published,
-			),
-		).toEqual({
+		expect(getVersion(data, published)).toEqual({
 			data: page("Page", "Seite", [
-				section("hero", "A", "A3", "a"),
-				section("hero", "B", "B3", "c"),
+				section("b", "hero", "B", "B3", "c"),
+				section("c", "quote", "New", "Neu"),
+				section("a", "hero", "A", "A3", "d"),
 			]),
-			sharedChanges: ["Sections"],
-			hasNewSections: false,
-		});
-		expect(
-			getVersion(page("Page", "Seite", [section("hero", "B2", "B3", "b"), a]), published).data,
-		).toEqual(page("Page", "Seite", [section("hero", "B", "B3", "b"), a]));
-	});
-
-	test("does not mix up new, and existing sections", () => {
-		const published = page("Page", "Seite", [section("quote", "A", "A")]);
-		const version = getVersion(
-			page("Page", "Seite", [section("quote", "New", "Neu"), section("quote", "A2", "A")]),
-			published,
-		);
-
-		expect(version).toEqual({
-			data: page("Page", "Seite", [section("quote", "New", "Neu"), section("quote", "A", "A")]),
 			sharedChanges: ["Sections"],
 			hasNewSections: true,
 		});
-		/** Either could be the published one, so none gets its text. */
+	});
+
+	test("recognizes sections which are published without ids", () => {
+		const published = page("Page", "Seite", [
+			section(undefined, "quote", "A", "A"),
+			section(undefined, "quote", "B", "B"),
+		]);
+		const { sections } = addSectionIds(pages, published) as ReturnType<typeof page>;
+
+		expect(getVersion(published, published)).toMatchObject({
+			sharedChanges: [],
+			hasNewSections: false,
+		});
 		expect(
 			getVersion(
-				page("Page", "Seite", [section("quote", "New", "Neu"), section("quote", "A2", "A3")]),
+				page("Page", "Seite", [sections[1], section("new", "quote", "New", "Neu"), sections[0]]),
 				published,
 			).data,
 		).toEqual(
-			page("Page", "Seite", [section("quote", "New", "Neu"), section("quote", "A2", "A3")]),
+			page("Page", "Seite", [
+				section("section-2", "quote", "B", "B"),
+				section("new", "quote", "New", "Neu"),
+				section("section-1", "quote", "A", "A"),
+			]),
 		);
 	});
 
 	test("needs new sections to be translated to all published languages", () => {
 		const { data } = getVersion(
-			page("Page", "Seite", [section("quote", undefined, "Neu")]),
+			page("Page", "Seite", [section("a", "quote", undefined, "Neu")]),
 			page("Page", "Seite"),
 		);
 
