@@ -2,6 +2,7 @@ import {
 	ChevronLeft,
 	EllipsisVertical,
 	ExternalLink,
+	Globe,
 	Eye,
 	MessageSquareX,
 	Trash2,
@@ -54,6 +55,7 @@ import { Text } from "./ui/text.tsx";
 import { mediaCollectionName } from "../../media/collection.ts";
 import type { AnyCollection, AnySingleton, Config } from "../../schema/config.ts";
 import { hasTranslations } from "../../schema/fields.ts";
+import { getLocaleVersion } from "../../schema/publish-locale.ts";
 import {
 	addTranslation,
 	getEntryLocales,
@@ -79,8 +81,8 @@ export interface EntryEditorProps {
 	initialData: unknown;
 	hasDraft: boolean;
 	isPublished: boolean;
-	/** The locales the published version can be shown in. */
-	publishedLocales: ReadonlyArray<string>;
+	/** `undefined` if the entry is not published. */
+	publishedData: unknown;
 	referenceOptions: Record<string, Array<Option>>;
 	/** Whether the user may publish, and delete published entries - contributors only save drafts. */
 	canPublish: boolean;
@@ -90,7 +92,8 @@ export interface EntryEditorProps {
 	listUrl?: string;
 }
 
-type Action = "delete" | "discard" | "publish" | "review" | "save" | "withdraw-review";
+type Action =
+	"delete" | "discard" | "publish" | "publish-locale" | "review" | "save" | "withdraw-review";
 
 type Status =
 	| { type: "busy"; action: Action }
@@ -127,6 +130,7 @@ const busyLabels: Record<Action, string> = {
 	delete: "Deleting…",
 	discard: "Discarding draft…",
 	publish: "Publishing…",
+	"publish-locale": "Publishing…",
 	review: "Requesting review…",
 	save: "Saving draft…",
 	"withdraw-review": "Withdrawing review request…",
@@ -192,14 +196,14 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const [revision, setRevision] = useState(props.revision);
 	const [hasDraft, setHasDraft] = useState(props.hasDraft);
 	const [isPublished, setIsPublished] = useState(props.isPublished);
-	const [publishedLocales, setPublishedLocales] = useState(props.publishedLocales);
+	const [publishedData, setPublishedData] = useState(props.publishedData);
 	const [isReviewRequested, setIsReviewRequested] = useState(props.isReviewRequested);
 	const [status, setStatus] = useState<Status>({ type: "idle" });
 	const [showIssues, setShowIssues] = useState(false);
 	const [serverIssues, setServerIssues] = useState<Array<{ path: string; message: string }>>([]);
 	const [customId, setCustomId] = useState<string>();
 	const [confirm, setConfirm] = useState<
-		"copy-field" | "delete" | "discard" | "remove-translation" | null
+		"copy-field" | "delete" | "discard" | "publish-locale" | "remove-translation" | null
 	>(null);
 	const [copy, setCopy] = useState<{ path: Path; source: Path; label: string; from: string }>();
 	const [copies, setCopies] = useState<Readonly<Record<string, number>>>({});
@@ -248,6 +252,17 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 
 	const isDirty = JSON.stringify(data) !== savedData.current;
 	const isBusy = status.type === "busy";
+
+	const localeLabel = locale != null ? config.locales[locale]?.label : undefined;
+	const entryLocales = getEntryLocales(config, descriptor, data);
+	const publishedLocales = getEntryLocales(config, descriptor, publishedData);
+	/** Only makes a difference with other languages. */
+	const canSelectPublishLocale =
+		canPublish &&
+		isTranslatable(descriptor) &&
+		locale != null &&
+		entryLocales.includes(locale) &&
+		new Set([...entryLocales, ...publishedLocales]).size > 1;
 
 	const clientIssues = useMemo(() => validate(descriptor.schema, data), [descriptor, data]);
 	/** Keeps its identity until the issues change, so that not every field renders again on every keystroke. */
@@ -355,6 +370,10 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 				return send(`${entryUrl}/publish`, "POST", { data, revision: base });
 			}
 
+			case "publish-locale": {
+				return send(`${entryUrl}/publish`, "POST", { data, revision: base, locale });
+			}
+
 			case "review": {
 				return send(`${entryUrl}/review`, "POST", { revision: base });
 			}
@@ -378,11 +397,30 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	async function run(action: Action): Promise<void> {
 		setServerIssues([]);
 
-		if (action === "save" || action === "publish" || action === "review") {
+		const localeVersion =
+			action === "publish-locale"
+				? getLocaleVersion(descriptor, { data, published: publishedData, locale: locale! })
+				: undefined;
+
+		if (
+			action === "save" ||
+			action === "publish" ||
+			action === "publish-locale" ||
+			action === "review"
+		) {
 			setShowIssues(true);
 
 			const blockingIssues =
-				action === "save" ? clientIssues.filter((issue) => !issue.isAllowedInDraft) : clientIssues;
+				localeVersion != null
+					? validate(descriptor.schema, localeVersion.data)
+					: action === "save"
+						? clientIssues.filter((issue) => !issue.isAllowedInDraft)
+						: clientIssues;
+			/** The other languages can wait. */
+			const canPublishLocale =
+				action === "publish" &&
+				canSelectPublishLocale &&
+				blockingIssues.every(({ path }) => ![undefined, locale].includes(getPathLocale(path)));
 
 			if (blockingIssues.length > 0 || idIssues.length > 0) {
 				/** Fields in other languages are not visible, so the first one with an issue is shown - unless there are visible ones. */
@@ -398,7 +436,9 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 					message:
 						action === "save" && blockingIssues.length === 0
 							? "Please enter an id, or a title, to save a draft."
-							: "Please fix the highlighted fields.",
+							: canPublishLocale
+								? `Please fix the highlighted fields, or go back to ${localeLabel}, and select “Publish only ${localeLabel}” in the menu.`
+								: "Please fix the highlighted fields.",
 				});
 				return;
 			}
@@ -456,7 +496,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 				return;
 			}
 
-			const body = (await response.json()) as { revision: string };
+			const body = (await response.json()) as { revision: string; hasDraft?: boolean };
 
 			setRevision(body.revision);
 			setShowIssues(false);
@@ -486,9 +526,23 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 				case "publish": {
 					setHasDraft(false);
 					setIsPublished(true);
-					setPublishedLocales(getEntryLocales(config, descriptor, data));
+					setPublishedData(data);
 					setIsReviewRequested(false);
 					setStatus({ type: "done", message: `Published at ${formatTime(new Date())}` });
+					break;
+				}
+
+				case "publish-locale": {
+					const hasRemainingDraft = body.hasDraft === true;
+
+					setHasDraft(hasRemainingDraft);
+					setIsPublished(true);
+					setPublishedData(localeVersion!.data);
+					setIsReviewRequested((current) => current && hasRemainingDraft);
+					setStatus({
+						type: "done",
+						message: `${localeLabel} published at ${formatTime(new Date())}`,
+					});
 					break;
 				}
 			}
@@ -543,39 +597,60 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	/** An entry which was never published only exists as a draft, so deleting it discards the draft - which anyone may. */
 	const canDelete = target.kind === "collection" && !isNew && (canPublish || !isPublished);
 
-	const localeLabel = locale != null ? config.locales[locale]?.label : undefined;
-	const entryLocales = getEntryLocales(config, descriptor, data);
 	const hasOwnFields =
 		descriptor.translatedFields == null || Object.keys(descriptor.translatedFields).length > 0;
 	const isTranslationMissing =
 		isTranslatable(descriptor) && locale != null && !entryLocales.includes(locale);
 
-	const confirmation =
-		confirm === "discard"
+	function describePublishLocale(): string {
+		const { sharedChanges, hasNewSections } = getLocaleVersion(descriptor, {
+			data,
+			published: publishedData,
+			locale: locale!,
+		});
+
+		return [
+			"Changes to other languages stay in the draft.",
+			sharedChanges.length > 0 &&
+				`These changes are for all languages, and are published too: ${sharedChanges.join(", ")}.`,
+			hasNewSections && "New sections are published in all languages.",
+		]
+			.filter((sentence) => sentence !== false)
+			.join(" ");
+	}
+
+	const confirmation: { title: string; description: string; action: string } =
+		confirm === "publish-locale"
 			? {
-					title: "Discard this draft?",
-					description: `The unpublished changes to “${title}” will be lost. The published version stays as it is.`,
-					action: "Discard draft",
+					title: `Publish only ${localeLabel}?`,
+					description: describePublishLocale(),
+					action: `Publish ${localeLabel}`,
 				}
-			: confirm === "remove-translation"
+			: confirm === "discard"
 				? {
-						title: `Remove the ${localeLabel} translation?`,
-						description: `Everything entered in ${localeLabel} will be removed from this entry. It stays on the website until you publish.`,
-						action: "Remove translation",
+						title: "Discard this draft?",
+						description: `The unpublished changes to “${title}” will be lost. The published version stays as it is.`,
+						action: "Discard draft",
 					}
-				: confirm === "copy-field"
+				: confirm === "remove-translation"
 					? {
-							title: `Replace “${copy?.label}” in ${localeLabel}?`,
-							description: `What was entered will be replaced with a copy from ${copy?.from}.`,
-							action: "Replace",
+							title: `Remove the ${localeLabel} translation?`,
+							description: `Everything entered in ${localeLabel} will be removed from this entry. It stays on the website until you publish.`,
+							action: "Remove translation",
 						}
-					: {
-							title: "Delete this entry?",
-							description: isPublished
-								? `“${title}” will be removed from the website, together with any unpublished changes. It can only be restored from the repository history.`
-								: `The draft of “${title}” will be deleted.`,
-							action: "Delete",
-						};
+					: confirm === "copy-field"
+						? {
+								title: `Replace “${copy?.label}” in ${localeLabel}?`,
+								description: `What was entered will be replaced with a copy from ${copy?.from}.`,
+								action: "Replace",
+							}
+						: {
+								title: "Delete this entry?",
+								description: isPublished
+									? `“${title}” will be removed from the website, together with any unpublished changes. It can only be restored from the repository history.`
+									: `The draft of “${title}” will be deleted.`,
+								action: "Delete",
+							};
 
 	const translation: FormContextValue["translation"] =
 		isTranslatable(descriptor) && locale != null
@@ -675,7 +750,10 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 											View on site
 										</Link>
 									)}
-								{((hasDraft && isPublished) || (hasDraft && isReviewRequested) || canDelete) && (
+								{((hasDraft && isPublished) ||
+									(hasDraft && isReviewRequested) ||
+									canDelete ||
+									canSelectPublishLocale) && (
 									<Menu>
 										<MenuTrigger
 											aria-label="More actions"
@@ -692,9 +770,15 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 													return;
 												}
 
-												setConfirm(key === "discard" ? "discard" : "delete");
+												setConfirm(key === "discard" || key === "publish-locale" ? key : "delete");
 											}}
 										>
+											{canSelectPublishLocale && (
+												<MenuItem id="publish-locale" textValue={`Publish only ${localeLabel}`}>
+													<Globe aria-hidden={true} />
+													<MenuLabel>Publish only {localeLabel}</MenuLabel>
+												</MenuItem>
+											)}
 											{hasDraft && isReviewRequested && (
 												<MenuItem id="withdraw-review" textValue="Withdraw review request">
 													<MessageSquareX aria-hidden={true} />
@@ -771,7 +855,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 											Cancel
 										</ModalClose>
 										<Button
-											intent="danger"
+											intent={confirm === "publish-locale" ? "primary" : "danger"}
 											onPress={() => {
 												close();
 

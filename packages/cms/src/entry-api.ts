@@ -58,6 +58,12 @@ const RevisionSchema = v.pipe(v.string(), v.nonEmpty());
 
 const DataBodySchema = v.object({ data: v.unknown(), revision: RevisionSchema });
 
+const PublishBodySchema = v.object({
+	...DataBodySchema.entries,
+	/** Publishes only this language, see `Drafts`. */
+	locale: v.optional(v.string()),
+});
+
 const RevisionBodySchema = v.object({ revision: RevisionSchema });
 
 type EntryHandler = (
@@ -157,7 +163,7 @@ export function createEntryHandlers(cms: Cms): {
 				return forbidden();
 			}
 
-			const body = await parseBody(context.request, DataBodySchema);
+			const body = await parseBody(context.request, PublishBodySchema);
 
 			if ("response" in body) {
 				return body.response;
@@ -166,6 +172,7 @@ export function createEntryHandlers(cms: Cms): {
 			const result = await drafts.publish({
 				target,
 				data: body.data.data,
+				locale: body.data.locale,
 				revision: body.data.revision,
 				author: getAuthor(session),
 			});
@@ -176,7 +183,12 @@ export function createEntryHandlers(cms: Cms): {
 
 			await cms.invalidate(context.invalidate, result.value.paths);
 
-			return Response.json({ revision: result.value.revision });
+			const { draft } = result.value;
+
+			return Response.json({
+				revision: draft?.revision ?? result.value.revision,
+				hasDraft: draft != null,
+			});
 		},
 
 		async remove(context, { target, session }) {
