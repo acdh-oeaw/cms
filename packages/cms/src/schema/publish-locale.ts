@@ -1,5 +1,5 @@
 import type { AnyCollection, AnySingleton } from "./config.ts";
-import type { TranslatedBlock } from "./fields.ts";
+import { addSectionIds } from "./section-ids.ts";
 import { type BlockData, mapTranslatedBlocks } from "./translate-blocks.ts";
 
 /**
@@ -8,13 +8,6 @@ import { type BlockData, mapTranslatedBlocks } from "./translate-blocks.ts";
  */
 
 type Translations = Record<string, unknown>;
-
-interface Section {
-	block: TranslatedBlock;
-	path: string;
-	shared: Record<string, unknown>;
-	translations: Translations;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value != null && !Array.isArray(value);
@@ -51,77 +44,20 @@ function getTranslations(data: unknown): Translations {
 	return isRecord(data) && isRecord(data.translations) ? data.translations : {};
 }
 
-function getSections(descriptor: AnyCollection | AnySingleton, data: unknown): Array<Section> {
-	const sections: Array<Section> = [];
+/** The published translations of sections by id. */
+function getSectionTranslations(
+	descriptor: AnyCollection | AnySingleton,
+	data: unknown,
+): Map<string, Translations> {
+	const sections = new Map<string, Translations>();
 
-	mapTranslatedBlocks(descriptor.fields, data, (block, blockData, path) => {
-		const { translations = {}, ...shared } = blockData;
-		sections.push({ block, path: path.join("."), shared, translations });
+	mapTranslatedBlocks(descriptor.fields, data, (_block, blockData, _path, id) => {
+		sections.set(id, blockData.translations ?? {});
 
 		return blockData;
 	});
 
 	return sections;
-}
-
-/**
- * Finds the published version of sections. Sections have no id, and may have been moved, so they are recognized by what
- * did not change. Those which are not recognized with certainty are left out, i.e. treated as new.
- */
-function matchSections(
-	sections: ReadonlyArray<Section>,
-	published: ReadonlyArray<Section>,
-	locale: string,
-	otherLocales: ReadonlyArray<string>,
-): Map<string, Section> {
-	const matches = new Map<string, Section>();
-	const remaining = new Set(published);
-	const hasSameStructure =
-		sections.length === published.length &&
-		sections.every(({ block, path }, index) => {
-			return block === published[index]!.block && path === published[index]!.path;
-		});
-
-	const match = (
-		isMatch: (section: Section, candidate: Section) => boolean,
-		options: { isAmbiguityAllowed?: boolean } = {},
-	): void => {
-		const open = sections.filter(({ path }) => !matches.has(path));
-		const candidates = open.map((section) =>
-			[...remaining].filter((item) => item.block === section.block && isMatch(section, item)),
-		);
-
-		open.forEach((section, index) => {
-			const available = candidates[index]!.filter((item) => remaining.has(item));
-			const isUnique =
-				candidates[index]!.length === 1 &&
-				candidates.filter((items) => items.includes(candidates[index]![0]!)).length === 1;
-			const candidate =
-				available.find(({ path }) => path === section.path) ??
-				(isUnique || options.isAmbiguityAllowed === true ? available[0] : undefined);
-
-			if (candidate != null) {
-				matches.set(section.path, candidate);
-				remaining.delete(candidate);
-			}
-		});
-	};
-
-	/** Any of them will do, since the texts in the other languages are the same. */
-	match((a, b) => isEqual(pick(a.translations, otherLocales), pick(b.translations, otherLocales)), {
-		isAmbiguityAllowed: true,
-	});
-	match(
-		(a, b) =>
-			a.translations[locale] != null && isEqual(a.translations[locale], b.translations[locale]),
-	);
-	match((a, b) => Object.keys(a.shared).length > 0 && isEqual(a.shared, b.shared));
-
-	if (hasSameStructure) {
-		match((a, b) => a.path === b.path);
-	}
-
-	return matches;
 }
 
 export interface LocaleVersion {
@@ -142,31 +78,28 @@ export function getLocaleVersion(
 		locale: string;
 	},
 ): LocaleVersion {
-	const { data, published, locale } = params;
+	const { locale } = params;
+	const data = addSectionIds(descriptor, params.data);
+	const published = addSectionIds(descriptor, params.published);
 
 	const publishedTranslations = getTranslations(published);
 	const otherLocales = Object.keys(publishedTranslations).filter(
 		(name) => name !== locale && publishedTranslations[name] != null,
 	);
-	const matches = matchSections(
-		getSections(descriptor, data),
-		getSections(descriptor, published),
-		locale,
-		otherLocales,
-	);
+	const sections = getSectionTranslations(descriptor, published);
 
 	let hasNewSections = false;
 
-	const entry = mapTranslatedBlocks(descriptor.fields, data, (_block, blockData, path) => {
+	const entry = mapTranslatedBlocks(descriptor.fields, data, (_block, blockData, _path, id) => {
 		const translations = blockData.translations ?? {};
-		const match = matches.get(path.join("."));
+		const match = sections.get(id);
 
 		hasNewSections ||= match == null && otherLocales.length > 0;
 
 		return {
 			...blockData,
 			translations: {
-				...pick(match?.translations ?? translations, otherLocales),
+				...pick(match ?? translations, otherLocales),
 				...pick(translations, [locale]),
 			},
 		};

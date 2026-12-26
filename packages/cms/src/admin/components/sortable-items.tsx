@@ -21,7 +21,7 @@ function isMove(from: number | null, position: number): boolean {
 
 export interface SortableItems<T> {
 	/**
-	 * Client-only keys, since items have no ids of their own: keyed by index, react would keep e.g. a rich text editor,
+	 * Client-only keys, since not all items have ids of their own: keyed by index, react would keep e.g. a rich text editor,
 	 * which only reads its initial value, at its position rather than with its item when items are reordered.
 	 */
 	keys: ReadonlyArray<string>;
@@ -57,8 +57,10 @@ export function useSortableItems<T>(params: {
 	onChange: (items: Array<T>) => void;
 	/** E.g. "Cards 2", for announcements. */
 	getLabel: (index: number) => string;
+	/** Returns what is added when duplicating an item, e.g. with ids of its own. */
+	copyItem: (item: T) => T;
 }): SortableItems<T> {
-	const { items, onChange, getLabel } = params;
+	const { items, onChange, getLabel, copyItem } = params;
 	const [storedKeys, setKeys] = useState(() => items.map(() => createKey()));
 	const [dragging, setDragging] = useState<number | null>(null);
 	const draggingRef = useRef<number | null>(null);
@@ -112,7 +114,7 @@ export function useSortableItems<T>(params: {
 		move,
 		duplicate(index) {
 			commit(
-				items.toSpliced(index + 1, 0, structuredClone(items[index]!)),
+				items.toSpliced(index + 1, 0, copyItem(structuredClone(items[index]!))),
 				keys.toSpliced(index + 1, 0, createKey()),
 			);
 		},

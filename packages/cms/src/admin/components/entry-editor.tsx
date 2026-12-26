@@ -56,6 +56,7 @@ import { mediaCollectionName } from "../../media/collection.ts";
 import type { AnyCollection, AnySingleton, Config } from "../../schema/config.ts";
 import { hasTranslations } from "../../schema/fields.ts";
 import { getLocaleVersion } from "../../schema/publish-locale.ts";
+import { addSectionIds } from "../../schema/section-ids.ts";
 import {
 	addTranslation,
 	getEntryLocales,
@@ -170,7 +171,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 					addTranslation(descriptor, props.initialData, requestedLocale),
 					defaultLocale,
 				)
-			: props.initialData;
+			: addSectionIds(descriptor, props.initialData);
 	});
 	const [data, setData] = useState(initialData);
 

@@ -5,6 +5,7 @@ import * as v from "valibot";
 
 import type { Config } from "./schema/config.ts";
 import { getLocaleVersion } from "./schema/publish-locale.ts";
+import { addSectionIds } from "./schema/section-ids.ts";
 import { getEntryLocales, isTranslatable } from "./schema/translations.ts";
 import {
 	type Author,
@@ -301,14 +302,15 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			};
 		},
 
-		async save({ target, data, revision, author }) {
+		async save({ target, data: input, revision, author }) {
 			const resolved = resolveTarget(config, target);
 
 			if (resolved.isErr()) {
 				return resolved;
 			}
 
-			const { path } = resolved.value;
+			const { descriptor, path } = resolved.value;
+			const data = addSectionIds(descriptor, input);
 			const ref = getDraftRef(target);
 			let expect: Expectation = { type: "unchanged", since: revision };
 
@@ -342,7 +344,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			return writer.save({ ref, target, data, expect, author, action: "draft" });
 		},
 
-		async publish({ target, data, revision, author, locale }) {
+		async publish({ target, data: input, revision, author, locale }) {
 			const resolved = resolveTarget(config, target);
 
 			if (resolved.isErr()) {
@@ -350,6 +352,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			}
 
 			const { descriptor, path, getLabel } = resolved.value;
+			const data = addSectionIds(descriptor, input);
 			const ref = getDraftRef(target);
 			const draftHead = await storage.resolve(ref);
 

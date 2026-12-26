@@ -534,13 +534,23 @@ export type Blocks = Readonly<Record<string, Block | TranslatedBlock>>;
 
 export type BlocksValue<TBlocks extends Blocks> = Array<
 	{
-		[K in keyof TBlocks & string]: { type: K; data: v.InferOutput<TBlocks[K]["schema"]> };
+		[K in keyof TBlocks & string]: {
+			/** Stays the same when the section is moved, or edited. Unique in the entry. */
+			id: string;
+			type: K;
+			data: v.InferOutput<TBlocks[K]["schema"]>;
+		};
 	}[keyof TBlocks & string]
 >;
 
 export type LocalizedBlocksValue<TBlocks extends Blocks> = Array<
 	{
-		[K in keyof TBlocks & string]: { type: K; data: NonNullable<TBlocks[K]["~localized"]> };
+		[K in keyof TBlocks & string]: {
+			/** Stays the same when the section is moved, or edited. Unique in the entry. */
+			id: string;
+			type: K;
+			data: NonNullable<TBlocks[K]["~localized"]>;
+		};
 	}[keyof TBlocks & string]
 >;
 
@@ -560,7 +570,8 @@ function createBlocksField<const TBlocks extends Blocks>(
 	const { label, description, validation, blocks } = params;
 
 	const options = Object.entries(blocks).map(([type, block]) =>
-		v.object({ type: v.literal(type), data: block.schema }),
+		/** Files written by hand may leave out ids, which are added when reading, see `addSectionIds`. */
+		v.object({ id: v.optional(v.string()), type: v.literal(type), data: block.schema }),
 	);
 
 	return {

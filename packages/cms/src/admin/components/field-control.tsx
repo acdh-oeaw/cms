@@ -54,6 +54,7 @@ import { Text } from "./ui/text.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 import type { Locales } from "../../schema/config.ts";
 import { createDefaultValue } from "../../schema/fields.ts";
+import { createSectionId, renewSectionIds } from "../../schema/section-ids.ts";
 import type {
 	ArrayField,
 	Block,
@@ -616,7 +617,12 @@ function ArrayControl(
 		return `${field.item.label} ${String(index + 1)}`;
 	}
 
-	const sortable = useSortableItems({ items, onChange, getLabel });
+	const sortable = useSortableItems({
+		items,
+		onChange,
+		getLabel,
+		copyItem: (item) => renewSectionIds(field.item, item),
+	});
 	const collapsed = useCollapsedItems(sortable.keys);
 	const isCollapsible =
 		field.item.kind === "object" &&
@@ -715,6 +721,7 @@ function ArrayControl(
 }
 
 interface BlockValue {
+	id?: string;
 	type: string;
 	data: unknown;
 }
@@ -963,7 +970,12 @@ function BlocksControl(
 		return `${blocks[item.type]?.label ?? item.type} ${String(index + 1)}`;
 	}
 
-	const sortable = useSortableItems({ items, onChange, getLabel });
+	const sortable = useSortableItems({
+		items,
+		onChange,
+		getLabel,
+		copyItem: (item) => (renewSectionIds(field, [item]) as Array<BlockValue>)[0]!,
+	});
 	const collapsed = useCollapsedItems(sortable.keys);
 
 	return (
@@ -1008,6 +1020,7 @@ function BlocksControl(
 							const block = blocks[String(type)]!;
 
 							sortable.add({
+								id: createSectionId(),
 								type: String(type),
 								data: {
 									...block.defaultValue(),

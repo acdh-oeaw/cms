@@ -19,6 +19,7 @@ import {
 	optional,
 } from "../src/schema/public.ts";
 import { getPreviewData } from "../src/schema/incomplete.ts";
+import { addSectionIds } from "../src/schema/section-ids.ts";
 import {
 	addTranslation,
 	getEntryPath,
@@ -578,10 +579,12 @@ describe("sections", () => {
 
 		expect(entry?.data).toEqual({
 			sections: [
-				{ type: "hero", data: { image: "photo", title: "Hi" } },
-				{ type: "divider", data: { wide: true } },
+				{ id: "section-1", type: "hero", data: { image: "photo", title: "Hi" } },
+				{ id: "section-2", type: "divider", data: { wide: true } },
 			],
-			rows: [{ sections: [{ type: "hero", data: { image: "photo", title: "Hi" } }] }],
+			rows: [
+				{ sections: [{ id: "section-3", type: "hero", data: { image: "photo", title: "Hi" } }] },
+			],
 			title: "Page",
 		} as never);
 
@@ -594,7 +597,9 @@ describe("sections", () => {
 
 		const untranslated = await reader.withLocale("de").entry("pages", "a");
 
-		expect(untranslated?.data).toEqual({ sections: data.sections, rows: data.rows } as never);
+		const { translations: _, ...shared } = addSectionIds(pages, data) as typeof data;
+
+		expect(untranslated?.data).toEqual(shared as never);
 
 		const stored = (await reader.entry("pages", "a"))?.data.sections?.[0];
 
