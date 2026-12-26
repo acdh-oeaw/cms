@@ -50,8 +50,10 @@ import {
 } from "./ui/modal.tsx";
 import { Note } from "./ui/note.tsx";
 import { TextField } from "./ui/text-field.tsx";
+import { Text } from "./ui/text.tsx";
 import { mediaCollectionName } from "../../media/collection.ts";
 import type { AnyCollection, AnySingleton, Config } from "../../schema/config.ts";
+import { hasTranslations } from "../../schema/fields.ts";
 import {
 	addTranslation,
 	getEntryLocales,
@@ -134,6 +136,8 @@ function formatTime(date: Date): string {
 	return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
+const compareLocaleKey = "cms:compare-locale";
+
 /** For the inputs in the form: issues are shown by the form itself, not by the browser. */
 const formProps: FormProps = { validationBehavior: "aria" };
 
@@ -206,6 +210,21 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 			getEntryLocales(config, descriptor, initialData)[0] ??
 			getLocales(config)[0],
 	);
+
+	/** Kept for the next entries, since usually several are translated in a row. */
+	const [requestedCompareLocale, setCompareLocale] = useState(() => {
+		return window.sessionStorage.getItem(compareLocaleKey) ?? undefined;
+	});
+
+	function compareWith(value: string | undefined): void {
+		setCompareLocale(value);
+
+		if (value != null) {
+			window.sessionStorage.setItem(compareLocaleKey, value);
+		} else {
+			window.sessionStorage.removeItem(compareLocaleKey);
+		}
+	}
 
 	/** Keeps the language when the page is reloaded, e.g. after discarding a draft. */
 	function selectLocale(value: string): void {
@@ -545,6 +564,10 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 					locale,
 					onSelectLocale: selectLocale,
 					entryLocales,
+					compareLocale: entryLocales.find(
+						(name) => name === requestedCompareLocale && name !== locale,
+					),
+					onCompare: compareWith,
 					copies,
 					getValue: (path) => getIn(data, path),
 					onCopyField({ path, source, field, sourceLabel }) {
@@ -817,7 +840,14 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 						{descriptor.translatedFields != null && Object.keys(descriptor.fields).length > 0 && (
 							<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
 								<CardContent className="cms:flex cms:flex-col cms:gap-6">
-									<Heading level={2}>All languages</Heading>
+									<div>
+										<Heading level={2}>Shared content</Heading>
+										<Text>
+											{hasTranslations(descriptor.fields)
+												? "The same in all languages, except for fields which show a language."
+												: "The same in all languages."}
+										</Text>
+									</div>
 									<FieldsControl
 										fields={descriptor.fields}
 										path={[]}

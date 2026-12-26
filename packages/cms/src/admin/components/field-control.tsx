@@ -29,6 +29,7 @@ import { FieldLabel } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
 import { TextLanguageContext, getTextLanguage } from "./language.ts";
 import type { Option } from "./options.ts";
+import { OriginalValue } from "./original-value.tsx";
 import { RichTextEditor } from "./rich-text-editor.tsx";
 import {
 	DragHandle,
@@ -85,6 +86,9 @@ export interface FormContextValue {
 		onSelectLocale: (locale: string) => void;
 		/** What the entry is translated to. */
 		entryLocales: ReadonlyArray<string>;
+		/** Shown next to translated fields, to translate from. */
+		compareLocale: string | undefined;
+		onCompare: (locale: string | undefined) => void;
 		getValue: (path: Path) => unknown;
 		/** Replaces the value at `path`, after asking for confirmation if there is one. */
 		onCopyField: (params: { path: Path; source: Path; field: Field; sourceLabel: string }) => void;
@@ -499,18 +503,20 @@ function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 		return <FieldControl {...props} />;
 	}
 
-	const { locales, locale, copies, getValue, onCopyField } = translation;
+	const { locales, locale, compareLocale, copies, getValue, onCopyField } = translation;
 	const { label } = locales[locale]!;
+	const getSource = (name: string): Path => [...path.slice(0, -2), name, path.at(-1)!];
+	const original = compareLocale != null ? getValue(getSource(compareLocale)) : undefined;
 	const sources = Object.keys(locales).flatMap((name) => {
-		const source = [...path.slice(0, -2), name, path.at(-1)!];
+		const source = getSource(name);
 
 		return name !== locale && !isEmptyValue(field, getValue(source))
 			? [{ id: name, label: locales[name]!.label, source }]
 			: [];
 	});
 
-	return (
-		<div className="cms:relative">
+	const control = (
+		<div className="cms:relative cms:min-inline-0">
 			<TextLanguageContext value={language}>
 				<FieldControl key={copies[toDotPath(path)] ?? 0} {...props} />
 			</TextLanguageContext>
@@ -549,6 +555,23 @@ function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 					</Menu>
 				)}
 			</div>
+		</div>
+	);
+
+	if (compareLocale == null) {
+		return control;
+	}
+
+	return (
+		<div className="cms:grid cms:gap-3 cms:xl:grid-cols-2 cms:xl:gap-6">
+			{control}
+			<OriginalValue
+				field={field}
+				value={original}
+				isEmpty={isEmptyValue(field, original)}
+				locale={compareLocale}
+				options={locales[compareLocale]!}
+			/>
 		</div>
 	);
 }
