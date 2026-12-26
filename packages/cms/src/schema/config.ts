@@ -280,6 +280,8 @@ export const defaultCommitMessage: CommitMessage = ({ action, label }) =>
 export interface LocaleOptions {
 	/** Shown in the admin ui, e.g. `Deutsch`. */
 	readonly label: string;
+	/** The language tag, for the inputs in the admin ui. Only needed if the name of the locale is not one, e.g. `english`. */
+	readonly lang?: string;
 }
 
 /** By name, which is up to the app, e.g. `de-AT`, or `de`. Names which are language tags are also used for sorting. */

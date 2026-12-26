@@ -52,6 +52,7 @@ import { Form } from "react-aria-components/Form";
 import { CollapseButton, CollapsibleContent, getSummary, isCompactField } from "./collapsible.tsx";
 import { groupIssues, validate } from "./data.ts";
 import { FieldsControl, FormContext } from "./field-control.tsx";
+import { TextLanguageContext } from "./language.ts";
 import { FieldLabel } from "./field-label.tsx";
 import type { Option } from "./options.ts";
 import { PastedTables } from "./pasted-tables.ts";
@@ -289,6 +290,9 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 
 	return (
 		<NodeViewWrapper
+			/** The form is in English, unlike the text around it. */
+			lang="en-GB"
+			dir="ltr"
 			data-selected={selected}
 			className="not-prose cms:my-4 cms:rounded-lg cms:border cms:border-border cms:bg-muted/50 cms:p-2 cms:data-[selected=true]:border-primary cms:data-[selected=true]:ring-3 cms:data-[selected=true]:ring-ring/20"
 		>
@@ -951,6 +955,7 @@ export function RichTextEditor(props: {
 	errors: ReadonlyArray<string>;
 }): ReactNode {
 	const { field, value, onChange, errors } = props;
+	const language = use(TextLanguageContext);
 	const labelId = useId();
 	const errorId = useId();
 	const isCompact = isCompactField(field);
@@ -970,6 +975,7 @@ export function RichTextEditor(props: {
 		editorProps: {
 			attributes: {
 				"aria-labelledby": labelId,
+				...language,
 				...(errors.length > 0 ? { "aria-invalid": "true", "aria-describedby": errorId } : {}),
 				class: `cms:prose cms:max-w-none cms:outline-none ${isCompact ? "cms:px-3 cms:py-1.5 cms:sm:text-sm/6" : "cms:min-h-48 cms:px-4 cms:py-3"}`,
 			},

@@ -13,6 +13,7 @@ import {
 	useCallback,
 	useId,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 } from "react";
 
@@ -26,6 +27,7 @@ import {
 import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "./data.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
+import { TextLanguageContext, getTextLanguage } from "./language.ts";
 import type { Option } from "./options.ts";
 import { RichTextEditor } from "./rich-text-editor.tsx";
 import {
@@ -181,6 +183,7 @@ const MemoizedFieldControl = memo(FieldInput, (a, b) => {
 function FieldInput(props: FieldControlProps): ReactNode {
 	const { field, path, value, onChange } = props;
 	const { referenceOptions } = use(FormContext);
+	const language = use(TextLanguageContext);
 	const errors = useIssues(path, field.kind === "richText");
 
 	/** Validation is shown by the form, so react aria's own validation is turned off with `validationBehavior`. */
@@ -215,7 +218,8 @@ function FieldInput(props: FieldControlProps): ReactNode {
 					onChange={onTextChange}
 				>
 					{label}
-					<Input />
+					{/* Urls, and email addresses are not in a language. */}
+					<Input {...(field.kind === "text" ? language : undefined)} />
 					{error}
 				</TextField>
 			);
@@ -229,7 +233,7 @@ function FieldInput(props: FieldControlProps): ReactNode {
 					onChange={onTextChange}
 				>
 					{label}
-					<Textarea rows={3} />
+					<Textarea rows={3} {...language} />
 					{error}
 				</TextField>
 			);
@@ -482,6 +486,14 @@ export function isEmptyValue(field: Field, value: unknown): boolean {
 function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 	const { field, path } = props;
 	const { translation } = use(FormContext);
+	const localeName = translation?.locale;
+	const options = localeName != null ? translation?.locales[localeName] : undefined;
+	/** Keeps its identity, so that not every field renders again on every keystroke. */
+	const language = useMemo(
+		() =>
+			localeName != null && options != null ? getTextLanguage(localeName, options) : undefined,
+		[localeName, options],
+	);
 
 	if (translation == null) {
 		return <FieldControl {...props} />;
@@ -499,7 +511,9 @@ function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 
 	return (
 		<div className="cms:relative">
-			<FieldControl key={copies[toDotPath(path)] ?? 0} {...props} />
+			<TextLanguageContext value={language}>
+				<FieldControl key={copies[toDotPath(path)] ?? 0} {...props} />
+			</TextLanguageContext>
 			<div className="cms:absolute cms:inset-e-0 cms:-inset-bs-1">
 				{sources.length === 0 || field.readOnly === true ? (
 					<span className="cms:flex cms:items-center cms:gap-1.5 cms:px-2 cms:text-xs/7 cms:text-muted-fg">
