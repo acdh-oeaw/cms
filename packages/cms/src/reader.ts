@@ -5,6 +5,7 @@ import { cacheTags } from "./cache.ts";
 import { type MediaEntryData, getMediaUrl, mediaCollectionName } from "./media/collection.ts";
 import type {
 	AnyCollection,
+	AnySingleton,
 	CollectionName,
 	Config,
 	EntryLocale,
@@ -15,6 +16,7 @@ import type {
 	SingletonName,
 } from "./schema/config.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
+import { getPreviewData } from "./schema/incomplete.ts";
 import { resolveEntryLinks } from "./schema/resolve-links.ts";
 import {
 	getEntryLocales,
@@ -177,7 +179,8 @@ export function createReader<TConfig extends Config>(params: {
 	onRead?: (tags: Array<string>) => void;
 	/**
 	 * Entry directories to read from another revision, e.g. drafts for a preview. Overlaid entries which only exist in
-	 * their revision - e.g. new, unpublished entries - are included in lists.
+	 * their revision - e.g. new, unpublished entries - are included in lists. Without translations which are incomplete. The
+	 * published version is read instead if anything else is.
 	 */
 	overlays?: ReadonlyArray<{ path: string; revision: Revision }>;
 }): Reader<TConfig> {
@@ -193,18 +196,28 @@ export function createReader<TConfig extends Config>(params: {
 		return revision;
 	}
 
-	async function readAndParse<TSchema extends v.GenericSchema>(
-		schema: TSchema,
+	async function readAndParse(
+		descriptor: AnyCollection | AnySingleton,
 		path: string,
-	): Promise<v.InferOutput<TSchema> | undefined> {
-		const revision = overlayRevisions.get(path) ?? (await getRevision());
+	): Promise<unknown> {
+		const overlay = overlayRevisions.get(path);
+
+		if (overlay != null) {
+			const data = getPreviewData(descriptor, await storage.read(overlay, path));
+
+			if (data !== undefined) {
+				return data;
+			}
+		}
+
+		const revision = await getRevision();
 		const raw = await storage.read(revision, path);
 
 		if (raw === undefined) {
 			return undefined;
 		}
 
-		const result = v.safeParse(schema, raw);
+		const result = v.safeParse(descriptor.schema, raw);
 
 		if (!result.success) {
 			throw new ContentValidationError({
@@ -227,7 +240,7 @@ export function createReader<TConfig extends Config>(params: {
 		}
 
 		const collection = config.collections[name]!;
-		const data = await readAndParse(collection.schema, `${collection.path}/${id}`);
+		const data = await readAndParse(collection, `${collection.path}/${id}`);
 
 		if (data === undefined) {
 			return undefined;
@@ -286,7 +299,8 @@ export function createReader<TConfig extends Config>(params: {
 
 			const singleton = config.singletons[name]!;
 
-			return readAndParse(singleton.schema, singleton.path);
+			return (await readAndParse(singleton, singleton.path)) as
+				SingletonData<TConfig, TName> | undefined;
 		},
 
 		resolveLinks(value) {

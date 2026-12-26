@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { isAllowedInDraft } from "../../schema/incomplete.ts";
 import { editorMessagesLang } from "../../schema/messages.ts";
 
 export type Path = ReadonlyArray<number | string>;
@@ -82,16 +83,24 @@ export function groupIssues(
 	return grouped;
 }
 
-export function validate(
-	schema: v.GenericSchema,
-	data: unknown,
-): Array<{ path: string; message: string }> {
+export interface Issue {
+	path: string;
+	message: string;
+	/** Whether a draft can be saved nevertheless. */
+	isAllowedInDraft: boolean;
+}
+
+export function validate(schema: v.GenericSchema, data: unknown): Array<Issue> {
 	const result = v.safeParse(schema, data, { lang: editorMessagesLang });
 
 	return result.success
 		? []
 		: result.issues.map((issue) => {
-				return { path: v.getDotPath(issue) ?? "", message: issue.message };
+				return {
+					path: v.getDotPath(issue) ?? "",
+					message: issue.message,
+					isAllowedInDraft: isAllowedInDraft(issue),
+				};
 			});
 }
 

@@ -22,6 +22,7 @@ import {
 	type WriteResult,
 	createWriter,
 	resolveTarget,
+	validate,
 } from "./writer.ts";
 
 /**
@@ -89,8 +90,9 @@ export interface Drafts {
 	/** The published version, and the draft if there is one. `data` is `undefined` for versions without the entry. */
 	load: (target: EntryTarget) => Promise<EntryVersions>;
 	/**
-	 * Saves to the entry's draft, creating it if needed. `revision` is the revision the editor loaded: of the draft, or
-	 * of the published content if there was no draft yet.
+	 * Saves to the entry's draft, creating it if needed. Drafts can be incomplete, e.g. with a translation which was only
+	 * started. `revision` is the revision the editor loaded: of the draft, or of the published content if there was no
+	 * draft yet.
 	 */
 	save: (params: {
 		target: EntryTarget;
@@ -107,7 +109,10 @@ export interface Drafts {
 	}) => Promise<Result<WriteResult, WriteError>>;
 	/** The review request of a draft, by the draft's revision. */
 	getReviewRequest: (revision: Revision) => Promise<ReviewRequest | undefined>;
-	/** Asks for the draft to be reviewed, unless someone else changed it since `revision`. Resolves with the new revision. */
+	/**
+	 * Asks for the draft to be reviewed, unless it is incomplete, or someone else changed it since `revision`. Resolves
+	 * with the new revision.
+	 */
 	requestReview: (params: {
 		target: EntryTarget;
 		revision: Revision;
@@ -199,14 +204,24 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			return Result.err(draftChangedError());
 		}
 
-		const { path, getLabel } = resolved.value;
+		const { descriptor, path, getLabel } = resolved.value;
+		const data = await storage.read(draftHead, path);
+
+		if (action === "request-review") {
+			const validated = validate(descriptor.schema, data);
+
+			if (validated.isErr()) {
+				return validated;
+			}
+		}
+
 		const result = await storage.commit({
 			ref,
 			expectedRevision: draftHead,
 			changes: [change],
 			message: config.commitMessage({
 				action,
-				label: getLabel(await storage.read(draftHead, path)),
+				label: getLabel(data),
 			}),
 			author,
 		});

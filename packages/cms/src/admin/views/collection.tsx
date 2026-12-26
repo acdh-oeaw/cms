@@ -103,9 +103,10 @@ export function CollectionView(props: CollectionViewProps): ReactNode {
 										</span>
 										<span className="cms:flex cms:shrink-0 cms:items-center cms:gap-2">
 											{!entry.isValid && (
-												<Badge intent="danger">
+												/** Drafts can be saved before they are complete. */
+												<Badge intent={entry.status === "published" ? "danger" : "warning"}>
 													<AlertCircle aria-hidden="true" data-slot="icon" />
-													Needs fixing
+													{entry.status === "published" ? "Needs fixing" : "Incomplete"}
 												</Badge>
 											)}
 											{(language != null

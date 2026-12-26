@@ -5,6 +5,7 @@ import * as v from "valibot";
 
 import type { AnyCollection, AnySingleton, CommitAction, Config } from "./schema/config.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
+import { isAllowedInDraft } from "./schema/incomplete.ts";
 import { editorMessagesLang } from "./schema/messages.ts";
 import { getFieldValue } from "./schema/translations.ts";
 import {
@@ -123,6 +124,7 @@ export function resolveTarget(
 export function validate(
 	schema: v.GenericSchema,
 	data: unknown,
+	options: { isDraft?: boolean } = {},
 ): Result<unknown, EntryValidationError> {
 	const result = v.safeParse(schema, data, { lang: editorMessagesLang });
 
@@ -130,15 +132,27 @@ export function validate(
 		return Result.ok(result.output);
 	}
 
-	const issues = result.issues.map((issue) => {
+	const remaining =
+		options.isDraft === true
+			? result.issues.filter((issue) => !isAllowedInDraft(issue))
+			: result.issues;
+
+	/** Unknown fields are left out here too. */
+	if (remaining.length === 0) {
+		return Result.ok(result.output);
+	}
+
+	const issues = remaining.map((issue) => {
 		return { path: v.getDotPath(issue) ?? "", message: issue.message };
 	});
 
-	return Result.err(new EntryValidationError({ message: v.summarize(result.issues), issues }));
+	return Result.err(
+		new EntryValidationError({ message: v.summarize(remaining as typeof result.issues), issues }),
+	);
 }
 
 export interface Writer {
-	/** Validates and writes an entry. `action` is passed to the config's `commitMessage`. */
+	/** Validates and writes an entry. Drafts can be incomplete. `action` is passed to the config's `commitMessage`. */
 	save: (params: {
 		ref?: Ref;
 		target: EntryTarget;
@@ -260,7 +274,7 @@ export function createWriter(params: {
 				}
 			}
 
-			const validated = validate(descriptor.schema, data);
+			const validated = validate(descriptor.schema, data, { isDraft: action === "draft" });
 
 			if (validated.isErr()) {
 				return validated;
