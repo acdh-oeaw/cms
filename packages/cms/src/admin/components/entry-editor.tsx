@@ -55,6 +55,7 @@ import { Text } from "./ui/text.tsx";
 import { mediaCollectionName } from "../../media/collection.ts";
 import type { AnyCollection, AnySingleton, Config } from "../../schema/config.ts";
 import { hasTranslations } from "../../schema/fields.ts";
+import { mergeChanges } from "../../schema/merge.ts";
 import { getLocaleVersion } from "../../schema/publish-locale.ts";
 import { addSectionIds } from "../../schema/section-ids.ts";
 import {
@@ -107,6 +108,13 @@ interface ErrorBody {
 	/** When the content storage is rate limiting. */
 	retryAt?: string;
 	issues?: Array<{ path: string; message: string }>;
+}
+
+/** Of saving a draft. */
+interface SaveBody {
+	revision: string;
+	/** If someone else changed the entry too: the state of the entry, with the changes of both. */
+	merged?: { data: unknown; publishedData?: unknown; isReviewRequested: boolean };
 }
 
 function getDescriptor(config: Config, target: EditorTarget): AnyCollection | AnySingleton {
@@ -174,6 +182,8 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 			: addSectionIds(descriptor, props.initialData);
 	});
 	const [data, setData] = useState(initialData);
+	/** Remounts all fields, since e.g. the rich text editor keeps its own state. */
+	const [mergeCount, setMergeCount] = useState(0);
 
 	/**
 	 * The sticky entry header wraps on narrow viewports, so its height is measured, and exposed as a css variable, to let
@@ -395,6 +405,32 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		}
 	}
 
+	/** Goes on with what was saved. Returns whether this includes changes of someone else. */
+	function applySaved({ revision, merged }: SaveBody): boolean {
+		setRevision(revision);
+		setHasDraft(true);
+
+		if (merged == null) {
+			savedData.current = JSON.stringify(data);
+
+			return false;
+		}
+
+		savedData.current = JSON.stringify(merged.data);
+		/** Keeps what was entered while saving. */
+		setData((current: unknown) =>
+			current === data
+				? merged.data
+				: mergeChanges(descriptor, { base: data, mine: current, theirs: merged.data }).data,
+		);
+		setMergeCount((count) => count + 1);
+		setIsPublished(merged.publishedData !== undefined);
+		setPublishedData(merged.publishedData);
+		setIsReviewRequested(merged.isReviewRequested);
+
+		return true;
+	}
+
 	async function run(action: Action): Promise<void> {
 		setServerIssues([]);
 
@@ -459,10 +495,17 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 					return;
 				}
 
-				base = ((await saved.json()) as { revision: string }).revision;
-				savedData.current = JSON.stringify(data);
-				setRevision(base);
-				setHasDraft(true);
+				const body = (await saved.json()) as SaveBody;
+				base = body.revision;
+
+				if (applySaved(body)) {
+					setStatus({
+						type: "error",
+						message:
+							"Draft saved, with changes someone else made in the meantime. Check these, then request the review again.",
+					});
+					return;
+				}
 			}
 
 			const response = await request(action, base);
@@ -473,7 +516,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 			}
 
 			/** Nothing to lose anymore - no warning when navigating away below. Withdrawing does not save changes. */
-			if (action !== "withdraw-review") {
+			if (action !== "withdraw-review" && action !== "save") {
 				savedData.current = JSON.stringify(data);
 			}
 
@@ -488,6 +531,11 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 				return;
 			}
 
+			/** For new entries, which are shown again on a page of their own. */
+			if (isNew) {
+				savedData.current = JSON.stringify(data);
+			}
+
 			if (isNew && editUrl != null) {
 				window.location.assign(
 					isTranslatable(descriptor) && locale != null
@@ -497,17 +545,20 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 				return;
 			}
 
-			const body = (await response.json()) as { revision: string; hasDraft?: boolean };
+			const body = (await response.json()) as SaveBody & { hasDraft?: boolean };
 
 			setRevision(body.revision);
 			setShowIssues(false);
 
 			switch (action) {
 				case "save": {
-					setHasDraft(true);
+					const isMerged = applySaved(body);
+					const isIncomplete =
+						validate(descriptor.schema, isMerged ? body.merged!.data : data).length > 0;
+
 					setStatus({
 						type: "done",
-						message: `${clientIssues.length > 0 ? "Incomplete draft" : "Draft"} saved at ${formatTime(new Date())}`,
+						message: `${isIncomplete ? "Incomplete draft" : "Draft"} saved at ${formatTime(new Date())}${isMerged ? ", with changes someone else made in the meantime" : ""}`,
 					});
 					break;
 				}
@@ -921,7 +972,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									) : descriptor.translatedFields != null && locale != null ? (
 										/** Remounts, since e.g. the rich text editor keeps its own state. */
 										<FieldsControl
-											key={locale}
+											key={`${locale}:${String(mergeCount)}`}
 											fields={descriptor.translatedFields}
 											path={["translations", locale]}
 											value={getIn(data, ["translations", locale])}
@@ -933,6 +984,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 										/>
 									) : (
 										<FieldsControl
+											key={mergeCount}
 											fields={descriptor.fields}
 											path={[]}
 											value={data}
@@ -954,6 +1006,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 										</Text>
 									</div>
 									<FieldsControl
+										key={mergeCount}
 										fields={descriptor.fields}
 										path={[]}
 										value={data}
