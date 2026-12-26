@@ -240,6 +240,10 @@ export const config = defineConfig({
   have different sections in each language. Otherwise, see [below](#translated-sections).
 - Collections without `translatedFields` are the same in all languages. Their `preview` is called for every locale.
 - With `Register`, `locales` can only have the registered names. Without it, `locale` is a `string` in `preview`.
+- Inputs for translated fields have the `lang` and `dir` of their language, e.g. for spell checking, or right-to-left text.
+  They are derived from the name of the locale. If it is not a language tag, set one, e.g.
+  `english: { label: "English", lang: "en-GB" }`.
+  ||||||| 11f826d
 - The first locale is the one new entries start with. It is not a fallback.
 - In the admin UI, the language menu in the header of the editor switches the language of all translated fields. The
   menu next to a field copies its value from another language. Lists of entries can be shown in one language, to see what
