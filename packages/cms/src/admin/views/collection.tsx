@@ -21,6 +21,13 @@ const statusBadges = {
 	published: undefined,
 } as const;
 
+/** Names a few missing languages, and counts more. */
+function getMissingLabel(missing: ReadonlyArray<string>, count: number): string {
+	return missing.length <= 2
+		? `Not translated: ${missing.join(", ")}`
+		: `Translated to ${String(count - missing.length)} of ${String(count)}`;
+}
+
 export function CollectionView(props: CollectionViewProps): ReactNode {
 	const { name, label, languages } = props;
 
@@ -107,7 +114,7 @@ export function CollectionView(props: CollectionViewProps): ReactNode {
 												<Badge intent="outline">
 													{language != null
 														? "Not translated"
-														: `Not translated: ${entry.missingTranslations.join(", ")}`}
+														: getMissingLabel(entry.missingTranslations, languages.length)}
 												</Badge>
 											)}
 											{status != null && <Badge intent={status.intent}>{status.label}</Badge>}

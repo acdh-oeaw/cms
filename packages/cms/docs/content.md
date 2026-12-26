@@ -244,9 +244,9 @@ export const config = defineConfig({
   They are derived from the name of the locale. If it is not a language tag, set one, e.g.
   `english: { label: "English", lang: "en-GB" }`.
 - The first locale is the one new entries start with. It is not a fallback.
-- In the admin UI, the language menu in the header of the editor switches the language of all translated fields. The
-  menu next to a field copies its value from another language. Lists of entries can be shown in one language, to see what
-  is left to translate.
+- In the admin UI, the language menu in the header of the editor switches the language of all translated fields.
+  "Compare with" in the same menu shows another language next to it, to translate from. The menu next to a field copies
+  its value from another language. Lists of entries can be shown in one language, to see what is left to translate.
 
 Read content in one locale with `withLocale()`, or, in Next.js, with `getContent({ locale })`:
 

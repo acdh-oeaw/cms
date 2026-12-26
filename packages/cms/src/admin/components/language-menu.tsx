@@ -14,6 +14,11 @@ import {
 } from "./ui/menu.tsx";
 import { getPathLocale } from "../../schema/translations.ts";
 
+/** Keys are unique in the whole menu. Names of locales have no colon. */
+function getCompareKey(locale: string): string {
+	return `compare:${locale}`;
+}
+
 /** Switches the language of the whole form. In the sticky header, so that it is in reach of all sections of a page. */
 export function LanguageMenu(props: {
 	/** Asks for confirmation, since what was entered is lost. */
@@ -26,19 +31,24 @@ export function LanguageMenu(props: {
 		return null;
 	}
 
-	const { locales, locale, entryLocales, onSelectLocale } = translation;
+	const { locales, locale, entryLocales, compareLocale, onSelectLocale, onCompare } = translation;
 	const { label } = locales[locale]!;
 	const invalid = new Set(showIssues ? [...issues.keys()].map((path) => getPathLocale(path)) : []);
+	const count = Object.keys(locales).length;
+	const progress =
+		entryLocales.length < count ? `${String(entryLocales.length)} of ${String(count)}` : undefined;
+	const originals = entryLocales.filter((name) => name !== locale);
 	const hasOtherIssues = Object.keys(locales).some((name) => name !== locale && invalid.has(name));
 
 	return (
 		<Menu>
 			<MenuTrigger
-				aria-label={`Language: ${label}${hasOtherIssues ? ", other languages need fixing" : ""}`}
+				aria-label={`Language: ${label}${progress != null ? `, translated to ${progress} languages` : ""}${hasOtherIssues ? ", other languages need fixing" : ""}`}
 				className={buttonStyles({ intent: "outline" })}
 			>
 				<Globe aria-hidden={true} />
 				{label}
+				{progress != null && <span className="cms:text-muted-fg">{progress}</span>}
 				{hasOtherIssues && (
 					<AlertCircle aria-hidden={true} className="cms:text-danger-subtle-fg!" />
 				)}
@@ -80,6 +90,35 @@ export function LanguageMenu(props: {
 						);
 					})}
 				</MenuSection>
+				{originals.length > 0 && (
+					<MenuSection
+						label="Compare with"
+						selectionMode="single"
+						selectedKeys={compareLocale != null ? [getCompareKey(compareLocale)] : []}
+						onSelectionChange={(keys) => {
+							onCompare(originals.find((name) => keys === "all" || keys.has(getCompareKey(name))));
+						}}
+					>
+						{originals.map((name) => {
+							const option = locales[name]!;
+
+							return (
+								<MenuItem
+									key={name}
+									id={getCompareKey(name)}
+									textValue={`Compare with ${option.label}`}
+								>
+									{/* Aligned with the languages above, where a check mark takes up this space. */}
+									<MenuLabel
+										className={compareLocale == null ? "cms:ps-7 cms:sm:ps-5.5" : undefined}
+									>
+										{option.label}
+									</MenuLabel>
+								</MenuItem>
+							);
+						})}
+					</MenuSection>
+				)}
 				{/* Without any translation, the entry would not be shown anywhere. */}
 				{entryLocales.length > 1 && entryLocales.includes(locale) && (
 					<MenuSection aria-label="Actions">
