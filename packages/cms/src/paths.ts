@@ -1,5 +1,5 @@
 import type { Reader } from "./reader.ts";
-import type { AnyCollection, AnySingleton, Config } from "./schema/config.ts";
+import type { AnyCollection, AnySingleton, Config, EntryLocale } from "./schema/config.ts";
 import { getEntryLocales, getEntryPath, getLocales } from "./schema/translations.ts";
 
 interface PageEntry {
@@ -47,7 +47,7 @@ export async function getContentPaths<TConfig extends Config>(
 	if (getLocales(config).length > 0) {
 		const alternates = await getContentAlternates(config, reader);
 
-		return [...new Set(alternates.flatMap((paths) => Object.values(paths)))];
+		return [...new Set(alternates.flatMap((paths) => Object.values(paths) as Array<string>))];
 	}
 
 	const pages = await listPages(config, reader);
@@ -63,10 +63,10 @@ export async function getContentPaths<TConfig extends Config>(
 export async function getContentAlternates<TConfig extends Config>(
 	config: TConfig,
 	reader: Reader<TConfig>,
-): Promise<Array<Record<string, string>>> {
+): Promise<Array<Partial<Record<EntryLocale<TConfig>, string>>>> {
 	const pages = await listPages(config, reader);
 
-	return pages
+	const alternates = pages
 		.map(({ descriptor, ...entry }) =>
 			Object.fromEntries(
 				getEntryLocales(config, descriptor, entry.data).flatMap((locale) => {
@@ -77,4 +77,6 @@ export async function getContentAlternates<TConfig extends Config>(
 			),
 		)
 		.filter((paths) => Object.keys(paths).length > 0);
+
+	return alternates as Array<Partial<Record<EntryLocale<TConfig>, string>>>;
 }
