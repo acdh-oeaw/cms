@@ -235,7 +235,8 @@ export const config = defineConfig({
 
 - `fields` are stored once, for all languages, e.g. dates, images, and references.
 - An entry either is translated to a locale, with all required fields, or it is not. It has the same ID in all languages.
-- All languages of an entry share one draft, and are published together.
+- All languages of an entry share one draft, and are published together. A draft can be saved with a translation which is
+  not complete yet, but not published. In previews, the entry is not translated to that language.
 - Rich text is translated as a whole, including images in it. So are `blocks` in `translatedFields`: use this if pages may
   have different sections in each language. Otherwise, see [below](#translated-sections).
 - Collections without `translatedFields` are the same in all languages. Their `preview` is called for every locale.
@@ -328,6 +329,9 @@ the fields, without the ID:
 
 It is fine to create or change these files by hand, or with a script. Leave out empty optional fields, instead of setting
 them to `null`. Add images in the admin UI, since their entries record details of the file.
+
+Drafts can be incomplete, e.g. without a title. They have to be valid to be published, or reviewed. Until then, previews
+show the published version, if there is one.
 
 Published content is on the `main` branch. With GitHub storage, drafts are on branches of their own: do not merge or
 delete these by hand. With filesystem storage, drafts are in `.cms/`, which should be ignored by Git.

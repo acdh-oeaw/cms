@@ -33,7 +33,8 @@ export function LanguageMenu(props: {
 
 	const { locales, locale, entryLocales, compareLocale, onSelectLocale, onCompare } = translation;
 	const { label } = locales[locale]!;
-	const invalid = new Set(showIssues ? [...issues.keys()].map((path) => getPathLocale(path)) : []);
+	const incomplete = new Set([...issues.keys()].map((path) => getPathLocale(path)));
+	const invalid = showIssues ? incomplete : new Set();
 	const count = Object.keys(locales).length;
 	const progress =
 		entryLocales.length < count ? `${String(entryLocales.length)} of ${String(count)}` : undefined;
@@ -80,7 +81,9 @@ export function LanguageMenu(props: {
 							? "Needs fixing"
 							: !entryLocales.includes(name)
 								? "Not translated"
-								: undefined;
+								: incomplete.has(name)
+									? "Incomplete"
+									: undefined;
 
 						return (
 							<MenuItem key={name} id={name} textValue={option.label}>

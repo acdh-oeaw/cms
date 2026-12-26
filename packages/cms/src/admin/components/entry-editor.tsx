@@ -381,16 +381,25 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		if (action === "save" || action === "publish" || action === "review") {
 			setShowIssues(true);
 
-			if (clientIssues.length > 0 || idIssues.length > 0) {
+			const blockingIssues =
+				action === "save" ? clientIssues.filter((issue) => !issue.isAllowedInDraft) : clientIssues;
+
+			if (blockingIssues.length > 0 || idIssues.length > 0) {
 				/** Fields in other languages are not visible, so the first one with an issue is shown - unless there are visible ones. */
 				if (
-					clientIssues.length > 0 &&
-					clientIssues.every(({ path }) => ![undefined, locale].includes(getPathLocale(path)))
+					blockingIssues.length > 0 &&
+					blockingIssues.every(({ path }) => ![undefined, locale].includes(getPathLocale(path)))
 				) {
-					selectLocale(getPathLocale(clientIssues[0]!.path)!);
+					selectLocale(getPathLocale(blockingIssues[0]!.path)!);
 				}
 
-				setStatus({ type: "error", message: "Please fix the highlighted fields." });
+				setStatus({
+					type: "error",
+					message:
+						action === "save" && blockingIssues.length === 0
+							? "Please enter an id, or a title, to save a draft."
+							: "Please fix the highlighted fields.",
+				});
 				return;
 			}
 		}
@@ -455,7 +464,10 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 			switch (action) {
 				case "save": {
 					setHasDraft(true);
-					setStatus({ type: "done", message: `Draft saved at ${formatTime(new Date())}` });
+					setStatus({
+						type: "done",
+						message: `${clientIssues.length > 0 ? "Incomplete draft" : "Draft"} saved at ${formatTime(new Date())}`,
+					});
 					break;
 				}
 
@@ -507,10 +519,18 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	}, []);
 
 	/** The url of the saved version - unsaved changes, e.g. to a date in the url, are not on the site, or in a preview. */
-	const savedDataValue: unknown = JSON.parse(savedData.current);
-	const siteUrl = !isNew
-		? getEntryPath(config, descriptor, { id, data: savedDataValue }, locale)
-		: undefined;
+	const savedJson = savedData.current;
+	const savedDataValue = useMemo(() => JSON.parse(savedJson) as unknown, [savedJson]);
+	/** The `preview` of the config expects valid data, and incomplete translations are not in previews. */
+	const savedIssueLocales = useMemo(
+		() =>
+			new Set(validate(descriptor.schema, savedDataValue).map(({ path }) => getPathLocale(path))),
+		[descriptor, savedDataValue],
+	);
+	const siteUrl =
+		!isNew && !savedIssueLocales.has(undefined) && !savedIssueLocales.has(locale)
+			? getEntryPath(config, descriptor, { id, data: savedDataValue }, locale)
+			: undefined;
 
 	const state: { label: string; intent: BadgeProps["intent"] } = isPublished
 		? hasDraft

@@ -18,6 +18,7 @@ import {
 	fields,
 	optional,
 } from "../src/schema/public.ts";
+import { getPreviewData } from "../src/schema/incomplete.ts";
 import {
 	addTranslation,
 	getEntryPath,
@@ -27,6 +28,7 @@ import {
 } from "../src/schema/translations.ts";
 import { extractText } from "../src/search/text.ts";
 import { createMemorySearchBackend } from "../src/search/memory.ts";
+import { validate } from "../src/writer.ts";
 import { getRejection } from "./helpers.ts";
 import { createMemoryStorage } from "./memory-storage.ts";
 
@@ -321,7 +323,7 @@ describe("writing", () => {
 		const target = { kind: "collection", collection: "news", id: "english" } as const;
 		const { published } = await cms.drafts.load(target);
 
-		const result = await cms.drafts.save({
+		const result = await cms.drafts.publish({
 			target,
 			data: { date: "2026-02-01", translations: { de: { title: "", content: "" } } },
 			revision: published.revision,
@@ -333,6 +335,79 @@ describe("writing", () => {
 				result.error._tag === "EntryValidationError" &&
 				result.error.issues[0]!.path,
 		).toBe("translations.de.title");
+	});
+
+	test("saves translations which were only started, but does not publish them, or ask for a review", async () => {
+		const { cms } = getCmsFixture();
+		const target = { kind: "collection", collection: "news", id: "english" } as const;
+		const { published } = await cms.drafts.load(target);
+		const data = {
+			date: "2026-02-01",
+			translations: {
+				en: { title: "Banana 2", content: "" },
+				de: { title: "", content: "Angefangen" },
+			},
+		};
+		const saved = await cms.drafts.save({ target, data, revision: published.revision, author });
+		const { revision } = saved.unwrap();
+
+		expect((await cms.drafts.load(target)).draft?.data).toEqual(data);
+
+		const requested = await cms.drafts.requestReview({ target, revision, author });
+		const result = await cms.drafts.publish({ target, data, revision, author });
+
+		expect(requested.isErr() && requested.error._tag).toBe("EntryValidationError");
+		expect(result.isErr() && result.error._tag).toBe("EntryValidationError");
+		expect((await cms.drafts.load(target)).draft?.revision).toBe(revision);
+
+		const preview = cms.createPreviewReader(await cms.drafts.list());
+
+		expect(await preview.withLocale("en").entry("news", "english")).toMatchObject({
+			isTranslated: true,
+			locales: ["en"],
+			data: { title: "Banana 2" },
+		});
+		/** Also does not break lists. */
+		expect((await preview.withLocale("de").list("news")).map(({ id }) => id)).not.toContain(
+			"english",
+		);
+	});
+
+	test("previews show the published version while fields for all languages are incomplete", async () => {
+		const { cms } = getCmsFixture();
+		const target = { kind: "collection", collection: "news", id: "english" } as const;
+		const { published } = await cms.drafts.load(target);
+
+		const save = (id: string) =>
+			cms.drafts.save({
+				target: { ...target, id },
+				data: { date: "", translations: { en: { title: "Changed", content: "" } } },
+				revision: published.revision,
+				author,
+			});
+
+		expect((await save("english")).isOk()).toBe(true);
+		expect((await save("new")).isOk()).toBe(true);
+
+		const preview = cms.createPreviewReader(await cms.drafts.list()).withLocale("en");
+
+		expect(await preview.entry("news", "english")).toMatchObject({ data: { title: "Banana" } });
+		expect(await preview.entry("news", "new")).toBeUndefined();
+		expect((await preview.list("news")).map(({ id }) => id)).not.toContain("new");
+	});
+
+	test("does not save drafts with values of a wrong type", async () => {
+		const { cms } = getCmsFixture();
+		const target = { kind: "collection", collection: "news", id: "english" } as const;
+		const { published } = await cms.drafts.load(target);
+		const result = await cms.drafts.save({
+			target,
+			data: { date: "2026-02-01", translations: { en: { title: 1, content: "" } } },
+			revision: published.revision,
+			author,
+		});
+
+		expect(result.isErr() && result.error._tag).toBe("EntryValidationError");
 	});
 });
 
@@ -412,6 +487,44 @@ test("search only returns, and counts, results in the locale", async () => {
 	]);
 	expect(results).toMatchObject({ total: 1, counts: { news: 1 } });
 	expect((await backend.search({ query: "digital", page: 1, perPage: 10 })).total).toBe(2);
+});
+
+test("drafts can have unfinished values, but no unsafe links", () => {
+	const { schema } = defineConfig({
+		collections: {
+			pages: collection({
+				label: "Pages",
+				path: "content/pages",
+				slug: { from: "title" },
+				fields: {
+					title: fields.text({ label: "Title", validation: [v.minLength(5)] }),
+					website: fields.url({ label: "Website" }),
+					image: fields.image({ label: "Image" }),
+					year: fields.number({ label: "Year" }),
+					content: fields.richText({ label: "Content", marks: ["link"] }),
+				},
+			}),
+			media: createMediaCollection(),
+		},
+	}).collections.pages;
+	const link = (href: string) => {
+		const marks = [{ type: "link", attrs: { href } }];
+
+		return {
+			type: "doc",
+			content: [{ type: "paragraph", content: [{ type: "text", text: "A", marks }] }],
+		};
+	};
+	const data = { title: "A", website: "exam", image: "", year: null, content: link("/a") };
+	const isDraft = true;
+
+	expect(validate(schema, data).isErr()).toBe(true);
+	expect(validate(schema, data, { isDraft }).unwrap()).toEqual(data);
+	expect(
+		// oxlint-disable-next-line no-script-url
+		validate(schema, { ...data, content: link("javascript:alert(1)") }, { isDraft }).isErr(),
+	).toBe(true);
+	expect(validate(schema, { ...data, title: ["A"] }, { isDraft }).isErr()).toBe(true);
 });
 
 describe("sections", () => {
@@ -500,6 +613,31 @@ describe("sections", () => {
 			}),
 		).toEqual(["sections.0.data.translations.en.title"]);
 		expect(issues({ ...data, sections: [section, section, section] })).toEqual(["sections"]);
+	});
+
+	test("previews leave out languages which a new section is not translated to", async () => {
+		const added = {
+			type: "hero",
+			data: { image: "photo", translations: { en: { title: "New" } } },
+		};
+		const translated = {
+			type: "hero",
+			data: { image: "photo", translations: { en: { title: "Hi" }, de: { title: "Hallo" } } },
+		};
+		const draft = {
+			sections: [translated, added],
+			rows: [],
+			translations: { en: { title: "Page" }, de: { title: "Seite" } },
+		};
+
+		expect(getPreviewData(pages, { ...draft, sections: [translated] })).toMatchObject({
+			translations: { de: { title: "Seite" } },
+		});
+		expect(getPreviewData(pages, draft)).toEqual({
+			sections: [{ ...section, data: { ...section.data } }, added],
+			rows: [],
+			translations: { en: { title: "Page" } },
+		});
 	});
 
 	test("are translated together with their entry", () => {
