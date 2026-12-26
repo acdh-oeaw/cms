@@ -221,7 +221,7 @@ describe("drafts", () => {
 			author,
 		});
 
-		expect(draft.isErr() && EntryConflictError.is(draft.error)).toBe(true);
+		expect(draft.isErr() && EntryExistsError.is(draft.error)).toBe(true);
 		expect(published.isErr() && EntryExistsError.is(published.error)).toBe(true);
 	});
 

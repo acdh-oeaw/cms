@@ -4,6 +4,7 @@ import { Result } from "better-result";
 import * as v from "valibot";
 
 import type { Config } from "./schema/config.ts";
+import { type MergeConflict, mergeChanges } from "./schema/merge.ts";
 import { getLocaleVersion } from "./schema/publish-locale.ts";
 import { addSectionIds } from "./schema/section-ids.ts";
 import { getEntryLocales, isTranslatable } from "./schema/translations.ts";
@@ -18,10 +19,10 @@ import {
 } from "./storage/types.ts";
 import {
 	EntryConflictError,
+	EntryExistsError,
 	EntryNotFoundError,
 	type EntryTarget,
 	EntryValidationError,
-	type Expectation,
 	type WriteError,
 	type WriteResult,
 	createWriter,
@@ -97,6 +98,14 @@ export interface EntryVersions {
 	draft?: { revision: Revision; data: unknown; reviewRequest?: ReviewRequest };
 }
 
+export interface SaveResult extends WriteResult {
+	/**
+	 * What was saved, if it includes changes someone else made in the meantime. The editor has to go on with this version:
+	 * saving without these changes, based on the new revision, would undo them.
+	 */
+	mergedData?: unknown;
+}
+
 export interface PublishResult extends WriteResult {
 	/** The draft with what was not published, i.e. changes to other languages. */
 	draft?: { revision: Revision };
@@ -109,14 +118,15 @@ export interface Drafts {
 	/**
 	 * Saves to the entry's draft, creating it if needed. Drafts can be incomplete, e.g. with a translation which was only
 	 * started. `revision` is the revision the editor loaded: of the draft, or of the published content if there was no
-	 * draft yet.
+	 * draft yet. If someone else changed the entry since, e.g. in another language, their changes are merged - unless both
+	 * changed the same field.
 	 */
 	save: (params: {
 		target: EntryTarget;
 		data: unknown;
 		revision: Revision;
 		author: Author;
-	}) => Promise<Result<WriteResult, WriteError>>;
+	}) => Promise<Result<SaveResult, WriteError>>;
 	/**
 	 * Publishes `data` - usually the draft's, possibly with further changes - and deletes the draft.
 	 *
@@ -163,7 +173,15 @@ export interface Drafts {
 
 const draftChangedError = (): EntryConflictError =>
 	new EntryConflictError({
-		message: "Someone else changed this draft in the meantime. Reload to see their changes.",
+		message:
+			"Someone else changed this entry in the meantime. Reload to see their changes. Copy yours before, if you have any.",
+	});
+
+/** Saving merges the changes, but what is published should have been seen by the editor. */
+const publishConflictError = (): EntryConflictError =>
+	new EntryConflictError({
+		message:
+			"Someone else changed this entry in the meantime. Save a draft to add their changes to yours, then publish both.",
 	});
 
 export function createDrafts(params: { config: Config; storage: ContentStorage }): Drafts {
@@ -258,6 +276,114 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 		return result.isOk() ? Result.ok(result.value) : Result.err(draftChangedError());
 	}
 
+	/** Names the fields both changed, so that editors know what to copy before they reload. */
+	function getMergeConflictError(conflicts: ReadonlyArray<MergeConflict>): EntryConflictError {
+		const labels = conflicts.map(({ label, locale }) => {
+			return locale != null
+				? `“${label}” (${config.locales[locale]?.label ?? locale})`
+				: `“${label}”`;
+		});
+
+		return new EntryConflictError({
+			message: `Someone else also changed ${[...new Set(labels)].join(", ")} in the meantime. Copy your changes, then reload to see theirs.`,
+		});
+	}
+
+	async function saveDraft(params: {
+		target: EntryTarget;
+		data: unknown;
+		revision: Revision;
+		author: Author;
+		/** Whether to merge changes someone else made since `revision`. */
+		canMerge: boolean;
+	}): Promise<Result<SaveResult, WriteError>> {
+		const { target, revision, author, canMerge } = params;
+		const resolved = resolveTarget(config, target);
+
+		if (resolved.isErr()) {
+			return resolved;
+		}
+
+		const { descriptor, path } = resolved.value;
+		const data = addSectionIds(descriptor, params.data);
+		const ref = getDraftRef(target);
+		const loaded = await storage.read(revision, path);
+
+		/** Again if someone else saves at the same time. */
+		for (let attempt = 1; attempt <= 3; attempt++) {
+			// oxlint-disable-next-line no-await-in-loop
+			const draftHead = await storage.resolve(ref);
+			// oxlint-disable-next-line no-await-in-loop
+			const head = draftHead ?? (await resolvePublished());
+			// oxlint-disable-next-line no-await-in-loop
+			const current = await storage.read(head, path);
+
+			let merged: unknown;
+
+			if (!isDeepStrictEqual(loaded, current)) {
+				if (loaded === undefined) {
+					return Result.err(
+						new EntryExistsError({ message: "There already is an entry with this id." }),
+					);
+				}
+
+				if (current === undefined) {
+					return Result.err(
+						new EntryConflictError({ message: "Someone else deleted this entry in the meantime." }),
+					);
+				}
+
+				if (!canMerge) {
+					return Result.err(publishConflictError());
+				}
+
+				const result = mergeChanges(descriptor, { base: loaded, mine: data, theirs: current });
+
+				if (result.conflicts.length > 0) {
+					return Result.err(getMergeConflictError(result.conflicts));
+				}
+
+				merged = result.data;
+			}
+
+			/** Checked before creating a draft, which would otherwise be left without changes. */
+			const validated = validate(descriptor.schema, merged ?? data, { isDraft: true });
+
+			if (validated.isErr()) {
+				return validated;
+			}
+
+			// oxlint-disable-next-line no-await-in-loop
+			if (draftHead == null && (await storage.createRef(ref, head)).isErr()) {
+				continue;
+			}
+
+			// oxlint-disable-next-line no-await-in-loop
+			const result = await writer.save({
+				ref,
+				target,
+				data: merged ?? data,
+				expect: current === undefined ? { type: "absent" } : { type: "unchanged", since: head },
+				author,
+				action: "draft",
+			});
+
+			if (result.isOk()) {
+				return Result.ok({ ...result.value, mergedData: merged });
+			}
+
+			if (result.error._tag !== "EntryConflictError") {
+				return result;
+			}
+		}
+
+		return Result.err(
+			new EntryConflictError({
+				message: "The content is changing too quickly to save. Please try again.",
+			}),
+		);
+	}
+
 	const drafts: Drafts = {
 		async list() {
 			const refs = await storage.listRefs(draftRefPrefix);
@@ -302,47 +428,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			};
 		},
 
-		async save({ target, data: input, revision, author }) {
-			const resolved = resolveTarget(config, target);
-
-			if (resolved.isErr()) {
-				return resolved;
-			}
-
-			const { descriptor, path } = resolved.value;
-			const data = addSectionIds(descriptor, input);
-			const ref = getDraftRef(target);
-			let expect: Expectation = { type: "unchanged", since: revision };
-
-			if ((await storage.resolve(ref)) == null) {
-				const head = await resolvePublished();
-				const [loaded, current] = await Promise.all([
-					storage.read(revision, path),
-					storage.read(head, path),
-				]);
-
-				/** Without a draft, the editor based their change on the published version - which must not have changed. */
-				if (!isDeepStrictEqual(loaded, current)) {
-					return Result.err(
-						new EntryConflictError({
-							message:
-								"Someone else published changes to this entry in the meantime. Reload to see them.",
-						}),
-					);
-				}
-
-				const created = await storage.createRef(ref, head);
-
-				/** Someone else started a draft of this entry in the meantime. */
-				if (created.isErr()) {
-					return Result.err(draftChangedError());
-				}
-
-				expect = current === undefined ? { type: "absent" } : { type: "unchanged", since: head };
-			}
-
-			return writer.save({ ref, target, data, expect, author, action: "draft" });
-		},
+		save: (params) => saveDraft({ ...params, canMerge: true }),
 
 		async publish({ target, data: input, revision, author, locale }) {
 			const resolved = resolveTarget(config, target);
@@ -357,7 +443,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			const draftHead = await storage.resolve(ref);
 
 			if (draftHead != null && draftHead !== revision) {
-				return Result.err(draftChangedError());
+				return Result.err(publishConflictError());
 			}
 
 			const base = await getPublishedBase(revision, draftHead);
@@ -387,7 +473,13 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 				if (complete.isErr() || !isDeepStrictEqual(complete.value, version.value)) {
 					/** Saved first, so that changes to other languages are not lost if anything below fails. */
-					const saved = await drafts.save({ target, data, revision, author });
+					const saved = await saveDraft({
+						target,
+						data,
+						revision,
+						author,
+						canMerge: false,
+					});
 
 					if (saved.isErr()) {
 						return saved;
@@ -437,7 +529,14 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 				action: isPublished ? "publish" : "create",
 			});
 
-			if (result.isOk() && draftHead != null) {
+			if (result.isErr()) {
+				/** With a draft, it is the published version which changed, so saving the draft again would not help. */
+				return draftHead == null && result.error._tag === "EntryConflictError"
+					? Result.err(publishConflictError())
+					: result;
+			}
+
+			if (draftHead != null) {
 				await storage.deleteRef(ref);
 			}
 
