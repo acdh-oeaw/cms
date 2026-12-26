@@ -18,6 +18,8 @@ import { withCms } from "@acdh-oeaw/cms/next/config";
 export default withCms({ partialPrefetching: true });
 ```
 
+If the config is a function, pass that: `withCms((phase) => ({ /* ... */ }))`.
+
 ```ts
 // src/cms/server.ts - see layers.md for the options
 import { createCms } from "@acdh-oeaw/cms";
