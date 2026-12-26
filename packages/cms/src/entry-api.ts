@@ -100,10 +100,28 @@ export function createEntryHandlers(cms: Cms): {
 				author: getAuthor(session),
 			});
 
+			if (result.isErr()) {
+				return toErrorResponse(result.error);
+			}
+
 			/** Drafts are not public, so there is nothing to invalidate. */
-			return result.isOk()
-				? Response.json({ revision: result.value.revision })
-				: toErrorResponse(result.error);
+			const { revision, mergedData } = result.value;
+
+			if (mergedData === undefined) {
+				return Response.json({ revision });
+			}
+
+			/** Someone else may also have published the entry, or requested a review. */
+			const { published, draft } = await drafts.load(target);
+
+			return Response.json({
+				revision,
+				merged: {
+					data: mergedData,
+					publishedData: published.data,
+					isReviewRequested: draft?.reviewRequest != null,
+				},
+			});
 		},
 
 		async discardDraft(context, { target }) {

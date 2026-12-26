@@ -335,6 +335,10 @@ them to `null`. Add images in the admin UI, since their entries record details o
 Drafts can be incomplete, e.g. without a title. They have to be valid to be published, or reviewed. Until then, previews
 show the published version, if there is one.
 
+If two people edit the same version of an entry, e.g. in different languages, the changes of the second one are added to
+those of the first one when they save a draft. Only if both changed the same field, one of them has to reload. The items
+of `array` fields, and the paragraphs of rich text, are not merged separately.
+
 Published content is on the `main` branch. With GitHub storage, drafts are on branches of their own: do not merge or
 delete these by hand. With filesystem storage, drafts are in `.cms/`, which should be ignored by Git.
 
