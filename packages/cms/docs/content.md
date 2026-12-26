@@ -235,7 +235,9 @@ export const config = defineConfig({
 
 - `fields` are stored once, for all languages, e.g. dates, images, and references.
 - An entry either is translated to a locale, with all required fields, or it is not. It has the same ID in all languages.
-- All languages of an entry share one draft, and are published together. A draft can be saved with a translation which is
+- All languages of an entry share one draft, and are published together, unless you select "Publish only …" in the menu:
+  then changes to the other languages stay in the draft. Changes to `fields`, and to the order of sections, are published
+  too, since they are for all languages, and new sections are published in all languages. A draft can be saved with a translation which is
   not complete yet, but not published. In previews, the entry is not translated to that language.
 - Rich text is translated as a whole, including images in it. So are `blocks` in `translatedFields`: use this if pages may
   have different sections in each language. Otherwise, see [below](#translated-sections).

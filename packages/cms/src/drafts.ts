@@ -4,6 +4,8 @@ import { Result } from "better-result";
 import * as v from "valibot";
 
 import type { Config } from "./schema/config.ts";
+import { getLocaleVersion } from "./schema/publish-locale.ts";
+import { getEntryLocales, isTranslatable } from "./schema/translations.ts";
 import {
 	type Author,
 	type Change,
@@ -17,6 +19,7 @@ import {
 	EntryConflictError,
 	EntryNotFoundError,
 	type EntryTarget,
+	EntryValidationError,
 	type Expectation,
 	type WriteError,
 	type WriteResult,
@@ -60,6 +63,14 @@ export function parseDraftRef(ref: Ref): EntryTarget | undefined {
  */
 const reviewRequestPath = ".cms/review";
 
+/**
+ * Where a draft keeps which published version it is based on, once one of its languages was published: the draft goes
+ * on with the others, but its branch still starts at an earlier version.
+ */
+const publishedBasePath = ".cms/base";
+
+const PublishedBaseSchema = v.object({ revision: v.string() });
+
 /** Someone asked editors to review - and publish - a draft, e.g. a contributor, who cannot publish themselves. */
 export interface ReviewRequest {
 	requestedBy: Author;
@@ -85,6 +96,11 @@ export interface EntryVersions {
 	draft?: { revision: Revision; data: unknown; reviewRequest?: ReviewRequest };
 }
 
+export interface PublishResult extends WriteResult {
+	/** The draft with what was not published, i.e. changes to other languages. */
+	draft?: { revision: Revision };
+}
+
 export interface Drafts {
 	list: () => Promise<Array<Draft>>;
 	/** The published version, and the draft if there is one. `data` is `undefined` for versions without the entry. */
@@ -100,13 +116,19 @@ export interface Drafts {
 		revision: Revision;
 		author: Author;
 	}) => Promise<Result<WriteResult, WriteError>>;
-	/** Publishes `data` - usually the draft's, possibly with further changes - and deletes the draft. */
+	/**
+	 * Publishes `data` - usually the draft's, possibly with further changes - and deletes the draft.
+	 *
+	 * With a `locale`, other translations stay as published, and changes to them stay in the draft. Everything which is
+	 * not translated is published too, since it is the same in all languages.
+	 */
 	publish: (params: {
 		target: EntryTarget;
 		data: unknown;
 		revision: Revision;
 		author: Author;
-	}) => Promise<Result<WriteResult, WriteError>>;
+		locale?: string;
+	}) => Promise<Result<PublishResult, WriteError>>;
 	/** The review request of a draft, by the draft's revision. */
 	getReviewRequest: (revision: Revision) => Promise<ReviewRequest | undefined>;
 	/**
@@ -153,8 +175,8 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 	}
 
 	/**
-	 * The revision of the published content the editor's change is based on: where the draft branched off, or - without a
-	 * draft - the revision the editor loaded.
+	 * The revision of the published content the editor's change is based on: where the draft branched off, or one of its
+	 * languages was last published, or - without a draft - the revision the editor loaded.
 	 */
 	async function getPublishedBase(
 		revision: Revision,
@@ -162,6 +184,12 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 	): Promise<Revision> {
 		if (draftHead == null) {
 			return revision;
+		}
+
+		const base = await storage.read(draftHead, publishedBasePath);
+
+		if (v.is(PublishedBaseSchema, base)) {
+			return base.revision;
 		}
 
 		return (
@@ -229,7 +257,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 		return result.isOk() ? Result.ok(result.value) : Result.err(draftChangedError());
 	}
 
-	return {
+	const drafts: Drafts = {
 		async list() {
 			const refs = await storage.listRefs(draftRefPrefix);
 			const drafts: Array<Draft> = [];
@@ -314,14 +342,14 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			return writer.save({ ref, target, data, expect, author, action: "draft" });
 		},
 
-		async publish({ target, data, revision, author }) {
+		async publish({ target, data, revision, author, locale }) {
 			const resolved = resolveTarget(config, target);
 
 			if (resolved.isErr()) {
 				return resolved;
 			}
 
-			const { path } = resolved.value;
+			const { descriptor, path, getLabel } = resolved.value;
 			const ref = getDraftRef(target);
 			const draftHead = await storage.resolve(ref);
 
@@ -330,7 +358,73 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			}
 
 			const base = await getPublishedBase(revision, draftHead);
-			const isPublished = (await storage.read(base, path)) !== undefined;
+			const published = await storage.read(base, path);
+			const isPublished = published !== undefined;
+
+			if (locale != null) {
+				if (
+					!isTranslatable(descriptor) ||
+					!getEntryLocales(config, descriptor, data).includes(locale)
+				) {
+					const message = "The entry is not translated to this language.";
+
+					return Result.err(new EntryValidationError({ message, issues: [{ path: "", message }] }));
+				}
+
+				const version = validate(
+					descriptor.schema,
+					getLocaleVersion(descriptor, { data, published, locale }).data,
+				);
+
+				if (version.isErr()) {
+					return version;
+				}
+
+				const complete = validate(descriptor.schema, data);
+
+				if (complete.isErr() || !isDeepStrictEqual(complete.value, version.value)) {
+					/** Saved first, so that changes to other languages are not lost if anything below fails. */
+					const saved = await drafts.save({ target, data, revision, author });
+
+					if (saved.isErr()) {
+						return saved;
+					}
+
+					const result = await writer.save({
+						target,
+						data: version.value,
+						expect: isPublished ? { type: "unchanged", since: base } : { type: "absent" },
+						author,
+						action: isPublished ? "publish" : "create",
+					});
+
+					if (result.isErr()) {
+						return result;
+					}
+
+					const rebased = await storage.commit({
+						ref,
+						expectedRevision: saved.value.revision,
+						changes: [
+							{
+								type: "put",
+								path: publishedBasePath,
+								data: { revision: result.value.revision } satisfies v.InferOutput<
+									typeof PublishedBaseSchema
+								>,
+							},
+						],
+						message: config.commitMessage({ action: "draft", label: getLabel(data) }),
+						author,
+					});
+
+					/** Someone else saved the draft right after it was saved above. What was published stays published. */
+					return Result.ok({
+						...result.value,
+						draft: { revision: rebased.isOk() ? rebased.value : saved.value.revision },
+					});
+				}
+			}
 
 			const result = await writer.save({
 				target,
@@ -423,4 +517,6 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			return result;
 		},
 	};
+
+	return drafts;
 }

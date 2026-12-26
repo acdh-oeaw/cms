@@ -5,7 +5,7 @@ import { type Session, canPublish } from "../auth/sessions.ts";
 import type { Cms } from "../cms.ts";
 import { type MediaEntryData, mediaCollectionName } from "../media/collection.ts";
 import { EntryIdSchema } from "../schema/index.ts";
-import { getEntryLocales, isTranslatable } from "../schema/translations.ts";
+import { isTranslatable } from "../schema/translations.ts";
 import type { EntryEditorProps } from "./components/entry-editor.tsx";
 import type { Brand } from "./options.ts";
 import {
@@ -237,7 +237,7 @@ export async function loadNewEntry(
 			initialData: collection.defaultValue(),
 			hasDraft: false,
 			isPublished: false,
-			publishedLocales: [],
+			publishedData: undefined,
 			canPublish: canPublish(session),
 			isReviewRequested: false,
 			referenceOptions: await loadReferenceOptions(cms, collection.storedFields, revision),
@@ -277,7 +277,7 @@ export async function loadEntry(
 			initialData: draft?.data ?? published.data,
 			hasDraft: draft != null,
 			isPublished: published.data !== undefined,
-			publishedLocales: getEntryLocales(cms.config, collection, published.data),
+			publishedData: published.data,
 			canPublish: canPublish(session),
 			isReviewRequested: draft?.reviewRequest != null,
 			referenceOptions: await loadReferenceOptions(
@@ -312,7 +312,7 @@ export async function loadSingleton(
 			initialData: draft?.data ?? published.data ?? singleton.defaultValue(),
 			hasDraft: draft != null,
 			isPublished: published.data !== undefined,
-			publishedLocales: getEntryLocales(cms.config, singleton, published.data),
+			publishedData: published.data,
 			canPublish: canPublish(session),
 			isReviewRequested: draft?.reviewRequest != null,
 			referenceOptions: await loadReferenceOptions(cms, singleton.storedFields, published.revision),
@@ -374,11 +374,7 @@ export async function loadMediaEntry(
 				initialData: data,
 				hasDraft: draft != null,
 				isPublished: published.data !== undefined,
-				publishedLocales: getEntryLocales(
-					cms.config,
-					cms.config.collections[mediaCollectionName]!,
-					published.data,
-				),
+				publishedData: published.data,
 				canPublish: canPublish(session),
 				isReviewRequested: draft?.reviewRequest != null,
 				referenceOptions: {},
