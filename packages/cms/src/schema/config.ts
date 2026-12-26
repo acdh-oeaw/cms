@@ -24,18 +24,27 @@ import { type RichTextField, getCustomNodes } from "./rich-text.ts";
 import { mediaCollectionName } from "../media/collection.ts";
 import { findMissingBlockTranslations } from "./translate-blocks.ts";
 
+/** Augmented by apps, so that `preview` knows the names of the locales, since it is defined before the config is. */
+// oxlint-disable-next-line typescript/no-empty-interface
+export interface Register {}
+
+/** Any string, unless an app registers its own, see `Register`. */
+export type RegisteredLocale = Register extends { locale: infer TLocale extends string }
+	? TLocale
+	: string;
+
 export interface PreviewEntry<TFields extends Fields> {
 	id: string;
 	data: InferFields<TFields>;
 	/** Set if the config has `locales`: called for each, since the page of an entry without translations exists in all. */
-	locale?: string;
+	locale?: RegisteredLocale;
 }
 
 export interface TranslatedPreviewEntry<TFields extends Fields, TTranslatedFields extends Fields> {
 	id: string;
 	data: InferLocalizedFields<TFields> & InferFields<TTranslatedFields>;
 	/** Only called for locales the entry is translated to. */
-	locale: string;
+	locale: RegisteredLocale;
 }
 
 /** Only exists in types, to infer them from: conditional types would make e.g. `Cms<MyConfig>` not assignable to `Cms`. */
@@ -295,7 +304,10 @@ export interface Config<
 		Record<string, AnySingleton>
 	>,
 	TLocales extends Locales = Locales,
+	TLocaleName extends string = keyof TLocales & string,
 > {
+	/** Only exists in types, to infer it from: `keyof` would make e.g. `Cms<MyConfig>` not assignable to `Cms`. */
+	readonly "~locale"?: TLocaleName;
 	readonly collections: TCollections;
 	readonly singletons: TSingletons;
 	/** What content can be translated to. Empty for a site in a single language. */
@@ -304,6 +316,9 @@ export interface Config<
 }
 
 export type LocaleName<TConfig extends Config> = keyof TConfig["locales"] & string;
+
+/** What an entry can be translated to. Like `LocaleName`, but for values which are returned. */
+export type EntryLocale<TConfig extends Config> = NonNullable<TConfig["~locale"]>;
 
 export type CollectionName<TConfig extends Config> = keyof TConfig["collections"] & string;
 
@@ -343,7 +358,7 @@ export function defineConfig<
 	collections: TCollections;
 	singletons?: TSingletons;
 	/** What content can be translated to, see `translatedFields`. The first one is the default for new entries. */
-	locales?: TLocales;
+	locales?: TLocales & Readonly<Record<Exclude<keyof TLocales, RegisteredLocale>, never>>;
 	commitMessage?: CommitMessage;
 }): Config<TCollections, TSingletons, TLocales> {
 	const { locales = {} as TLocales, commitMessage = defaultCommitMessage } = config;

@@ -1,4 +1,4 @@
-import type { AnyCollection, AnySingleton, Config, LocaleName } from "./config.ts";
+import type { AnyCollection, AnySingleton, Config, EntryLocale, LocaleName } from "./config.ts";
 import { type Fields, createDefaultValue } from "./fields.ts";
 import { mapTranslatedBlocks } from "./translate-blocks.ts";
 
@@ -32,11 +32,11 @@ export function getLocales<TConfig extends Config>(config: TConfig): Array<Local
 }
 
 /** The locales an entry can be shown in: its translations, or all locales if there is nothing to translate. */
-export function getEntryLocales(
-	config: Config,
+export function getEntryLocales<TConfig extends Config>(
+	config: TConfig,
 	descriptor: Descriptor,
 	data: unknown,
-): Array<string> {
+): Array<EntryLocale<TConfig>> {
 	const locales = getLocales(config);
 
 	if (!isTranslatable(descriptor)) {

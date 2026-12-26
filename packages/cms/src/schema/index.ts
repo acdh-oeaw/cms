@@ -29,6 +29,8 @@ export {
 	type LocaleName,
 	type LocaleOptions,
 	type Locales,
+	type Register,
+	type RegisteredLocale,
 	singleton,
 	type SingletonName,
 } from "./config.ts";

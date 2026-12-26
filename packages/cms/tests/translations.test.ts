@@ -634,3 +634,15 @@ test("infers required and optional fields in one locale", () => {
 	expectTypeOf<News["links"]>().toEqualTypeOf<Array<string> | undefined>();
 	expectTypeOf<News["title"]>().toEqualTypeOf<string>();
 });
+
+test("infers the names of locales", async () => {
+	const { cms } = getCmsFixture();
+	const reader = cms.createReader();
+	const entry = await reader.withLocale("en").entry("news", "both");
+	const home = await reader.withLocale("en").singleton("home");
+	const alternates = await getContentAlternates(cms.config, reader);
+
+	expectTypeOf(entry!.locales).toEqualTypeOf<Array<"de" | "en">>();
+	expectTypeOf(home!.locales).toEqualTypeOf<Array<"de" | "en">>();
+	expectTypeOf(alternates[0]!).toEqualTypeOf<Partial<Record<"de" | "en", string>>>();
+});
