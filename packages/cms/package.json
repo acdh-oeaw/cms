@@ -95,6 +95,10 @@
 		},
 		"./astro/components/admin-layout.astro": "./dist/astro/components/admin-layout.astro",
 		"./astro/components/cms-image.astro": "./dist/astro/components/cms-image.astro",
+		"./astro/components/entry-editor": {
+			"types": "./dist/astro/components/entry-editor.d.ts",
+			"default": "./dist/astro/components/entry-editor.js"
+		},
 		"./astro/components/rich-text.astro": "./dist/astro/components/rich-text.astro",
 		"./next": {
 			"types": "./dist/next/index.d.ts",
@@ -123,6 +127,14 @@
 		"./admin/pages": {
 			"types": "./dist/admin/pages-public.d.ts",
 			"default": "./dist/admin/pages-public.js"
+		},
+		"./admin/messages": {
+			"types": "./dist/admin/messages.d.ts",
+			"default": "./dist/admin/messages.js"
+		},
+		"./admin/views": {
+			"types": "./dist/admin/views/public.d.ts",
+			"default": "./dist/admin/views/public.js"
 		},
 		"./editor": {
 			"types": "./dist/editor/public.d.ts",

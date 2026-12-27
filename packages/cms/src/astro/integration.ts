@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,8 +31,8 @@ export interface CmsIntegrationOptions {
 	 */
 	middleware?: boolean;
 	/**
-	 * Whether to add the pages of the admin ui. Disable it to build them with components of your own, which the api, and the
-	 * middleware, still work with.
+	 * Whether to add the pages of the admin ui, except for those which the app has itself, in `src/pages/admin/`. Disable
+	 * it to build all of them with components of your own, which the api, and the middleware, still work with.
 	 */
 	pages?: boolean;
 }
@@ -51,6 +52,13 @@ const pageRoutes = [
 	["/admin/collections/[collection]/entries/[id]", "pages/entry.astro"],
 	["/admin/singletons/[singleton]", "pages/singleton.astro"],
 ] as const;
+
+/** Astro does not allow to define a route twice, so pages of the app replace those with the same pattern. */
+function hasPage(srcDir: URL, pattern: string): boolean {
+	return [`pages${pattern}.astro`, `pages${pattern}/index.astro`].some((file) =>
+		existsSync(new URL(file, srcDir)),
+	);
+}
 
 const apiRoutes = [
 	["/api/cms/[...path]", "api-route.js"],
@@ -127,7 +135,11 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 					["virtual:acdh-cms/styles", styles.map((file) => `import ${resolve(file)};`).join("\n")],
 				]);
 
-				for (const [pattern, file] of pages ? [...pageRoutes, ...apiRoutes] : apiRoutes) {
+				const defaultPages = pages
+					? pageRoutes.filter(([pattern]) => !hasPage(config.srcDir, pattern))
+					: [];
+
+				for (const [pattern, file] of [...defaultPages, ...apiRoutes]) {
 					injectRoute({ pattern, entrypoint: new URL(file, import.meta.url), prerender: false });
 				}
 

@@ -13,15 +13,6 @@ import { EntryEditor, type EntryEditorProps } from "../admin/components/entry-ed
 import { getCurrentRoute } from "../admin/current-route.ts";
 import type { Config } from "../schema/config.ts";
 
-export { MediaUploader } from "../admin/components/media-uploader.tsx";
-export { PageHeader } from "../admin/components/page-header.tsx";
-export { PageLoader } from "../admin/components/page-loader.tsx";
-export { CollectionView } from "../admin/views/collection.tsx";
-export { DashboardView } from "../admin/views/dashboard.tsx";
-export { LoginView } from "../admin/views/login.tsx";
-export { MediaDetails } from "../admin/views/media-details.tsx";
-export { MediaGrid } from "../admin/views/media-grid.tsx";
-
 function subscribe(): () => void {
 	return () => {
 		/** Never changes after hydration. */
