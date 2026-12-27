@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import cms, { type CmsIntegrationOptions } from "../../src/astro/integration.ts";
+import { type CmsIntegrationOptions, cms } from "../../src/astro/integration.ts";
 
 const root = mkdtempSync(path.join(tmpdir(), "cms-integration-"));
 
