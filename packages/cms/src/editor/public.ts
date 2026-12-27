@@ -14,13 +14,20 @@ export {
 	toDotPath,
 	validate,
 } from "./form.ts";
+export {
+	type CommentsActions,
+	type CommentsState,
+	type CommentsStore,
+	createCommentsStore,
+} from "./comments.ts";
+export { type CommentField, getCommentFields, maxCommentLength } from "../schema/comment-fields.ts";
 export { type Change, getChanges } from "../schema/changes.ts";
 export { type DiffPart, type TextDiffPart, diffItems, diffText } from "../schema/diff.ts";
 export type { IssueReason } from "../schema/messages.ts";
 export { type TextLanguage, getTextLanguage } from "./language.ts";
 export type { Option } from "./options.ts";
 export { maxReviewNoteLength } from "../review-note.ts";
-export type { ReviewSummary } from "../summaries.ts";
+export type { CommentSummary, ReviewSummary } from "../summaries.ts";
 export { type BlockStorage, createRichTextExtensions } from "./rich-text.ts";
 export {
 	type EntryAction,

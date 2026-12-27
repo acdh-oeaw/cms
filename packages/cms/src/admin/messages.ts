@@ -115,7 +115,7 @@ export function getErrorMessage(
 		}
 
 		case "forbidden": {
-			return "Only editors can publish, decide on reviews, or delete published entries.";
+			return "Only editors can publish, decide on reviews, or delete published entries, and comments of others.";
 		}
 
 		case "invalid-entry":
@@ -147,6 +147,10 @@ export function getErrorMessage(
 
 		case "network": {
 			return "The request failed. Check your connection, and try again.";
+		}
+
+		case "no-comment": {
+			return "Someone else deleted this comment in the meantime.";
 		}
 
 		case "no-draft": {

@@ -275,6 +275,8 @@ export interface AnySingleton extends StoredFields {
 
 export type CommitAction =
 	| "approve"
+	/** Someone commented on an entry, or changed a comment. The label is the id of the entry. */
+	| "comment"
 	| "create"
 	| "delete"
 	| "draft"

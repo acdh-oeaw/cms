@@ -1,5 +1,6 @@
 import { type Auth, type AuthOptions, createAuth } from "./auth/sessions.ts";
 import { cacheTags, getInvalidationTags, invalidateWithRepeat } from "./cache.ts";
+import { type Comments, createComments } from "./comments.ts";
 import { type Draft, type Drafts, createDrafts } from "./drafts.ts";
 import { type Logger, getLogger } from "./logger.ts";
 import type { AssetStorage } from "./media/assets.ts";
@@ -56,6 +57,8 @@ export interface Cms<TConfig extends Config = Config> {
 	readonly baseUrl: string;
 	readonly storage: ContentStorage;
 	readonly drafts: Drafts;
+	/** Of all entries. Not part of drafts, so they stay when these are published. */
+	readonly comments: Comments;
 	/** By name. */
 	readonly assets: Readonly<Record<string, AssetStorage>>;
 	readonly images: ImageService;
@@ -141,6 +144,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 	}
 
 	const drafts = createDrafts({ config, storage, logger: getLogger({ logger }) });
+	const comments = createComments({ config, storage, drafts });
 
 	let auth: Auth | undefined;
 	let media: MediaService | undefined;
@@ -206,6 +210,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		baseUrl,
 		storage,
 		drafts,
+		comments,
 		assets,
 		images,
 		webhooks,

@@ -150,11 +150,13 @@ describe("ids which are not valid", () => {
 			await send("DELETE", `${path}/draft`, { revision }),
 			await send("POST", `${path}/review`, { revision }),
 			await send("DELETE", `${path}/review`, { revision }),
+			await send("GET", `${path}/comments`),
+			await send("POST", `${path}/comments`, { text: "Hi." }),
 			await editor.send("POST", `${path}/review/approve`, { revision }),
 			await editor.send("POST", `${path}/review/request-changes`, { revision, note: "No." }),
 		];
 
-		expect(responses.map(({ status }) => status)).toEqual([404, 404, 404, 404, 404, 404]);
+		expect(responses.map(({ status }) => status)).toEqual(Array.from({ length: 8 }, () => 404));
 		expect(github.ref("main")).toBe(revision);
 		expect(
 			[...github.requests, ...editor.github.requests].filter(

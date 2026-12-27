@@ -1,6 +1,6 @@
 import type { ApiErrorBody } from "../api-errors.ts";
 import type { MediaContentType } from "../media/content-types.ts";
-import type { ReviewSummary, UsageSummary } from "../summaries.ts";
+import type { CommentSummary, ReviewSummary, UsageSummary } from "../summaries.ts";
 import type { Option } from "./options.ts";
 
 /** The client for the api at `/api/cms`, for the browser. Requests are authenticated with the session cookie. */
@@ -30,6 +30,10 @@ export interface PublishedEntry {
 	revision: string;
 	/** Whether changes to other languages remain, after publishing only one. */
 	hasDraft: boolean;
+}
+
+export interface EntryComments {
+	comments: ReadonlyArray<CommentSummary>;
 }
 
 async function getError(response: Response): Promise<ApiError> {
@@ -86,6 +90,14 @@ export interface EntryClient {
 	}) => Promise<ApiResult<PublishedEntry>>;
 	/** For published entries. Others only exist as a draft, which can be discarded. */
 	remove: (params: { revision: string }) => Promise<ApiResult<object>>;
+	/** For all users. Like the functions which change comments, resolves with all comments of the entry, the oldest first. */
+	loadComments: (signal?: AbortSignal) => Promise<ApiResult<EntryComments>>;
+	/** `field` is a path of `getCommentFields()`. Without it, the comment is about the whole entry. */
+	addComment: (params: { text: string; field?: string }) => Promise<ApiResult<EntryComments>>;
+	resolveComment: (id: string) => Promise<ApiResult<EntryComments>>;
+	reopenComment: (id: string) => Promise<ApiResult<EntryComments>>;
+	/** Only for whoever wrote it, and editors, see `canRemove`. */
+	removeComment: (id: string) => Promise<ApiResult<EntryComments>>;
 	/** Other entries which use the entry. Reads many entries, so only load them when needed. */
 	loadUsages: (signal?: AbortSignal) => Promise<ApiResult<{ usages: Array<UsageSummary> }>>;
 }
@@ -105,6 +117,11 @@ export function createEntryClient(target: EditorTarget): EntryClient {
 		withdrawReview: (params) => send(`${url}/review`, "DELETE", params),
 		publish: (params) => send(`${url}/publish`, "POST", params),
 		remove: (params) => send(url, "DELETE", params),
+		loadComments: (signal) => send(`${url}/comments`, "GET", undefined, signal),
+		addComment: (params) => send(`${url}/comments`, "POST", params),
+		resolveComment: (id) => send(`${url}/comments/${id}/resolve`, "POST"),
+		reopenComment: (id) => send(`${url}/comments/${id}/resolve`, "DELETE"),
+		removeComment: (id) => send(`${url}/comments/${id}`, "DELETE"),
 		loadUsages: (signal) => send(`${url}/usages`, "GET", undefined, signal),
 	};
 }

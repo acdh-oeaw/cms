@@ -196,6 +196,94 @@ test("lets only editors decide on reviews, with a note if changes are needed", a
 	expect(approved.review).not.toHaveProperty("note");
 });
 
+interface CommentsBody {
+	comments: Array<{ [key: string]: unknown; id: string }>;
+}
+
+test("keeps comments when a draft is published, until the entry is deleted", async () => {
+	const { cms, createBrowser } = setup();
+	const contributor = createBrowser();
+	const editor = createBrowser();
+	await contributor.signIn("con");
+	await editor.signIn("ed");
+
+	const read = async (response: Response) => ((await response.json()) as CommentsBody).comments;
+	const url = `${entry}/comments`;
+	const comment = { text: " Shorter? ", field: "title" };
+
+	/** There is no entry yet. */
+	expect((await editor.send("POST", url, comment)).status).toBe(404);
+
+	const data = { title: "A" };
+	const saved = await contributor.send("PUT", `${entry}/draft`, { data, revision: "0" });
+	const { revision } = (await saved.json()) as { revision: string };
+
+	expect((await editor.send("POST", url, { text: " " })).status).toBe(400);
+	expect((await editor.send("POST", url, { text: "a".repeat(2001) })).status).toBe(400);
+
+	const [added] = await read(await editor.send("POST", url, comment));
+
+	/** Without email addresses. */
+	expect(added).toEqual({
+		id: expect.any(String) as string,
+		text: "Shorter?",
+		field: "title",
+		author: "ed",
+		at: expect.any(String) as string,
+		canRemove: true,
+	});
+
+	/** Commenting does not change the draft, which can still be published with the same revision. */
+	const published = await editor.send("POST", `${entry}/publish`, { revision });
+	expect(published.status).toBe(200);
+	expect(await read(await contributor.send("GET", url))).toMatchObject([
+		{ id: added!.id, canRemove: false },
+	]);
+	expect(await cms.createReader().list("news")).toHaveLength(1);
+
+	/** Contributors deal with comments, but only delete their own. */
+	const commentUrl = `${url}/${added!.id}`;
+	expect((await contributor.send("DELETE", commentUrl)).status).toBe(403);
+	expect(await read(await contributor.send("POST", `${commentUrl}/resolve`))).toMatchObject([
+		{ resolvedBy: "con", resolvedAt: expect.any(String) as string },
+	]);
+	const [reopened] = await read(await contributor.send("DELETE", `${commentUrl}/resolve`));
+	expect(reopened).not.toHaveProperty("resolvedBy");
+
+	const both = await read(await contributor.send("POST", url, { text: "Done." }));
+	const own = both.find(({ id }) => id !== added!.id)!;
+	expect(both).toHaveLength(2);
+	expect(await read(await contributor.send("DELETE", `${url}/${own.id}`))).toHaveLength(1);
+	expect((await contributor.send("DELETE", `${url}/${own.id}`)).status).toBe(404);
+
+	const { revision: latest } = (await published.json()) as { revision: string };
+	expect((await editor.send("DELETE", entry, { revision: latest })).status).toBe(200);
+	expect(await read(await editor.send("GET", url))).toEqual([]);
+});
+
+test("discarding a draft only deletes the comments if nothing was published", async () => {
+	const { cms, createBrowser } = setup();
+	const { send, signIn } = createBrowser();
+	await signIn("ed");
+	const target = { kind: "collection", collection: "news", id: "a" } as const;
+	const save = async (revision: string) => {
+		const response = await send("PUT", `${entry}/draft`, { data: { title: "B" }, revision });
+
+		return ((await response.json()) as { revision: string }).revision;
+	};
+
+	const draft = await save("0");
+	await send("POST", `${entry}/comments`, { text: "One" });
+	await send("DELETE", `${entry}/draft`, { revision: draft });
+	expect(await cms.comments.list(target)).toEqual([]);
+
+	await send("POST", `${entry}/publish`, { revision: await save("0") });
+	const second = await save((await cms.drafts.load(target)).published.revision);
+	await send("POST", `${entry}/comments`, { text: "Two" });
+	await send("DELETE", `${entry}/draft`, { revision: second });
+	expect(await cms.comments.list(target)).toMatchObject([{ text: "Two" }]);
+});
+
 test("publishes what the dashboard lists, without sending the data", async () => {
 	const { cms, createBrowser } = setup();
 	const { send, signIn } = createBrowser();

@@ -1,6 +1,8 @@
 import * as v from "valibot";
 
+import type { Actor } from "./auth/types.ts";
 import type { Cms } from "./cms.ts";
+import { type Comment, canRemoveComment } from "./comments.ts";
 import type { Draft, Review } from "./drafts.ts";
 import { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
 import type { AnyCollection, AnySingleton } from "./schema/config.ts";
@@ -66,6 +68,37 @@ export function getReviewSummary(review: Review | undefined): ReviewSummary | un
 			return summary;
 		}
 	}
+}
+
+/** A comment for display: without email addresses. */
+export interface CommentSummary {
+	id: string;
+	text: string;
+	/** What it is about, see `getCommentFields()`. The whole entry without it. */
+	field?: string;
+	author: string;
+	/** An iso date-time. */
+	at: string;
+	/** Only if it was resolved: by whom, and when. */
+	resolvedBy?: string;
+	resolvedAt?: string;
+	/** Whether the user may delete it. */
+	canRemove: boolean;
+}
+
+export function getCommentSummary(comment: Comment, actor: Actor): CommentSummary {
+	const { id, text, field, author, at, resolved } = comment;
+
+	return {
+		id,
+		text,
+		field,
+		author: author.name,
+		at,
+		resolvedBy: resolved?.by.name,
+		resolvedAt: resolved?.at,
+		canRemove: canRemoveComment(comment, actor),
+	};
 }
 
 export interface ReferenceOption {
