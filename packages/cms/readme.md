@@ -1,8 +1,9 @@
 # @acdh-oeaw/cms
 
-A Git-based CMS for [Astro](https://astro.build) and [Next.js](https://nextjs.org) sites: a typed content schema, an
-admin UI at `/admin` with drafts, previews, and reviews, and a media library. Where content and files are stored, and how
-editors sign in, are interchangeable layers.
+A modular CMS for [Astro](https://astro.build) and [Next.js](https://nextjs.org) sites: a typed content schema, an admin
+UI at `/admin` with drafts, previews, and reviews, and a media library. Where content and files are stored, and how
+editors sign in, are interchangeable layers. Content can be stored in a GitHub repository, or with a storage adapter of
+your own. [Other frameworks](docs/custom-ui.md#other-frameworks) can be connected too, see the example app for Nuxt.
 
 ## Documentation
 
