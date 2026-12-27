@@ -70,7 +70,7 @@
     },
     "packages/cms": {
       "name": "@acdh-oeaw/cms",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "dependencies": {
         "@internationalized/date": "^3.12.4",
         "@tiptap/core": "^3.35.2",
@@ -119,6 +119,8 @@
         "@astrojs/react",
         "astro",
         "next",
+        "react",
+        "react-dom",
         "sharp",
       ],
     },

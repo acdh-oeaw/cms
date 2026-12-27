@@ -1,5 +1,31 @@
 # @acdh-oeaw/cms
 
+## 0.4.0
+
+### Minor Changes
+
+- [#51](https://github.com/acdh-oeaw/cms/pull/51) [`115bfa4`](https://github.com/acdh-oeaw/cms/commit/115bfa4201bc36e88ef7cd6cbf7b5bb0dd02ffe6) Thanks [@stefanprobst](https://github.com/stefanprobst)! - return codes instead of english messages from the api, and for issues, so that an admin ui can be in any language
+
+- [#54](https://github.com/acdh-oeaw/cms/pull/54) [`6326872`](https://github.com/acdh-oeaw/cms/commit/6326872a14dd8b3cc6b0d886b92471f915fe2868) Thanks [@stefanprobst](https://github.com/stefanprobst)! - add a `branch` option to `createGitHubStorage()`. storages have a `publishedRef`, which replaces the export of the same name, `recordPush()` replaces `setRevision()` of the github storage, and usages have a `target` instead of a `href`, see `getEntryUrl()`
+
+- [#52](https://github.com/acdh-oeaw/cms/pull/52) [`a6d542b`](https://github.com/acdh-oeaw/cms/commit/a6d542b0716a253fae81ac2ff87aa24e7acea79f) Thanks [@stefanprobst](https://github.com/stefanprobst)! - check the role where content is changed, and the session where admin pages are loaded: `cms.drafts` and `cms.getMedia()` expect an `actor`, e.g. the session, instead of an `author`
+
+- [#53](https://github.com/acdh-oeaw/cms/pull/53) [`68c5a59`](https://github.com/acdh-oeaw/cms/commit/68c5a59102660056e3f9b4ce70cf2fd842163a4b) Thanks [@stefanprobst](https://github.com/stefanprobst)! - export the views, and english texts, of the admin ui, to change a single page of it
+
+- [#56](https://github.com/acdh-oeaw/cms/pull/56) [`5a8bc75`](https://github.com/acdh-oeaw/cms/commit/5a8bc7594e4228816aed71070ff7130e6ec9a683) Thanks [@stefanprobst](https://github.com/stefanprobst)! - the state of the editor, and of uploads, does not depend on react anymore: use `createEntryEditorStore()` and `createMediaUploadsStore()` from `@acdh-oeaw/cms/editor` with any framework, or the hooks from `@acdh-oeaw/cms/react`
+
+- [#54](https://github.com/acdh-oeaw/cms/pull/54) [`6326872`](https://github.com/acdh-oeaw/cms/commit/6326872a14dd8b3cc6b0d886b92471f915fe2868) Thanks [@stefanprobst](https://github.com/stefanprobst)! - security: refuse changes to `readOnly()` fields in the api, except for the role `system`, bind uploads to what was announced, and only accept safe schemes in `url` fields, which accept paths too with `allowRelative`. github users are checked by id, and `createAllowlistAuthorizer()` accepts ids too. to complete an upload, pass its `token` to `cms.getMedia().complete()`
+
+- [#55](https://github.com/acdh-oeaw/cms/pull/55) [`44a6645`](https://github.com/acdh-oeaw/cms/commit/44a6645e0453dfdc0fdc490638f5852acb80e85a) Thanks [@stefanprobst](https://github.com/stefanprobst)! - export what is needed to use the admin ui with other frameworks: `EntryEditor`, `AdminNavigation`, and `admin.css`, and `getTableRows()` and `getLinkHref()` for rendering rich text
+
+- [#49](https://github.com/acdh-oeaw/cms/pull/49) [`a31e239`](https://github.com/acdh-oeaw/cms/commit/a31e2397ece0e9095f92d4a5ac36ba3654f7f1e5) Thanks [@stefanprobst](https://github.com/stefanprobst)! - add `@acdh-oeaw/cms/admin/pages` and `@acdh-oeaw/cms/editor`, to build an admin ui with other components
+
+### Patch Changes
+
+- [#54](https://github.com/acdh-oeaw/cms/pull/54) [`a3c61fe`](https://github.com/acdh-oeaw/cms/commit/a3c61fefd292e60be451420cc00f2d2e7e2d2eae) Thanks [@stefanprobst](https://github.com/stefanprobst)! - security: validate ids when drafts are discarded, or a review is withdrawn. contributors could delete any branch the github token has access to
+
+- [#54](https://github.com/acdh-oeaw/cms/pull/54) [`6326872`](https://github.com/acdh-oeaw/cms/commit/6326872a14dd8b3cc6b0d886b92471f915fe2868) Thanks [@stefanprobst](https://github.com/stefanprobst)! - cache files from the github storage, limit how many images wait to be resized, add timeouts for requests to github, ignore outdated push webhooks, and keep searching while the storage is down
+
 ## 0.3.1
 
 ### Patch Changes
