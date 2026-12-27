@@ -91,7 +91,6 @@ export interface FormContextValue {
 		/** Shown next to translated fields, to translate from. */
 		compareLocale: string | undefined;
 		onCompare: (locale: string | undefined) => void;
-		getValue: (path: Path) => unknown;
 		/** Replaces the value at `path`, after asking for confirmation if there is one. */
 		onCopyField: (params: { path: Path; source: Path; field: Field; sourceLabel: string }) => void;
 		/** How often a field was copied, by dot path: remounts it, since the rich text editor owns its content. */
@@ -105,6 +104,12 @@ export const FormContext = createContext<FormContextValue>({
 	referenceOptions: {},
 	collectionLabels: {},
 });
+
+/**
+ * Reads any value of the entry, e.g. in another language. On its own, since it changes on every keystroke, and everything
+ * which uses a context renders again whenever that changes.
+ */
+export const GetValueContext = createContext<(path: Path) => unknown>(() => undefined);
 
 function useIssues(path: Path, nested = false): Array<string> {
 	const { issues, showIssues } = use(FormContext);
@@ -494,6 +499,7 @@ export function isEmptyValue(field: Field, value: unknown): boolean {
 function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 	const { field, path } = props;
 	const { translation } = use(FormContext);
+	const getValue = use(GetValueContext);
 	const localeName = translation?.locale;
 	const options = localeName != null ? translation?.locales[localeName] : undefined;
 	/** Keeps its identity, so that not every field renders again on every keystroke. */
@@ -507,7 +513,7 @@ function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 		return <FieldControl {...props} />;
 	}
 
-	const { locales, locale, compareLocale, copies, getValue, onCopyField } = translation;
+	const { locales, locale, compareLocale, copies, onCopyField } = translation;
 	const { label } = locales[locale]!;
 	const getSource = (name: string): Path => [...path.slice(0, -2), name, path.at(-1)!];
 	const original = compareLocale != null ? getValue(getSource(compareLocale)) : undefined;

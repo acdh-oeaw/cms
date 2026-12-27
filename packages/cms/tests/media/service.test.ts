@@ -12,7 +12,7 @@ import {
 	createMediaService,
 } from "../../src/media/service.ts";
 import { block, collection, defineConfig, fields, optional } from "../../src/schema/index.ts";
-import { createGitHubClient, createStaticTokenProvider } from "../../src/storage/github/client.ts";
+import { createGitHubClient, createStaticTokenProvider } from "../../src/github/client.ts";
 import { createGitHubStorage } from "../../src/storage/github/storage.ts";
 import { createFakeGitHub } from "../github/fake-github.ts";
 
@@ -74,38 +74,40 @@ function setup() {
 	return { github, storage, drafts, media };
 }
 
+function getFilename(filename: string): string {
+	return filename.toLowerCase().replaceAll(" ", "-");
+}
+
 async function upload(media: ReturnType<typeof setup>["media"], filename = "Team Photo 2026.PNG") {
 	const created = (
 		await media.createUpload({ filename, contentType: "image/png", size: png.byteLength, actor })
 	).unwrap();
-	const token = created.url.slice("/api/cms/media/uploads/".length);
+	const { token } = created;
 
 	(await media.receiveUpload({ token, content: png, actor })).unwrap();
 
 	const completed = await media.complete({
-		id: created.id,
-		key: created.key,
-		filename,
-		contentType: "image/png",
+		token,
 		width: 800.4,
 		height: 600,
 		actor,
 	});
 
-	return { created, completed };
+	const key = `content/media/${created.id}/${getFilename(filename)}`;
+
+	return { created, completed, key };
 }
 
 describe("media", () => {
 	test("uploads through the server into the repository, next to the media entry", async () => {
 		const { github, media } = setup();
 
-		const { created, completed } = await upload(media);
+		const { created, completed, key } = await upload(media);
 
 		expect(created.id).toMatch(/^team-photo-2026-[a-z0-9]{6}$/);
-		expect(created.key).toBe(`content/media/${created.id}/team-photo-2026.png`);
 		expect(created.url).toStartWith("/api/cms/media/uploads/");
 		expect(completed.isOk()).toBe(true);
-		expect(github.file("main", created.key)).toBe(Buffer.from(png).toString("binary"));
+		expect(github.file("main", key)).toBe(Buffer.from(png).toString("binary"));
 		expect(JSON.parse(github.file("main", `content/media/${created.id}/index.json`)!)).toEqual({
 			alt: "",
 			filename: "Team Photo 2026.PNG",
@@ -114,21 +116,20 @@ describe("media", () => {
 			width: 800,
 			height: 600,
 			storage: "repo",
-			key: created.key,
+			key: `content/media/${created.id}/team-photo-2026.png`,
 		});
 	});
 
 	test("keeps the extension of documents", async () => {
-		const { media } = setup();
+		const { github, media } = setup();
 		const contentType = getUploadContentType({ name: "Data analysis.Rmd", type: "" })!;
-		const created = await media.createUpload({
-			filename: "Data analysis.Rmd",
-			contentType,
-			size: 1,
-			actor,
-		});
+		const { id, token } = (
+			await media.createUpload({ filename: "Data analysis.Rmd", contentType, size: 8, actor })
+		).unwrap();
 
-		expect(created.unwrap().key).toEndWith("/data-analysis.rmd");
+		(await media.receiveUpload({ token, content: png, actor })).unwrap();
+
+		expect(github.file("main", `content/media/${id}/data-analysis.rmd`)).toBeDefined();
 	});
 
 	test("rejects unsupported types, and files which are too large", async () => {
@@ -151,39 +152,39 @@ describe("media", () => {
 		expect(size.isErr() && MediaUploadError.is(size.error)).toBe(true);
 	});
 
-	test("only accepts the announced file, for the announced key", async () => {
+	test("only accepts the announced file, from who announced it", async () => {
 		const { media } = setup();
-		const created = (
+		const { token } = (
 			await media.createUpload({ filename: "a.png", contentType: "image/png", size: 8, actor })
 		).unwrap();
-		const token = created.url.slice("/api/cms/media/uploads/".length);
+		const someoneElse = { role: "editor", identity: { name: "B", email: "b@b" } } as const;
 
-		expect((await media.receiveUpload({ token, content: new Uint8Array(9), actor })).isErr()).toBe(
-			true,
-		);
-		expect((await media.receiveUpload({ token: "forged", content: png, actor })).isErr()).toBe(
-			true,
-		);
+		const results = [
+			await media.receiveUpload({ token, content: new Uint8Array(9), actor }),
+			await media.receiveUpload({ token: "forged", content: png, actor }),
+			await media.receiveUpload({ token, content: png, actor: someoneElse }),
+			/** Not uploaded yet. */
+			await media.complete({ token, actor }),
+			await media.complete({ token: "forged", actor }),
+		];
 
-		/** Not uploaded yet. */
-		const early = await media.complete({
-			id: created.id,
-			key: created.key,
-			filename: "a.png",
-			contentType: "image/png",
-			actor,
-		});
-		expect(early.isErr() && MediaUploadError.is(early.error)).toBe(true);
+		for (const result of results) {
+			expect(result.isErr() && MediaUploadError.is(result.error)).toBe(true);
+		}
+	});
 
-		/** A key which belongs to another entry. */
-		const other = await media.complete({
-			id: created.id,
-			key: "content/news/a/index.json",
-			filename: "a.png",
-			contentType: "image/png",
-			actor,
-		});
-		expect(other.isErr() && MediaUploadError.is(other.error)).toBe(true);
+	test("never replaces, or deletes, the file of an entry with its upload token", async () => {
+		const { github, media } = setup();
+		const { created, key } = await upload(media);
+		const { token } = created;
+		const before = github.file("main", key);
+
+		const replaced = await media.receiveUpload({ token, content: new Uint8Array(8), actor });
+		const completed = await media.complete({ token, actor });
+
+		expect(replaced.isErr()).toBe(true);
+		expect(completed.isErr() && completed.error._tag).toBe("EntryExistsError");
+		expect(github.file("main", key)).toBe(before);
 	});
 
 	test("finds usages in fields, rich text blocks, and drafts - and refuses to delete used media", async () => {
@@ -227,7 +228,7 @@ describe("media", () => {
 
 	test("deletes unused media, together with the file", async () => {
 		const { github, storage, media } = setup();
-		const { created } = await upload(media);
+		const { created, key } = await upload(media);
 
 		const removed = await media.remove({
 			id: created.id,
@@ -236,7 +237,7 @@ describe("media", () => {
 		});
 
 		expect(removed.isOk()).toBe(true);
-		expect(github.file("main", created.key)).toBeUndefined();
+		expect(github.file("main", key)).toBeUndefined();
 		expect(github.file("main", `content/media/${created.id}/index.json`)).toBeUndefined();
 	});
 });

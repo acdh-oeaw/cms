@@ -2,6 +2,9 @@ import * as v from "valibot";
 
 import { createMessage } from "./messages.ts";
 import { type Block, EntryIdSchema, type Field, type FieldParams, refine } from "./fields.ts";
+import { isSafeHref } from "./safe-href.ts";
+
+export { isSafeHref };
 
 /**
  * Rich text is stored as prosemirror json. Node and mark names follow tiptap's extensions, which the admin editor is
@@ -117,13 +120,6 @@ export function getTableRows(table: RichTextElementNode): {
 	const headLength = firstBodyRow === -1 ? rows.length : firstBodyRow;
 
 	return { head: rows.slice(0, headLength), body: rows.slice(headLength) };
-}
-
-const safeHrefPattern = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i;
-
-/** Relative urls, fragments, and the `http(s)`, `mailto`, and `tel` schemes - notably not `javascript:`. */
-export function isSafeHref(href: string): boolean {
-	return safeHrefPattern.test(href.trim());
 }
 
 const entryLinkPattern = /^entry:([^/]+)\/([^/#]+)(?:#([^\s#]+))?$/;

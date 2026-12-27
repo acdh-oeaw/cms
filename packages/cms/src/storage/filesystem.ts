@@ -9,9 +9,11 @@ import {
 	type Ref,
 	RefNotFoundError,
 	type Revision,
-	publishedRef,
 } from "./types.ts";
 import { assertValidRef } from "./ref.ts";
+
+/** The working tree itself. */
+const publishedRef: Ref = "main";
 
 /** The working tree has no history, so `main` only ever has one revision. */
 const workingTreeRevision: Revision = "working-tree";
@@ -101,6 +103,8 @@ export function createFilesystemStorage(params: { root: string }): ContentStorag
 
 	return {
 		name: "filesystem",
+
+		publishedRef,
 
 		async resolve(ref) {
 			if (ref === publishedRef) {

@@ -1,5 +1,7 @@
 import { Result, TaggedError } from "better-result";
 
+import { createLimiter } from "../concurrency.ts";
+import { createSizedPromiseCache } from "../lru.ts";
 import type { ImageLoader, ImageOptions, ImageService } from "./images.ts";
 
 const formats = ["avif", "jpg", "png", "webp"] as const;
@@ -201,28 +203,6 @@ export async function transformWithSharp(
 	return { body: new Uint8Array(output), contentType: `image/${format}` };
 }
 
-function createLimit(concurrency: number): <T>(task: () => Promise<T>) => Promise<T> {
-	let active = 0;
-	const queue: Array<() => void> = [];
-
-	return async (task) => {
-		if (active >= concurrency) {
-			await new Promise<void>((resolve) => {
-				queue.push(resolve);
-			});
-		}
-
-		active += 1;
-
-		try {
-			return await task();
-		} finally {
-			active -= 1;
-			queue.shift()?.();
-		}
-	};
-}
-
 export interface ImageTransformer {
 	/** `load` reads the original, and is only called when the variant is neither cached nor being computed. */
 	get: (
@@ -235,76 +215,32 @@ export interface ImageTransformer {
 /**
  * Computes variants, and keeps the most recently used ones in memory, up to `maxCacheSize` bytes. Concurrent requests
  * for the same variant share one computation, and at most `concurrency` variants are computed at the same time, so that
- * a page with many new images does not starve other requests.
+ * a page with many new images does not starve other requests. Originals are only loaded when it is their turn, so that
+ * waiting requests hold no files in memory. Rejects with a `LimiterFullError` if `maxWaiting` variants already wait.
  */
 export function createImageTransformer(params: {
 	maxCacheSize: number;
 	concurrency: number;
+	maxWaiting?: number;
 	transform?: TransformImage;
 }): ImageTransformer {
-	const { maxCacheSize, concurrency, transform = transformWithSharp } = params;
+	const { maxCacheSize, concurrency, maxWaiting = 500, transform = transformWithSharp } = params;
 
-	const cache = new Map<string, ImageVariant>();
-	let cacheSize = 0;
-	const pending = new Map<string, Promise<ImageVariant | undefined>>();
-	const limit = createLimit(concurrency);
-
-	function remember(key: string, variant: ImageVariant): void {
-		if (variant.body.byteLength > maxCacheSize) {
-			return;
-		}
-
-		cache.set(key, variant);
-		cacheSize += variant.body.byteLength;
-
-		for (const [oldestKey, oldest] of cache) {
-			if (cacheSize <= maxCacheSize) {
-				break;
-			}
-
-			cache.delete(oldestKey);
-			cacheSize -= oldest.body.byteLength;
-		}
-	}
+	const variants = createSizedPromiseCache<ImageVariant>({
+		maxSize: maxCacheSize,
+		getSize: (variant) => variant.body.byteLength,
+	});
+	const limit = createLimiter(concurrency, { maxWaiting });
 
 	return {
 		get(key, options, load) {
-			const variantKey = `${key}?${toSearchParams(options).toString()}`;
+			return variants.get(`${key}?${toSearchParams(options).toString()}`, () =>
+				limit(async () => {
+					const input = await load();
 
-			const cached = cache.get(variantKey);
-
-			if (cached != null) {
-				/** Re-inserting moves the key to the end of the map's insertion order, i.e. marks it as most recently used. */
-				cache.delete(variantKey);
-				cache.set(variantKey, cached);
-
-				return Promise.resolve(cached);
-			}
-
-			const computing = pending.get(variantKey);
-
-			if (computing != null) {
-				return computing;
-			}
-
-			const promise = (async () => {
-				const input = await load();
-
-				if (input == null) {
-					return undefined;
-				}
-
-				const variant = await limit(() => transform(input, options));
-				remember(variantKey, variant);
-
-				return variant;
-			})().finally(() => {
-				pending.delete(variantKey);
-			});
-
-			pending.set(variantKey, promise);
-
-			return promise;
+					return input != null ? transform(input, options) : undefined;
+				}),
+			);
 		},
 	};
 }

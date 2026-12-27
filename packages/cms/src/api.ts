@@ -7,7 +7,7 @@ import { handleRateLimits } from "./http.ts";
 import { getLogger } from "./logger.ts";
 import { completeUpload, createUpload, receiveUpload, serveFile } from "./media-api.ts";
 import { type RequestContext, isPathWithin } from "./request.ts";
-import type { EntryTarget } from "./writer.ts";
+import type { EntryTarget } from "./target.ts";
 
 /** All paths which must be routed to the handler, for adapters. */
 export const apiPaths = ["/api/cms", "/api/webhooks", "/media"] as const;
@@ -196,12 +196,10 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 			return createErrorResponse({ code: "not-signed-in" }, { status: 401 });
 		}
 
-		return handleRateLimits(async () => dispatch(protectedRoutes, context, session), {
-			logger: getLogger(cms, context),
-		});
+		return dispatch(protectedRoutes, context, session);
 	}
 
-	return async function handleApiRequest(context) {
+	async function handleRequest(context: RequestContext): Promise<Response> {
 		if (!isPathWithin(context.url.pathname, "/api/cms")) {
 			return (await dispatch(publicRoutes, context)) ?? new Response(null, { status: 404 });
 		}
@@ -211,5 +209,10 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 		response.headers.set("x-robots-tag", "noindex");
 
 		return response;
+	}
+
+	/** Around everything: also checking a session, and serving files, may read from the content storage. */
+	return function handleApiRequest(context) {
+		return handleRateLimits(() => handleRequest(context), { logger: getLogger(cms, context) });
 	};
 }

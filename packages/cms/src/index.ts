@@ -44,7 +44,7 @@ export {
 	type Ref,
 	RefNotFoundError,
 	type Revision,
-	publishedRef,
 } from "./storage/types.ts";
 export type { ContentWebhook } from "./webhooks/types.ts";
-export type { EntryTarget, WriteError, WriteResult } from "./writer.ts";
+export type { EntryTarget } from "./target.ts";
+export type { WriteError, WriteResult } from "./writer.ts";

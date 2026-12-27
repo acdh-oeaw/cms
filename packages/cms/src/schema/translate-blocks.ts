@@ -1,11 +1,6 @@
-import type {
-	ArrayField,
-	BlocksField,
-	Field,
-	Fields,
-	ObjectField,
-	TranslatedBlock,
-} from "./fields.ts";
+import { mapFields, mapNested } from "./field-tree.ts";
+import type { Field, Fields, TranslatedBlock } from "./fields.ts";
+import { isRecord } from "./is-record.ts";
 
 /**
  * Blocks with translated fields, inside of fields which are not translated, e.g. the sections of a page. Separate from
@@ -24,10 +19,6 @@ type Transform = (
 	id: string,
 ) => Record<string, unknown>;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value != null && !Array.isArray(value);
-}
-
 /** Returns a copy of `data` - which may not have been validated - with the data of all translated blocks replaced. */
 export function mapTranslatedBlocks(
 	fields: Fields,
@@ -35,68 +26,36 @@ export function mapTranslatedBlocks(
 	transform: Transform,
 	path: Path = [],
 ): unknown {
-	if (!isRecord(data)) {
-		return data;
-	}
-
-	const result = { ...data };
-
-	for (const [name, field] of Object.entries(fields)) {
-		/** Skips all fields without translations. */
-		if (field.withLocales != null && result[name] !== undefined) {
-			result[name] = mapValue(field, result[name], transform, [...path, name]);
-		}
-	}
-
-	return result;
+	return mapFields(fields, data, (field, value, name) =>
+		mapValue(field, value, transform, [...path, name]),
+	);
 }
 
 function mapValue(field: Field, value: unknown, transform: Transform, path: Path): unknown {
-	switch (field.kind) {
-		case "object": {
-			return mapTranslatedBlocks((field as ObjectField).fields, value, transform, path);
-		}
-
-		case "array": {
-			return Array.isArray(value)
-				? value.map((item, index) =>
-						mapValue((field as ArrayField).item, item, transform, [...path, index]),
-					)
-				: value;
-		}
-
-		case "blocks": {
-			const { blocks } = field as BlocksField;
-
-			return Array.isArray(value)
-				? value.map((item: unknown, index) => {
-						if (
-							!isRecord(item) ||
-							typeof item.type !== "string" ||
-							!Object.hasOwn(blocks, item.type)
-						) {
-							return item;
-						}
-
-						const block = blocks[item.type]!;
-						const blockPath = [...path, index, "data"];
-						const data = mapTranslatedBlocks(block.fields, item.data, transform, blockPath);
-
-						return {
-							...item,
-							data:
-								block.translatedFields != null && isRecord(data)
-									? transform(block, data, blockPath, typeof item.id === "string" ? item.id : "")
-									: data,
-						};
-					})
-				: value;
-		}
-
-		default: {
-			return value;
-		}
+	/** Skips all fields without translations. */
+	if (field.withLocales == null) {
+		return value;
 	}
+
+	return mapNested(field, value, {
+		field: (nested, nestedValue, key) => mapValue(nested, nestedValue, transform, [...path, key]),
+		block({ block, index, item, data }) {
+			if (block == null) {
+				return item;
+			}
+
+			const blockPath = [...path, index, "data"];
+			const mapped = mapTranslatedBlocks(block.fields, data, transform, blockPath);
+
+			return {
+				...item,
+				data:
+					block.translatedFields != null && isRecord(mapped)
+						? transform(block, mapped, blockPath, typeof item.id === "string" ? item.id : "")
+						: mapped,
+			};
+		},
+	});
 }
 
 /** The paths of translations which the entry has, but a block in it has not. */

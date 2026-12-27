@@ -3,6 +3,8 @@
 	"compilerOptions": {
 		"noEmit": false,
 		"declaration": true,
+		/** The build deletes `dist`, but would then only write the files which changed since the last one. */
+		"incremental": false,
 		"jsx": "react-jsx",
 		"module": "ESNext",
 		"outDir": "dist",

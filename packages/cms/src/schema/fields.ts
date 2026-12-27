@@ -1,6 +1,7 @@
 import * as v from "valibot";
 
 import { createMessage } from "./messages.ts";
+import { isSafeHref } from "./safe-href.ts";
 
 /**
  * Describes one field of a collection, singleton, or block. Validation is delegated to the valibot `schema`; everything
@@ -16,7 +17,7 @@ export interface Field<
 	readonly label: string;
 	readonly description?: string;
 	readonly optional?: boolean;
-	/** Shown, but not editable in the admin ui - e.g. metadata of an uploaded file. */
+	/** Shown, but not editable - e.g. metadata of an uploaded file. Changes are refused, except by the role `system`. */
 	readonly readOnly?: boolean;
 	readonly schema: TSchema;
 	/** Used when creating a new entry. May be invalid, e.g. an empty title, which the editor has to fill in. */
@@ -174,7 +175,19 @@ export function url(params: FieldParams<string>): UrlField {
 		kind: "url",
 		label,
 		description,
-		schema: refine(v.pipe(v.string(), v.trim(), v.url()), validation),
+		/** `v.url()` accepts any scheme, but sites use the value as a link, where e.g. `javascript:` would run a script. */
+		schema: refine(
+			v.pipe(
+				v.string(),
+				v.trim(),
+				v.url(),
+				v.check(
+					(value) => !URL.canParse(value) || isSafeHref(value),
+					createMessage({ code: "url" }, "Must be an http(s), mailto, or tel url."),
+				),
+			),
+			validation,
+		),
 		defaultValue: () => "",
 	};
 }

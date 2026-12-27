@@ -6,7 +6,7 @@ import {
 	createGitHubRepositoryAuthorizer,
 } from "../../src/auth/authorizers.ts";
 import type { Authorizer, Identity, Role } from "../../src/auth/types.ts";
-import { createGitHubClient, createStaticTokenProvider } from "../../src/storage/github/client.ts";
+import { createGitHubClient, createStaticTokenProvider } from "../../src/github/client.ts";
 import { getRejection } from "../helpers.ts";
 
 function createIdentity(login: string, provider = "github"): Identity {
@@ -24,6 +24,16 @@ describe("allowlist authorizer", () => {
 		expect(await authorizer.authorize(createIdentity("JOHN"))).toBe("contributor");
 		expect(await authorizer.authorize(createIdentity("both"))).toBe("editor");
 		expect(await authorizer.authorize(createIdentity("someone"))).toBeNull();
+	});
+
+	test("identifies users by their id at a provider", async () => {
+		const authorizer = createAllowlistAuthorizer({ editors: [{ provider: "github", id: "1" }] });
+		const jane = { ...createIdentity("jane"), id: "1" };
+
+		expect(await authorizer.authorize(jane)).toBe("editor");
+		expect(await authorizer.authorize({ ...jane, login: "renamed" })).toBe("editor");
+		expect(await authorizer.authorize({ ...jane, id: "2" })).toBeNull();
+		expect(await authorizer.authorize({ ...jane, provider: "gitlab" })).toBeNull();
 	});
 
 	test("works with only contributors", async () => {
@@ -45,6 +55,14 @@ describe("github repository authorizer", () => {
 		reader: { permission: "read", role_name: "read" },
 	};
 
+	const ids = Object.fromEntries(
+		Object.keys(permissions).map((login, index) => [login, index + 1]),
+	);
+
+	function createGitHubIdentity(login: string): Identity {
+		return { ...createIdentity(login), id: String(ids[login] ?? 100) };
+	}
+
 	const authorizer = createGitHubRepositoryAuthorizer(
 		createGitHubClient({
 			repository: "owner/repo",
@@ -56,7 +74,7 @@ describe("github repository authorizer", () => {
 
 				return Promise.resolve(
 					body != null
-						? Response.json(body)
+						? Response.json({ ...body, user: { id: ids[login] } })
 						: Response.json({ message: "Not Found" }, { status: 404 }),
 				);
 			},
@@ -68,7 +86,7 @@ describe("github repository authorizer", () => {
 
 		for (const login of [...Object.keys(permissions), "stranger"]) {
 			// oxlint-disable-next-line no-await-in-loop
-			roles[login] = await authorizer.authorize(createIdentity(login));
+			roles[login] = await authorizer.authorize(createGitHubIdentity(login));
 		}
 
 		expect(roles).toEqual({
@@ -80,6 +98,10 @@ describe("github repository authorizer", () => {
 			reader: null,
 			stranger: null,
 		});
+	});
+
+	test("denies someone else who took over the login", async () => {
+		expect(await authorizer.authorize({ ...createGitHubIdentity("owner"), id: "999" })).toBeNull();
 	});
 
 	test("denies identities from other providers", async () => {

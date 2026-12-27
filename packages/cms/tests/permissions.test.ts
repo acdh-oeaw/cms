@@ -11,7 +11,7 @@ import {
 	loadSingleton,
 } from "../src/admin/pages.ts";
 import type { Actor } from "../src/auth/types.ts";
-import type { EntryTarget } from "../src/writer.ts";
+import type { EntryTarget } from "../src/target.ts";
 import { getCmsFixture } from "./translations-fixture.ts";
 
 const identity = { name: "Jane", email: "jane@example.org" };

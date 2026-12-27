@@ -3,12 +3,10 @@ import { isDeepStrictEqual } from "node:util";
 import { Result, TaggedError } from "better-result";
 import * as v from "valibot";
 
-import type { AnyCollection, AnySingleton, CommitAction, Config } from "./schema/config.ts";
-import { EntryIdSchema } from "./schema/fields.ts";
+import type { CommitAction, Config } from "./schema/config.ts";
 import { isAllowedInDraft } from "./schema/incomplete.ts";
 import type { MergeConflict } from "./schema/merge.ts";
 import { type IssueReason, getIssueReason, issueReasonsLang } from "./schema/messages.ts";
-import { getFieldValue } from "./schema/translations.ts";
 import {
 	type Author,
 	type Change,
@@ -16,9 +14,9 @@ import {
 	type Ref,
 	type Revision,
 	getChangedFilePath,
-	publishedRef,
 	resolveRef,
 } from "./storage/types.ts";
+import { EntryNotFoundError, type EntryTarget, resolveTarget } from "./target.ts";
 
 export interface ValidationIssue {
 	/** Dot path into the entry data, e.g. `authors.0`, or `""` for the entry itself. */
@@ -29,11 +27,6 @@ export interface ValidationIssue {
 export class EntryValidationError extends TaggedError("EntryValidationError")<{
 	readonly message: string;
 	readonly issues: ReadonlyArray<ValidationIssue>;
-}> {}
-
-export class EntryNotFoundError extends TaggedError("EntryNotFoundError")<{
-	readonly code: "no-draft" | "not-found";
-	readonly message: string;
 }> {}
 
 export class EntryExistsError extends TaggedError("EntryExistsError")<{
@@ -70,82 +63,11 @@ export interface WriteResult {
 	paths: Array<string>;
 }
 
-/** What is being written: an entry of a collection, or a singleton. */
-export type EntryTarget =
-	{ kind: "collection"; collection: string; id: string } | { kind: "singleton"; singleton: string };
-
 /**
  * What the entry must look like before writing - for optimistic concurrency: absent, for new entries, or unchanged
  * since the revision the editor based their change on.
  */
 export type Expectation = { type: "absent" } | { type: "unchanged"; since: Revision };
-
-export interface ResolvedTarget {
-	/** Entry directory, e.g. `content/news/my-post`. */
-	path: string;
-	descriptor: AnyCollection | AnySingleton;
-	/** A short, human-readable name, e.g. for commit messages. */
-	getLabel: (data: unknown) => string;
-}
-
-export function resolveTarget(
-	config: Config,
-	target: EntryTarget,
-): Result<ResolvedTarget, EntryNotFoundError> {
-	if (target.kind === "singleton") {
-		const singleton = Object.hasOwn(config.singletons, target.singleton)
-			? config.singletons[target.singleton]
-			: undefined;
-
-		if (singleton == null) {
-			return Result.err(
-				new EntryNotFoundError({
-					code: "not-found",
-					message: `Unknown singleton "${target.singleton}".`,
-				}),
-			);
-		}
-
-		return Result.ok({
-			path: singleton.path,
-			descriptor: singleton,
-			getLabel: () => singleton.label,
-		});
-	}
-
-	const collection = Object.hasOwn(config.collections, target.collection)
-		? config.collections[target.collection]
-		: undefined;
-
-	if (collection == null) {
-		return Result.err(
-			new EntryNotFoundError({
-				code: "not-found",
-				message: `Unknown collection "${target.collection}".`,
-			}),
-		);
-	}
-
-	if (!v.is(EntryIdSchema, target.id)) {
-		return Result.err(
-			new EntryNotFoundError({ code: "not-found", message: "There is no entry with this id." }),
-		);
-	}
-
-	const { id } = target;
-
-	return Result.ok({
-		path: `${collection.path}/${id}`,
-		descriptor: collection,
-		getLabel(data) {
-			const value = getFieldValue(collection, data, collection.slug.from);
-
-			return typeof value === "string" && value.trim() !== ""
-				? `${target.collection} "${value}"`
-				: `${target.collection} "${id}"`;
-		},
-	});
-}
 
 export function validate(
 	schema: v.GenericSchema,
@@ -285,7 +207,7 @@ export function createWriter(params: {
 	}
 
 	return {
-		async save({ ref = publishedRef, target, data, expect, author, action }) {
+		async save({ ref = storage.publishedRef, target, data, expect, author, action }) {
 			const resolved = resolveTarget(config, target);
 
 			if (resolved.isErr()) {
@@ -323,7 +245,7 @@ export function createWriter(params: {
 			});
 		},
 
-		async remove({ ref = publishedRef, target, since, author }) {
+		async remove({ ref = storage.publishedRef, target, since, author }) {
 			const resolved = resolveTarget(config, target);
 
 			if (resolved.isErr()) {

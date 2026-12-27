@@ -1,6 +1,6 @@
 import { setImmediate } from "node:timers";
 
-import type { GitHubClient } from "./client.ts";
+import type { GitHubClient } from "../../github/client.ts";
 
 /** Github gives up on requests after 10 seconds. A batch of this size takes about one. */
 const maxBatchCount = 100;

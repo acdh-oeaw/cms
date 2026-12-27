@@ -6,7 +6,6 @@ import { cacheTags, getInvalidationTags, invalidateWithRepeat } from "../cache.t
 import type { Logger } from "../logger.ts";
 import type { Config } from "../schema/config.ts";
 import type { GitHubStorage } from "../storage/github/storage.ts";
-import { publishedRef } from "../storage/types.ts";
 import type { ContentWebhook } from "./types.ts";
 
 /** @see {@link https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries} */
@@ -70,7 +69,7 @@ export async function handlePushEvent(params: {
 }): Promise<Array<string> | undefined> {
 	const { config, storage, event, invalidate, repeatAfter = 10_000, logger = console } = params;
 
-	if (event.ref !== `refs/heads/${publishedRef}` || zeroSha.test(event.after)) {
+	if (event.ref !== `refs/heads/${storage.publishedRef}` || zeroSha.test(event.after)) {
 		return undefined;
 	}
 
@@ -90,7 +89,7 @@ export async function handlePushEvent(params: {
 		}
 	}
 
-	storage.setRevision(publishedRef, event.after);
+	await storage.recordPush(storage.publishedRef, event);
 
 	await invalidateWithRepeat({ invalidate, tags, repeatAfter, logger });
 

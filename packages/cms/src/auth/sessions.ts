@@ -1,6 +1,5 @@
 import * as v from "valibot";
 
-import { type UploadToken, UploadTokenSchema } from "../media/service.ts";
 import type { CookieOptions, CookieStore } from "../request.ts";
 import { type SealedCodec, createSealedCodec } from "./sealed.ts";
 import type { AuthProvider, Authorizer, Role } from "./types.ts";
@@ -55,8 +54,11 @@ export interface AuthOptions {
 export interface Auth {
 	readonly provider: AuthProvider;
 	readonly authorizer: Authorizer;
-	/** For uploads through the server, see `MediaService`. */
-	readonly uploadTokens: SealedCodec<UploadToken>;
+	/** For other values which are encrypted with the same secret. Each needs a `purpose` of its own. */
+	createCodec: <TSchema extends v.GenericSchema>(
+		purpose: string,
+		schema: TSchema,
+	) => SealedCodec<v.InferOutput<TSchema>>;
 	/** The signed-in user, with their current role. Signs out users who have lost access since they signed in. */
 	getSession: (cookies: CookieStore) => Promise<Session | undefined>;
 	setSession: (cookies: CookieStore, session: SessionCookie) => Promise<void>;
@@ -98,7 +100,6 @@ export function createAuth(
 		purpose: "oauth-state",
 		schema: OAuthStateSchema,
 	});
-	const uploadTokens = createSealedCodec({ secret, purpose: "upload", schema: UploadTokenSchema });
 
 	function clearSession(cookies: CookieStore): void {
 		cookies.delete(sessionCookie, getCookieOptions(0));
@@ -107,7 +108,10 @@ export function createAuth(
 	return {
 		provider,
 		authorizer,
-		uploadTokens,
+
+		createCodec(purpose, schema) {
+			return createSealedCodec({ secret, purpose, schema });
+		},
 
 		async getSession(cookies) {
 			const value = cookies.get(sessionCookie);

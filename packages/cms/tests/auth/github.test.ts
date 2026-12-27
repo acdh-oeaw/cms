@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { createGitHubAuthProvider } from "../../src/auth/providers/github.ts";
-import { GitHubApiError } from "../../src/storage/github/client.ts";
+import { GitHubApiError } from "../../src/github/client.ts";
 import { getRejection } from "../helpers.ts";
 
 test("builds the authorization url with state and a pkce challenge", async () => {

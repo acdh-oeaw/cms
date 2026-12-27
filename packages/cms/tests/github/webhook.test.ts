@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 
 import { collection, defineConfig, fields } from "../../src/schema/index.ts";
-import { createGitHubClient, createStaticTokenProvider } from "../../src/storage/github/client.ts";
+import { createGitHubClient, createStaticTokenProvider } from "../../src/github/client.ts";
 import { createGitHubStorage } from "../../src/storage/github/storage.ts";
 import { handlePushEvent, parsePushEvent, verifySignature } from "../../src/webhooks/github.ts";
 import { createTestLogger } from "../helpers.ts";
@@ -87,6 +87,41 @@ describe("push event", () => {
 		await Bun.sleep(1);
 
 		expect(invalidations).toHaveLength(2);
+	});
+
+	test("a push which is announced late does not bring back an earlier revision", async () => {
+		const { github, storage, invalidate } = setup();
+		const first = (await storage.resolve("main"))!;
+		const second = github.push("main", { "content/news/b/index.json": "{}" });
+		const third = github.push("main", { "content/news/a/index.json": "{}" });
+
+		for (const [before, after] of [
+			[second, third],
+			[first, second],
+		] as const) {
+			// oxlint-disable-next-line no-await-in-loop
+			await handlePushEvent({
+				config,
+				storage,
+				event: { ref: "refs/heads/main", before, after },
+				invalidate,
+				repeatAfter: 0,
+			});
+			// oxlint-disable-next-line no-await-in-loop
+			expect(await storage.resolve("main")).toBe(third);
+		}
+	});
+
+	test("a force push to an earlier revision is followed", async () => {
+		const { github, storage } = setup();
+		const first = (await storage.resolve("main"))!;
+		const second = github.push("main", { "content/news/b/index.json": "{}" });
+
+		await storage.recordPush("main", { before: first, after: second });
+		github.reset("main", first);
+		await storage.recordPush("main", { before: second, after: first });
+
+		expect(await storage.resolve("main")).toBe(first);
 	});
 
 	test("does not invalidate anything for pushes which do not change content", async () => {

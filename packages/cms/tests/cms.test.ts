@@ -97,16 +97,13 @@ test("works with custom implementations of every layer", async () => {
 			actor,
 		})
 	).unwrap();
-	const token = upload.url.slice("/api/cms/media/uploads/".length);
+	const { token } = upload;
 
 	(await media.receiveUpload({ token, content, actor })).unwrap();
 
 	const { revision } = (
 		await media.complete({
-			id: upload.id,
-			key: upload.key,
-			filename: "a.png",
-			contentType: "image/png",
+			token,
 			actor,
 		})
 	).unwrap();
@@ -115,7 +112,7 @@ test("works with custom implementations of every layer", async () => {
 
 	expect(entry.data.storage).toBe("custom-assets");
 	expect(cms.getImageUrl(entry.id, entry.data, { width: 320 })).toContain(
-		Buffer.from(`memory://${upload.key}`).toString("base64url"),
+		Buffer.from(`memory://${upload.id}/a.png`).toString("base64url"),
 	);
 
 	(await media.remove({ id: upload.id, revision, actor })).unwrap();

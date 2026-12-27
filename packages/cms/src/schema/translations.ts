@@ -1,5 +1,6 @@
 import type { AnyCollection, AnySingleton, Config, EntryLocale, LocaleName } from "./config.ts";
 import { type Fields, createDefaultValue } from "./fields.ts";
+import { isRecord } from "./is-record.ts";
 import { mapTranslatedBlocks } from "./translate-blocks.ts";
 
 /**
@@ -12,10 +13,6 @@ import { mapTranslatedBlocks } from "./translate-blocks.ts";
  */
 
 type Descriptor = AnyCollection | AnySingleton;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value != null && !Array.isArray(value);
-}
 
 export function isTranslatable(descriptor: Descriptor): boolean {
 	return descriptor.translatedFields != null;

@@ -14,9 +14,8 @@ function send(body: string, headers: Record<string, string> = {}) {
 
 	const storage = {
 		diff: () => Promise.reject(new Error("unknown revision")),
-		setRevision() {
-			/** Not relevant here. */
-		},
+		publishedRef: "main",
+		recordPush: () => Promise.resolve(),
 	} as unknown as GitHubStorage;
 
 	const response = createGitHubWebhook({ storage, secret }).handle({

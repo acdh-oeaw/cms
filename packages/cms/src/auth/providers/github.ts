@@ -1,5 +1,5 @@
 import type { AuthProvider, Identity } from "../types.ts";
-import { type Fetch, GitHubApiError } from "../../storage/github/client.ts";
+import { type Fetch, GitHubApiError, defaultTimeout } from "../../github/client.ts";
 
 interface GitHubUser {
 	id: number;
@@ -57,6 +57,7 @@ export function createGitHubAuthProvider(params: {
 				authorization: `Bearer ${token}`,
 				"x-github-api-version": "2022-11-28",
 			},
+			signal: AbortSignal.timeout(defaultTimeout),
 		});
 
 		if (!response.ok) {
@@ -112,6 +113,7 @@ export function createGitHubAuthProvider(params: {
 						redirect_uri: redirectUri,
 						code_verifier: codeVerifier,
 					}),
+					signal: AbortSignal.timeout(defaultTimeout),
 				},
 			);
 

@@ -142,8 +142,16 @@ test("lists every entry once", async () => {
 	const usages = await findUsages(cms, { collection: "news", id: "a" });
 
 	expect(await describeUsages(cms, usages)).toEqual([
-		{ label: "Home", href: "/admin/singletons/home", isDraft: false },
-		{ label: "News: B", href: "/admin/collections/news/entries/b", isDraft: false },
-		{ label: "News: C", href: "/admin/collections/news/entries/c", isDraft: true },
+		{ label: "Home", target: { kind: "singleton", singleton: "home" }, isDraft: false },
+		{
+			label: "News: B",
+			target: { kind: "collection", collection: "news", id: "b" },
+			isDraft: false,
+		},
+		{
+			label: "News: C",
+			target: { kind: "collection", collection: "news", id: "c" },
+			isDraft: true,
+		},
 	]);
 });

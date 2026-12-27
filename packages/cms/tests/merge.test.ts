@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { createDrafts } from "../src/drafts.ts";
 import { mergeChanges } from "../src/schema/merge.ts";
 import { block, collection, defineConfig, fields, optional } from "../src/schema/public.ts";
-import { createGitHubClient, createStaticTokenProvider } from "../src/storage/github/client.ts";
+import { createGitHubClient, createStaticTokenProvider } from "../src/github/client.ts";
 import { createGitHubStorage } from "../src/storage/github/storage.ts";
 import { createFakeGitHub } from "./github/fake-github.ts";
 

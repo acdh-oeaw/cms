@@ -3,14 +3,19 @@ import * as v from "valibot";
 import { createErrorResponse } from "./api-errors.ts";
 import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
+import { LimiterFullError } from "./concurrency.ts";
 import { parseBody, toErrorResponse } from "./entry-api.ts";
 import { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
 import { isImage, isRasterImage } from "./media/content-types.ts";
 import type { MediaUploadError } from "./media/service.ts";
-import { type ImageVariantOptions, parseImageRequest } from "./media/transform.ts";
+import {
+	type ImageVariant,
+	type ImageVariantOptions,
+	parseImageRequest,
+} from "./media/transform.ts";
 import type { RequestContext } from "./request.ts";
 import { EntryIdSchema } from "./schema/index.ts";
-import { publishedRef } from "./storage/types.ts";
+import { resolvePublished } from "./storage/types.ts";
 import { getMediaOption } from "./summaries.ts";
 
 function toUploadErrorResponse(cms: Cms, error: MediaUploadError): Response {
@@ -23,7 +28,7 @@ function toUploadErrorResponse(cms: Cms, error: MediaUploadError): Response {
 }
 
 const CreateUploadBodySchema = v.object({
-	filename: v.string(),
+	filename: v.pipe(v.string(), v.maxLength(200)),
 	contentType: v.string(),
 	size: v.number(),
 });
@@ -73,10 +78,7 @@ export async function receiveUpload(
 }
 
 const CompleteUploadBodySchema = v.object({
-	id: v.string(),
-	key: v.string(),
-	filename: v.pipe(v.string(), v.maxLength(200)),
-	contentType: v.string(),
+	token: v.string(),
 	width: v.optional(v.pipe(v.number(), v.minValue(1))),
 	height: v.optional(v.pipe(v.number(), v.minValue(1))),
 });
@@ -103,7 +105,7 @@ export async function completeUpload(
 
 	await cms.invalidate(context.invalidate, result.value.paths);
 
-	return Response.json(await getMediaOption(cms, body.data.id, result.value.revision), {
+	return Response.json(await getMediaOption(cms, result.value.id, result.value.revision), {
 		status: 201,
 	});
 }
@@ -111,8 +113,8 @@ export async function completeUpload(
 /**
  * Serves uploaded files - and resized and converted variants of raster images, requested with query parameters, see
  * `createTransformLoader()`. Ids are never reused, and files never replaced, so responses can be cached forever - by
- * browsers, a cdn, and imgproxy. Originals are not cached by the server itself, which would keep whole files in memory,
- * variants are, see `createImageTransformer()`.
+ * browsers, a cdn, and imgproxy. The server itself caches variants, see `createImageTransformer()`, and files from the
+ * content storage, as far as that does, see `createGitHubStorage()`.
  */
 export async function serveFile(
 	cms: Cms,
@@ -138,9 +140,9 @@ export async function serveFile(
 		variantOptions = request.value;
 	}
 
-	const revision = await cms.storage.resolve(publishedRef);
+	const revision = await resolvePublished(cms.storage);
 	const data = (await cms.storage.read(
-		revision!,
+		revision,
 		`${cms.config.collections[mediaCollectionName]!.path}/${id}`,
 	)) as MediaEntryData | undefined;
 
@@ -159,11 +161,24 @@ export async function serveFile(
 			return Response.json({ message: "This file has no variants." }, { status: 400 });
 		}
 
-		const variant = await transform.transformer.get(`${id}/${file}`, variantOptions, async () => {
-			const blob = await asset?.get(data.key);
+		let variant: ImageVariant | undefined;
 
-			return blob != null ? new Uint8Array(await blob.arrayBuffer()) : undefined;
-		});
+		try {
+			variant = await transform.transformer.get(`${id}/${file}`, variantOptions, async () => {
+				const blob = await asset?.get(data.key);
+
+				return blob != null ? new Uint8Array(await blob.arrayBuffer()) : undefined;
+			});
+		} catch (error) {
+			if (!LimiterFullError.is(error)) {
+				throw error;
+			}
+
+			return new Response(null, {
+				status: 503,
+				headers: { "cache-control": "no-store", "retry-after": "5" },
+			});
+		}
 
 		if (variant == null) {
 			return new Response(null, { status: 404 });

@@ -5,3 +5,4 @@ export { getNavigation } from "./navigation.ts";
 export type * from "./options.ts";
 export type * from "./page-props.ts";
 export * from "./pages.ts";
+export { getEntryUrl } from "./urls.ts";

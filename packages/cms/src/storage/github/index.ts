@@ -6,5 +6,5 @@ export {
 	createAppTokenProvider,
 	createGitHubClient,
 	createStaticTokenProvider,
-} from "./client.ts";
+} from "../../github/client.ts";
 export { type GitHubStorage, createGitHubStorage } from "./storage.ts";

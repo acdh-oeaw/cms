@@ -1,5 +1,6 @@
 import type { AnyCollection, AnySingleton } from "./config.ts";
 import { isEqual } from "./is-equal.ts";
+import { isRecord } from "./is-record.ts";
 import { addSectionIds } from "./section-ids.ts";
 import { type BlockData, mapTranslatedBlocks } from "./translate-blocks.ts";
 
@@ -9,10 +10,6 @@ import { type BlockData, mapTranslatedBlocks } from "./translate-blocks.ts";
  */
 
 type Translations = Record<string, unknown>;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value != null && !Array.isArray(value);
-}
 
 function omit(record: Translations, key: string): Translations {
 	const { [key]: _, ...rest } = record;

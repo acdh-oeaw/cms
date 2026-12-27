@@ -7,9 +7,10 @@ import { createDrafts, getDraftRef, parseDraftRef } from "../src/drafts.ts";
 import { createReader } from "../src/reader.ts";
 import { collection, defineConfig, fields } from "../src/schema/index.ts";
 import { createFilesystemStorage } from "../src/storage/filesystem.ts";
-import { createGitHubClient, createStaticTokenProvider } from "../src/storage/github/client.ts";
+import { createGitHubClient, createStaticTokenProvider } from "../src/github/client.ts";
 import { createGitHubStorage } from "../src/storage/github/storage.ts";
-import { EntryConflictError, EntryExistsError, EntryNotFoundError } from "../src/writer.ts";
+import { EntryNotFoundError, resolveTarget } from "../src/target.ts";
+import { EntryConflictError, EntryExistsError } from "../src/writer.ts";
 import { createFakeGitHub } from "./github/fake-github.ts";
 import { getRejection } from "./helpers.ts";
 
@@ -51,9 +52,9 @@ function setup() {
 }
 
 test("draft refs round-trip", () => {
-	expect(getDraftRef(a)).toBe(draftOfA);
+	expect(getDraftRef(resolveTarget(config, a).unwrap())).toBe(draftOfA);
 	expect(parseDraftRef(draftOfA)).toEqual(a);
-	expect(parseDraftRef(getDraftRef({ kind: "singleton", singleton: "settings" }))).toEqual({
+	expect(parseDraftRef("cms/drafts/singletons/settings")).toEqual({
 		kind: "singleton",
 		singleton: "settings",
 	});
@@ -469,7 +470,7 @@ describe("drafts with filesystem storage", () => {
 		/** Entries of main still cannot be deleted on a draft. */
 		const rejection = await getRejection(
 			storage.commit({
-				ref: getDraftRef(a),
+				ref: draftOfA,
 				expectedRevision: withdrawn,
 				changes: [{ type: "delete", path: "content/news/a" }],
 				message: "Delete a",

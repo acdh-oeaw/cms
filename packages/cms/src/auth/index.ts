@@ -1,4 +1,5 @@
 export {
+	type AllowedUser,
 	createAllowAllAuthorizer,
 	createAllowlistAuthorizer,
 	createCachedAuthorizer,

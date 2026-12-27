@@ -1,11 +1,11 @@
-import { type Drafts, getDraftRef } from "./drafts.ts";
+import type { Drafts } from "./drafts.ts";
 import type { Config } from "./schema/config.ts";
 import { type Fields, isReferenceField } from "./schema/fields.ts";
 import { forEachField } from "./schema/index.ts";
 import { collectReferences } from "./schema/references.ts";
 import type { RichTextField } from "./schema/rich-text.ts";
-import { type ContentStorage, publishedRef, resolveRef } from "./storage/types.ts";
-import type { EntryTarget } from "./writer.ts";
+import { type ContentStorage, resolvePublished } from "./storage/types.ts";
+import { type EntryTarget, getTargetKey } from "./target.ts";
 
 export interface EntryUsage {
 	target: EntryTarget;
@@ -39,12 +39,12 @@ export async function findUsages(
 	const { config, storage, drafts } = params;
 	const { collection, id } = entry;
 
-	const revision = await resolveRef(storage, publishedRef);
+	const revision = await resolvePublished(storage);
 	const draftList = await drafts.list();
 	const usages: Array<EntryUsage> = [];
 
 	const check = async (target: EntryTarget, fields: Fields, path: string): Promise<void> => {
-		const draft = draftList.find((item) => getDraftRef(item.target) === getDraftRef(target));
+		const draft = draftList.find((item) => getTargetKey(item.target) === getTargetKey(target));
 		const versions = [
 			{ isDraft: false, data: await storage.read(revision, path) },
 			...(draft != null ? [{ isDraft: true, data: await storage.read(draft.revision, path) }] : []),

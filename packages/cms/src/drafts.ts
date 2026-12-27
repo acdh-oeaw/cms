@@ -4,9 +4,11 @@ import { Result } from "better-result";
 import * as v from "valibot";
 
 import { type Actor, canPublish, getAuthor } from "./auth/types.ts";
+import type { Logger } from "./logger.ts";
 import type { Config } from "./schema/config.ts";
 import { type MergeConflict, mergeChanges } from "./schema/merge.ts";
 import { getLocaleVersion } from "./schema/publish-locale.ts";
+import { findReadOnlyChanges, hasReadOnlyFields } from "./schema/read-only.ts";
 import { addSectionIds } from "./schema/section-ids.ts";
 import { getEntryLocales, isTranslatable } from "./schema/translations.ts";
 import {
@@ -15,31 +17,34 @@ import {
 	type ContentStorage,
 	type Ref,
 	type Revision,
-	publishedRef,
-	resolveRef,
+	resolvePublished as resolvePublishedRef,
 } from "./storage/types.ts";
+import {
+	EntryNotFoundError,
+	type EntryTarget,
+	type ResolvedTarget,
+	resolveTarget,
+} from "./target.ts";
 import {
 	createForbiddenError,
 	EntryConflictError,
 	EntryExistsError,
-	EntryNotFoundError,
-	type EntryTarget,
 	EntryValidationError,
 	type WriteError,
 	type WriteResult,
 	createWriter,
-	resolveTarget,
 	validate,
 } from "./writer.ts";
 
 /**
  * Drafts are refs - branches in the github storage - with one entry each, so that editors can work on changes to a
- * published entry without publishing them, and preview them. Publishing writes the entry to `main`, and deletes the
- * draft.
+ * published entry without publishing them, and preview them. Publishing writes the entry to the published ref, and deletes
+ * the draft.
  */
 export const draftRefPrefix = "cms/drafts/";
 
-export function getDraftRef(target: EntryTarget): Ref {
+/** Only for resolved targets, since anything else could lead to a ref which is not a draft. */
+export function getDraftRef({ target }: ResolvedTarget): Ref {
 	return target.kind === "collection"
 		? `${draftRefPrefix}collections/${target.collection}/${target.id}`
 		: `${draftRefPrefix}singletons/${target.singleton}`;
@@ -109,7 +114,7 @@ export interface SaveResult extends WriteResult {
 }
 
 export interface PublishResult extends WriteResult {
-	/** The draft with what was not published, i.e. changes to other languages. */
+	/** The draft with what was not published, i.e. changes to other languages - or which could not be deleted. */
 	draft?: { revision: Revision };
 }
 
@@ -188,13 +193,17 @@ const publishConflictError = (): EntryConflictError =>
 			"Someone else changed this entry in the meantime. Save a draft to merge the changes, then publish both.",
 	});
 
-export function createDrafts(params: { config: Config; storage: ContentStorage }): Drafts {
-	const { config, storage } = params;
+export function createDrafts(params: {
+	config: Config;
+	storage: ContentStorage;
+	logger?: Logger;
+}): Drafts {
+	const { config, storage, logger = console } = params;
 
 	const writer = createWriter({ config, storage });
 
 	function resolvePublished(): Promise<Revision> {
-		return resolveRef(storage, publishedRef);
+		return resolvePublishedRef(storage);
 	}
 
 	/**
@@ -221,6 +230,45 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 		);
 	}
 
+	/**
+	 * Refuses changes to read-only fields, which the admin ui does not allow either. Compared with the published version
+	 * the change is based on, or with the draft of an entry which was not published yet. Trusted code may change them.
+	 */
+	function checkReadOnlyFields(
+		{ descriptor }: ResolvedTarget,
+		actor: Actor,
+		versions: { data: unknown; previous: unknown },
+	): Result<void, EntryValidationError> {
+		const paths = actor.role === "system" ? [] : findReadOnlyChanges(descriptor, versions);
+
+		return paths.length === 0
+			? Result.ok(undefined)
+			: Result.err(
+					new EntryValidationError({
+						message: `Fields which cannot be edited were changed: ${paths.join(", ")}.`,
+						issues: paths.map((path) => {
+							return { path, reason: { code: "read-only" } };
+						}),
+					}),
+				);
+	}
+
+	/**
+	 * After the entry was published, or deleted: failing here must not look as if that had failed. Returns whether the
+	 * draft is gone - if not, it stays in the list of drafts, where it can be discarded.
+	 */
+	async function deletePublishedDraft(ref: Ref): Promise<boolean> {
+		try {
+			await storage.deleteRef(ref);
+
+			return true;
+		} catch (error) {
+			logger.error(`Deleting the draft "${ref}" failed, after its entry was changed.`, error);
+
+			return false;
+		}
+	}
+
 	async function getReviewRequest(revision: Revision): Promise<ReviewRequest | undefined> {
 		const data = await storage.read(revision, reviewRequestPath);
 
@@ -242,7 +290,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			return resolved;
 		}
 
-		const ref = getDraftRef(target);
+		const ref = getDraftRef(resolved.value);
 		const draftHead = await storage.resolve(ref);
 
 		if (draftHead == null) {
@@ -296,11 +344,12 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 		target: EntryTarget;
 		data: unknown;
 		revision: Revision;
-		author: Author;
+		actor: Actor;
 		/** Whether to merge changes someone else made since `revision`. */
 		canMerge: boolean;
 	}): Promise<Result<SaveResult, WriteError>> {
-		const { target, revision, author, canMerge } = params;
+		const { target, revision, actor, canMerge } = params;
+		const author = getAuthor(actor);
 		const resolved = resolveTarget(config, target);
 
 		if (resolved.isErr()) {
@@ -309,7 +358,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 		const { descriptor, path } = resolved.value;
 		const data = addSectionIds(descriptor, params.data);
-		const ref = getDraftRef(target);
+		const ref = getDraftRef(resolved.value);
 		const loaded = await storage.read(revision, path);
 
 		/** Again if someone else saves at the same time. */
@@ -357,6 +406,22 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 			if (validated.isErr()) {
 				return validated;
+			}
+
+			if (hasReadOnlyFields(descriptor)) {
+				const published =
+					draftHead != null
+						? // oxlint-disable-next-line no-await-in-loop
+							await storage.read(await getPublishedBase(revision, draftHead), path)
+						: undefined;
+				const checked = checkReadOnlyFields(resolved.value, actor, {
+					data: merged ?? data,
+					previous: published ?? current,
+				});
+
+				if (checked.isErr()) {
+					return checked;
+				}
 			}
 
 			// oxlint-disable-next-line no-await-in-loop
@@ -419,7 +484,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			const { path } = resolved.value;
 			const [published, draft] = await Promise.all([
 				resolvePublished(),
-				storage.resolve(getDraftRef(target)),
+				storage.resolve(getDraftRef(resolved.value)),
 			]);
 
 			return {
@@ -435,8 +500,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			};
 		},
 
-		save: ({ actor, ...params }) =>
-			saveDraft({ ...params, author: getAuthor(actor), canMerge: true }),
+		save: (params) => saveDraft({ ...params, canMerge: true }),
 
 		async publish({ target, data: input, revision, actor, locale }) {
 			if (!canPublish(actor)) {
@@ -452,7 +516,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 			const { descriptor, path, getLabel } = resolved.value;
 			const data = addSectionIds(descriptor, input);
-			const ref = getDraftRef(target);
+			const ref = getDraftRef(resolved.value);
 			const draftHead = await storage.resolve(ref);
 
 			if (draftHead != null && draftHead !== revision) {
@@ -462,6 +526,18 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			const base = await getPublishedBase(revision, draftHead);
 			const published = await storage.read(base, path);
 			const isPublished = published !== undefined;
+
+			if (hasReadOnlyFields(descriptor)) {
+				const checked = checkReadOnlyFields(resolved.value, actor, {
+					data,
+					previous:
+						published ?? (draftHead != null ? await storage.read(draftHead, path) : undefined),
+				});
+
+				if (checked.isErr()) {
+					return checked;
+				}
+			}
 
 			if (locale != null) {
 				if (
@@ -493,7 +569,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 						target,
 						data,
 						revision,
-						author,
+						actor,
 						canMerge: false,
 					});
 
@@ -552,11 +628,9 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 					: result;
 			}
 
-			if (draftHead != null) {
-				await storage.deleteRef(ref);
-			}
-
-			return result;
+			return draftHead != null && !(await deletePublishedDraft(ref))
+				? Result.ok({ ...result.value, draft: { revision: draftHead } })
+				: result;
 		},
 
 		getReviewRequest,
@@ -583,7 +657,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 			/** Nothing to withdraw - e.g. someone else withdrew it already. */
 			if (
-				(await storage.resolve(getDraftRef(target))) === revision &&
+				(await storage.resolve(getDraftRef(resolved.value))) === revision &&
 				(await getReviewRequest(revision)) == null
 			) {
 				return Result.ok(revision);
@@ -605,7 +679,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 				return resolved;
 			}
 
-			const ref = getDraftRef(target);
+			const ref = getDraftRef(resolved.value);
 			const draftHead = await storage.resolve(ref);
 
 			if (draftHead != null && draftHead !== revision) {
@@ -628,7 +702,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 				return resolved;
 			}
 
-			const ref = getDraftRef(target);
+			const ref = getDraftRef(resolved.value);
 			const draftHead = await storage.resolve(ref);
 
 			if (draftHead != null && draftHead !== revision) {
@@ -636,19 +710,27 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			}
 
 			const base = await getPublishedBase(revision, draftHead);
-			let result: Result<WriteResult | undefined, WriteError> = Result.ok(undefined);
 
 			/** An entry which only exists as a draft is removed by discarding the draft. */
-			if ((await storage.read(base, resolved.value.path)) !== undefined) {
-				result = await writer.remove({ target, since: base, author: getAuthor(actor) });
-			} else if (draftHead == null) {
-				return Result.err(
-					new EntryNotFoundError({ code: "not-found", message: "There is no entry with this id." }),
-				);
+			if ((await storage.read(base, resolved.value.path)) === undefined) {
+				if (draftHead == null) {
+					return Result.err(
+						new EntryNotFoundError({
+							code: "not-found",
+							message: "There is no entry with this id.",
+						}),
+					);
+				}
+
+				await storage.deleteRef(ref);
+
+				return Result.ok(undefined);
 			}
 
+			const result = await writer.remove({ target, since: base, author: getAuthor(actor) });
+
 			if (result.isOk() && draftHead != null) {
-				await storage.deleteRef(ref);
+				await deletePublishedDraft(ref);
 			}
 
 			return result;

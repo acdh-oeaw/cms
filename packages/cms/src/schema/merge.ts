@@ -7,6 +7,7 @@ import {
 	translationsKey,
 } from "./fields.ts";
 import { isEqual } from "./is-equal.ts";
+import { isRecord } from "./is-record.ts";
 import { addSectionIds } from "./section-ids.ts";
 
 /**
@@ -38,10 +39,6 @@ interface Context {
 }
 
 type Section = Record<string, unknown> & { id: string; type: string };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value != null && !Array.isArray(value);
-}
 
 function isSection(value: unknown): value is Section {
 	return isRecord(value) && typeof value.id === "string" && typeof value.type === "string";

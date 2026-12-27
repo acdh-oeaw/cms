@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import sharp from "sharp";
 
+import { LimiterFullError } from "../../src/concurrency.ts";
 import {
 	type ImageVariant,
 	type ImageVariantOptions,
@@ -194,6 +195,37 @@ test("computes at most `concurrency` variants at the same time", async () => {
 	);
 
 	expect(maxActive).toBe(2);
+});
+
+test("loads originals only when it is their turn, and limits how many wait", async () => {
+	let loaded = 0;
+	const { promise: blocked, resolve: unblock } = Promise.withResolvers<undefined>();
+	const transformer = createImageTransformer({
+		maxCacheSize: 1000,
+		concurrency: 2,
+		maxWaiting: 3,
+		async transform() {
+			await blocked;
+			return variant(1);
+		},
+	});
+	const results = Array.from({ length: 7 }, (_, index) =>
+		transformer
+			.get(String(index), options, () => {
+				loaded += 1;
+				return loadOriginal();
+			})
+			.then(
+				() => "ok",
+				(error: unknown) => (LimiterFullError.is(error) ? "full" : "error"),
+			),
+	);
+
+	await Bun.sleep(1);
+	expect(loaded).toBe(2);
+
+	unblock(undefined);
+	expect(await Promise.all(results)).toEqual(["ok", "ok", "ok", "ok", "ok", "full", "full"]);
 });
 
 async function createPhoto(width: number, height: number): Promise<Uint8Array> {

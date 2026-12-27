@@ -21,6 +21,8 @@ export type IssueReason =
 	/** An entry, or a section which lacks a language the entry is translated to. */
 	| { code: "not-translated" }
 	| { code: "option" }
+	/** The value of a field which cannot be edited was changed. */
+	| { code: "read-only" }
 	| { code: "required" }
 	/** Only lowercase letters, digits, and single hyphens. */
 	| { code: "slug" }

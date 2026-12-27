@@ -3,8 +3,8 @@ import { setTimeout } from "node:timers/promises";
 
 import { TaggedError } from "better-result";
 
-import { createLimiter } from "../../concurrency.ts";
-import { RateLimitError } from "../types.ts";
+import { createLimiter } from "../concurrency.ts";
+import { RateLimitError } from "../storage/types.ts";
 
 /** Narrower than `typeof fetch`, so that tests can pass a plain function. */
 export type Fetch = (input: URL, init?: RequestInit) => Promise<Response>;
@@ -13,6 +13,9 @@ const defaultHeaders = {
 	accept: "application/vnd.github+json",
 	"x-github-api-version": "2022-11-28",
 };
+
+/** Long enough to upload a large file. */
+export const defaultTimeout = 60_000;
 
 /** Appends instead of resolving the path, which would drop a base path, e.g. github enterprise server's `/api/v3`. */
 function createUrl(baseUrl: string, path: string): URL {
@@ -91,6 +94,7 @@ export function createAppTokenProvider(params: {
 		const response = await fetch(createUrl(baseUrl, path), {
 			method: "POST",
 			headers: { ...defaultHeaders, authorization: `Bearer ${createJwt()}` },
+			signal: AbortSignal.timeout(defaultTimeout),
 		});
 
 		if (!response.ok) {
@@ -227,6 +231,8 @@ export function createGitHubClient(params: {
 	auth: TokenProvider;
 	baseUrl?: string;
 	fetch?: Fetch;
+	/** In milliseconds. A request which hangs would otherwise block others, see `maxConcurrentRequests`. */
+	timeout?: number;
 	/** Rate-limited requests are retried once, if github asks to wait at most this long, in milliseconds. */
 	maxRetryDelay?: number;
 	/** Github allows 100 at a time, for everything which uses the same account, or installation. */
@@ -241,6 +247,7 @@ export function createGitHubClient(params: {
 		auth,
 		baseUrl = "https://api.github.com",
 		fetch = globalThis.fetch,
+		timeout = defaultTimeout,
 		maxRetryDelay = 3000,
 		maxConcurrentRequests = 20,
 		onRateLimitWarning,
@@ -312,6 +319,7 @@ export function createGitHubClient(params: {
 					authorization: `Bearer ${await auth.getToken()}`,
 				},
 				body: body !== undefined ? JSON.stringify(body) : undefined,
+				signal: AbortSignal.timeout(timeout),
 			});
 
 			observeRateLimit(response);

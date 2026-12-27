@@ -8,7 +8,8 @@ import type { RequestContext } from "./request.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
 import { describeUsages } from "./summaries.ts";
 import { findUsages } from "./usages.ts";
-import type { EntryTarget, WriteError } from "./writer.ts";
+import type { EntryTarget } from "./target.ts";
+import type { WriteError } from "./writer.ts";
 
 /** Parses a json request body, or returns a 400 response. */
 export async function parseBody<TSchema extends v.GenericSchema>(
