@@ -110,6 +110,9 @@ export function Editor(props: EditorProps) {
   `editor.descriptor.translatedFields`, and their values below `["translations", editor.locale]`.
 - Show `editor.issues` once `editor.showIssues` is set.
 - Fields which keep their own state, like rich text editors, need `editor.version`, and the locale, in their `key`.
+- `editor.getChanges()` returns how the entry differs from its published version, field by field, with a `type`, e.g. `added`,
+  `labels`, a `locale`, and the values `before` and `after`. `diffText()` compares two texts by word, and `diffItems()` two
+  lists, or the `content` of two rich texts. `getChanges()` compares any two versions.
 - Ask for confirmation before `editor.run("delete")`, or `"discard"`. The editor does not.
 
 With other frameworks, use the store itself. It has the same functions, `getState()` for everything else, which returns the

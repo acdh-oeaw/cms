@@ -3,6 +3,7 @@ import {
 	ChevronLeft,
 	EllipsisVertical,
 	ExternalLink,
+	FileDiff,
 	Globe,
 	Eye,
 	MessageSquareReply,
@@ -22,6 +23,7 @@ import {
 import { FormContext as FormPropsContext, type FormProps } from "react-aria-components/Form";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 
+import { ChangesList } from "./changes-list.tsx";
 import { EntryUsages } from "./entry-usages.tsx";
 import {
 	FieldsControl,
@@ -118,6 +120,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const [confirm, setConfirm] = useState<
 		"copy-field" | "delete" | "discard" | "publish-locale" | "remove-translation" | null
 	>(null);
+	const [isShowingChanges, setIsShowingChanges] = useState(false);
 	const [isRequestingChanges, setIsRequestingChanges] = useState(false);
 	const [note, setNote] = useState("");
 	/** Contributors, who cannot publish. Again after making the changes which were requested. */
@@ -293,6 +296,17 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 											setConfirm("remove-translation");
 										}}
 									/>
+									{isPublished && (hasDraft || isDirty) && (
+										<Button
+											intent="plain"
+											onPress={() => {
+												setIsShowingChanges(true);
+											}}
+										>
+											<FileDiff aria-hidden={true} />
+											Show changes
+										</Button>
+									)}
 									{previewUrl != null && (
 										<Link
 											href={previewUrl}
@@ -506,6 +520,21 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 										</ModalFooter>
 									</>
 								)}
+							</ModalContent>
+
+							<ModalContent size="3xl" isOpen={isShowingChanges} onOpenChange={setIsShowingChanges}>
+								<ModalHeader>
+									<ModalTitle>Changes</ModalTitle>
+									<ModalDescription>
+										{`Compared with the published version${isDirty ? ", including unsaved changes" : ""}.`}
+									</ModalDescription>
+								</ModalHeader>
+								<ModalBody>
+									<ChangesList changes={isShowingChanges ? editor.getChanges() : []} />
+								</ModalBody>
+								<ModalFooter>
+									<ModalClose intent="outline">Close</ModalClose>
+								</ModalFooter>
 							</ModalContent>
 
 							{hasDraft && review?.note != null && (

@@ -317,6 +317,19 @@ test("approves drafts, until they are changed, and requests changes", async () =
 	expect(editor.getState()).toMatchObject({ review: sentBack, isDirty: true });
 });
 
+test("compares with the published version, including unsaved changes", async () => {
+	const editor = edit({ hasDraft: true, initialData: { name: "Jane Doe", role: "Editor" } });
+	const getPaths = () => editor.getChanges().map(({ path }) => path);
+
+	expect(getPaths()).toEqual(["name"]);
+	editor.setValue(["role"], "Author");
+	expect(getPaths()).toEqual(["name", "role"]);
+
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "b", hasDraft: false }));
+	await editor.run("publish");
+	expect(getPaths()).toEqual([]);
+});
+
 test("shows issues and errors of the server, and when it cannot be reached", async () => {
 	const editor = edit();
 

@@ -14,6 +14,8 @@ export {
 	toDotPath,
 	validate,
 } from "./form.ts";
+export { type Change, getChanges } from "../schema/changes.ts";
+export { type DiffPart, type TextDiffPart, diffItems, diffText } from "../schema/diff.ts";
 export type { IssueReason } from "../schema/messages.ts";
 export { type TextLanguage, getTextLanguage } from "./language.ts";
 export type { Option } from "./options.ts";

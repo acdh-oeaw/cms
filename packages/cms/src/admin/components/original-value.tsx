@@ -4,15 +4,16 @@ import { FormContext } from "./field-control.tsx";
 import { getTextLanguage } from "../../editor/language.ts";
 import { RichText } from "../../components/rich-text.tsx";
 import type { LocaleOptions } from "../../schema/config.ts";
-import type {
-	ArrayField,
-	BlocksField,
-	Field,
-	Fields,
-	MultiSelectField,
-	ObjectField,
-	ReferenceField,
-	SelectField,
+import {
+	type ArrayField,
+	type BlocksField,
+	type Field,
+	type Fields,
+	type MultiSelectField,
+	type ObjectField,
+	type ReferenceField,
+	type SelectField,
+	translationsKey,
 } from "../../schema/fields.ts";
 import {
 	type RichTextDocument,
@@ -93,21 +94,49 @@ function FieldsValue(props: { fields: Fields; value: unknown; isInline?: boolean
 
 	return (
 		<dl className="cms:flex cms:flex-col cms:gap-2">
-			{entries.map(([name, field]) => (
-				<div key={name}>
-					<dt lang="en-GB" className="cms:text-xs/5 cms:text-muted-fg">
-						{field.label}
-					</dt>
-					<dd>
-						<Value field={field} value={data[name]} />
-					</dd>
-				</div>
-			))}
+			{entries.map(([name, field]) =>
+				name === translationsKey && field.kind === "object" ? (
+					<TranslationsValue key={name} field={field as ObjectField} value={data[name]} />
+				) : (
+					<div key={name}>
+						<dt lang="en-GB" className="cms:text-xs/5 cms:text-muted-fg">
+							{field.label}
+						</dt>
+						<dd>
+							<Value field={field} value={data[name]} />
+						</dd>
+					</div>
+				),
+			)}
 		</dl>
 	);
 }
 
-function Value(props: { field: Field; value: unknown }): ReactNode {
+/** Of a section, by language. */
+function TranslationsValue(props: { field: ObjectField; value: unknown }): ReactNode {
+	const { field, value } = props;
+	const { translation } = use(FormContext);
+	const translations = toRecord(value);
+
+	return Object.entries(field.fields)
+		.filter(([locale]) => translations[locale] != null)
+		.map(([locale, item]) => {
+			const options = translation?.locales[locale];
+
+			return (
+				<div key={locale}>
+					<dt lang="en-GB" className="cms:text-xs/5 cms:text-muted-fg">
+						{options?.label ?? locale}
+					</dt>
+					<dd {...(options != null ? getTextLanguage(locale, options) : undefined)}>
+						<Value field={item} value={translations[locale]} />
+					</dd>
+				</div>
+			);
+		});
+}
+
+export function Value(props: { field: Field; value: unknown }): ReactNode {
 	const { field, value } = props;
 	const { referenceOptions } = use(FormContext);
 
@@ -147,7 +176,7 @@ function Value(props: { field: Field; value: unknown }): ReactNode {
 						return (
 							// oxlint-disable-next-line react/no-array-index-key
 							<li key={index}>
-								{block != null && <FieldsValue fields={block.fields} value={data} />}
+								{block != null && <FieldsValue fields={block.storedFields} value={data} />}
 							</li>
 						);
 					})}

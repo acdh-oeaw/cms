@@ -1,3 +1,4 @@
+import type { Change } from "../schema/changes.ts";
 import type { Locales } from "../schema/config.ts";
 import type { IssueReason } from "../schema/messages.ts";
 import type { EntryEditorError, EntryEditorResult } from "../editor/entry-editor.ts";
@@ -257,6 +258,13 @@ export const reviewLabels: Readonly<Record<ReviewSummary["status"], string>> = {
 	approved: "Approved",
 	"changes-requested": "Changes requested",
 	requested: "Ready for review",
+};
+
+export const changeLabels: Readonly<Record<Change["type"], string>> = {
+	added: "Added",
+	changed: "Changed",
+	moved: "New order",
+	removed: "Removed",
 };
 
 /** Who did what last, and when. */
