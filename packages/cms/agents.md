@@ -9,6 +9,7 @@ Read what you need from `node_modules/@acdh-oeaw/cms/`, which matches the instal
 - [`docs/astro.md`](docs/astro.md): setup, caching, previews, and customising the admin UI in Astro
 - [`docs/next.md`](docs/next.md): the same for Next.js
 - [`docs/admin-ui.md`](docs/admin-ui.md): components, and styles, for admin pages of your own
+- [`docs/custom-ui.md`](docs/custom-ui.md): build another admin UI, e.g. with a different component library
 - [`docs/layers.md`](docs/layers.md): storage, assets, auth, images, search, and webhooks, and how to write your own
 
 Apps usually keep the schema in `src/cms/config.ts`, and the server setup in `src/cms/server.ts`. Everything is typed by

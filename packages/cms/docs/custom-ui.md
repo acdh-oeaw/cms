@@ -1,0 +1,89 @@
+# An admin UI of your own
+
+The admin UI is built on parts which have no components, so that apps can build another one, e.g. with a different
+component library:
+
+| Import                       | Runs           | For                                                                   |
+| ---------------------------- | -------------- | --------------------------------------------------------------------- |
+| `@acdh-oeaw/cms/admin/pages` | on the server  | the data for each page, and for the navigation                        |
+| `@acdh-oeaw/cms/editor`      | in the browser | the state of the editor, uploads, rich text, and a client for the API |
+
+To only change how the admin UI looks, or to add pages to it, see [admin pages of your own](admin-ui.md).
+
+## Pages
+
+`loadDashboard()`, `loadCollection()`, `loadEntry()`, etc. return the title and the serialisable props of a page, or that
+it does not exist, or redirects:
+
+```ts
+const page = await loadEntry(cms, { collection, id }, session);
+
+if (page.type === "not-found") notFound();
+if (page.type === "redirect") redirect(page.location);
+
+page.title;
+page.props;
+```
+
+Links in the data, and redirects, use the same URLs as the default admin UI, so keep these:
+
+| URL                                            | Function                                 |
+| ---------------------------------------------- | ---------------------------------------- |
+| `/admin`                                       | `loadDashboard()`                        |
+| `/admin/login`                                 | `loadLogin()`                            |
+| `/admin/media`, `/admin/media/[id]`            | `loadMediaLibrary()`, `loadMediaEntry()` |
+| `/admin/collections/[collection]`              | `loadCollection()`                       |
+| `/admin/collections/[collection]/new`          | `loadNewEntry()`                         |
+| `/admin/collections/[collection]/entries/[id]` | `loadEntry()`                            |
+| `/admin/singletons/[singleton]`                | `loadSingleton()`                        |
+
+- In Next.js, write the pages in `app/(admin)/admin/` yourself, instead of using `createAdminLayout()` and
+  `createAdminPage()`. Redirect to `/admin/login` without a session: the page must check it, not only the proxy.
+- In Astro, set `pages: false` in the options of the integration, and add the pages to `src/pages/admin/`. The session is
+  in `Astro.locals.session`.
+
+## Editor
+
+`useEntryEditor()` keeps track of what is edited, validates it, saves and publishes it, and merges changes of others:
+
+```tsx
+"use client";
+
+import type { EditorProps } from "@acdh-oeaw/cms/admin/pages";
+import { useEntryEditor } from "@acdh-oeaw/cms/editor";
+
+import { config } from "./config.ts";
+
+export function Editor(props: EditorProps) {
+	const editor = useEntryEditor({ ...props, config });
+
+	return (
+		<form
+			onSubmit={(event) => {
+				event.preventDefault();
+				void editor.run("save");
+			}}
+		>
+			<input
+				aria-label="Name"
+				value={String(editor.getValue(["name"]) ?? "")}
+				onChange={(event) => {
+					editor.setValue(["name"], event.target.value);
+				}}
+			/>
+			<button>Save draft</button>
+			{editor.status.type === "error" && <p role="alert">{editor.status.message}</p>}
+		</form>
+	);
+}
+```
+
+- Only render it in the browser: with `client:only="react"` in Astro, and `dynamic()` with `ssr: false` in Next.js.
+- Render inputs from `editor.descriptor.fields`, by the `kind` of each field. Translated fields are in
+  `editor.descriptor.translatedFields`, and their values below `["translations", editor.locale]`.
+- Show `editor.issues` once `editor.showIssues` is set.
+- Fields which keep their own state, like rich text editors, need `editor.version`, and the locale, in their `key`.
+- Ask for confirmation before `editor.run("delete")`, or `"discard"`. The hook does not.
+
+For rich text fields, pass `createRichTextExtensions()` to `useEditor()` of `@tiptap/react`, so that only what the field
+allows can be entered. `useMediaUploads()` uploads files, and `createEntryClient()` calls the API without the hook.

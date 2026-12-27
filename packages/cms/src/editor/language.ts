@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-import type { LocaleOptions } from "../../schema/config.ts";
+import type { LocaleOptions } from "../schema/config.ts";
 
 export interface TextLanguage {
 	lang: string;

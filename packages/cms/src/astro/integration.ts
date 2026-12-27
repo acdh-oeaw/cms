@@ -29,6 +29,11 @@ export interface CmsIntegrationOptions {
 	 * it only to call `onRequest` from `@acdh-oeaw/cms/astro/middleware` in the app's own middleware.
 	 */
 	middleware?: boolean;
+	/**
+	 * Whether to add the pages of the admin ui. Disable it to build them with components of your own, which the api, and the
+	 * middleware, still work with.
+	 */
+	pages?: boolean;
 }
 
 export type { Brand, NavigationLink } from "../admin/options.ts";
@@ -36,7 +41,7 @@ export { cacheKeyQueryParams } from "./cache-params.ts";
 
 const packageName = "@acdh-oeaw/cms";
 
-const routes = [
+const pageRoutes = [
 	["/admin", "pages/dashboard.astro"],
 	["/admin/login", "pages/login.astro"],
 	["/admin/media", "pages/media-library.astro"],
@@ -45,6 +50,9 @@ const routes = [
 	["/admin/collections/[collection]/new", "pages/new-entry.astro"],
 	["/admin/collections/[collection]/entries/[id]", "pages/entry.astro"],
 	["/admin/singletons/[singleton]", "pages/singleton.astro"],
+] as const;
+
+const apiRoutes = [
 	["/api/cms/[...path]", "api-route.js"],
 	["/api/webhooks/[...path]", "api-route.js"],
 	["/media/[...path]", "api-route.js"],
@@ -54,14 +62,17 @@ const routes = [
  * What the admin ui imports in the browser. Vite does not scan excluded packages for dependencies, and would otherwise
  * discover them one by one while the admin ui is used - and reload the page, with unsaved changes, every time.
  */
-async function getClientDependencies(): Promise<Array<string>> {
-	const directory = fileURLToPath(new URL("../admin/components", import.meta.url));
-	const files = (await readdir(directory, { recursive: true })).filter((file) =>
-		file.endsWith(".js"),
+async function getClientDependencies(directories: ReadonlyArray<string>): Promise<Array<string>> {
+	const files = await Promise.all(
+		directories.map(async (name) => {
+			const directory = fileURLToPath(new URL(name, import.meta.url));
+
+			return (await readdir(directory, { recursive: true }))
+				.filter((file) => file.endsWith(".js"))
+				.map((file) => path.join(directory, file));
+		}),
 	);
-	const sources = await Promise.all(
-		files.map((file) => readFile(path.join(directory, file), "utf-8")),
-	);
+	const sources = await Promise.all(files.flat().map((file) => readFile(file, "utf-8")));
 
 	const names = sources.flatMap((source) =>
 		Array.from(
@@ -78,13 +89,22 @@ async function getClientDependencies(): Promise<Array<string>> {
 
 /** Adds the admin ui at `/admin`, its api at `/api/cms`, and uploaded files at `/media`. */
 export function cms(options: CmsIntegrationOptions): AstroIntegration {
-	const { brand = { name: "CMS" }, navigation = [], styles = [], middleware = true } = options;
+	const {
+		brand = { name: "CMS" },
+		navigation = [],
+		styles = [],
+		middleware = true,
+		pages = true,
+	} = options;
 
 	return {
 		name: packageName,
 		hooks: {
 			async "astro:config:setup"({ command, config, updateConfig, injectRoute, addMiddleware }) {
-				if (!config.integrations.some((integration) => integration.name === "@astrojs/react")) {
+				if (
+					pages &&
+					!config.integrations.some((integration) => integration.name === "@astrojs/react")
+				) {
 					throw new Error(`${packageName} requires the "@astrojs/react" integration.`);
 				}
 
@@ -107,7 +127,7 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 					["virtual:acdh-cms/styles", styles.map((file) => `import ${resolve(file)};`).join("\n")],
 				]);
 
-				for (const [pattern, file] of routes) {
+				for (const [pattern, file] of pages ? [...pageRoutes, ...apiRoutes] : apiRoutes) {
 					injectRoute({ pattern, entrypoint: new URL(file, import.meta.url), prerender: false });
 				}
 
@@ -132,7 +152,12 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 						/** The package imports virtual modules, which only vite can resolve - so it must neither be prebundled nor external. */
 						optimizeDeps: {
 							exclude: [packageName],
-							include: command === "dev" ? await getClientDependencies() : [],
+							include:
+								command === "dev"
+									? await getClientDependencies(
+											pages ? ["../editor", "../admin/components"] : ["../editor"],
+										)
+									: [],
 						},
 						ssr: { noExternal: [packageName] },
 						server: {

@@ -25,10 +25,9 @@ import {
 	SidebarSection,
 	SidebarTrigger,
 } from "./ui/sidebar.tsx";
-import type { Brand } from "../options.ts";
+import type { Brand, Navigation, NavigationIcon } from "../options.ts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.tsx";
 
-/** Icon names, since props passed from the server must be serialisable. */
 const icons = {
 	dashboard: LayoutDashboard,
 	analytics: ChartColumn,
@@ -36,27 +35,11 @@ const icons = {
 	link: LinkIcon,
 	media: Image,
 	singleton: PanelsTopLeft,
-} satisfies Record<string, LucideIcon>;
+} satisfies Record<NavigationIcon, LucideIcon>;
 
-export interface NavigationItem {
-	href: string;
-	label: string;
-	icon: keyof typeof icons;
-}
-
-export interface NavigationSection {
-	id: string;
-	/** Omitted for the first section, e.g. the dashboard link. */
-	title?: string;
-	items: Array<NavigationItem>;
-}
-
-export interface AdminNavigationProps {
-	brand: Brand;
-	sections: Array<NavigationSection>;
+export interface AdminNavigationProps extends Navigation {
 	/** The `href` of the item for the current page, which may be a parent page of it. */
 	currentRoute: string | null;
-	userName?: string;
 }
 
 function getInitials(name: string): string {

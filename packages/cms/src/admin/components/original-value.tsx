@@ -1,7 +1,7 @@
 import { type ComponentType, type ReactNode, memo, use } from "react";
 
 import { FormContext } from "./field-control.tsx";
-import { getTextLanguage } from "./language.ts";
+import { getTextLanguage } from "../../editor/language.ts";
 import { RichText } from "../../components/rich-text.tsx";
 import type { LocaleOptions } from "../../schema/config.ts";
 import type {

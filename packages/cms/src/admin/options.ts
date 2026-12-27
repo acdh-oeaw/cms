@@ -1,5 +1,3 @@
-import type { NavigationItem } from "./components/admin-navigation.tsx";
-
 /** How the admin ui looks, independent of the framework. */
 
 export interface Brand {
@@ -15,5 +13,28 @@ export interface Brand {
 export interface NavigationLink {
 	href: string;
 	label: string;
-	icon?: NavigationItem["icon"];
+	icon?: NavigationIcon;
+}
+
+/** Names, since props passed from the server must be serialisable. */
+export type NavigationIcon =
+	"analytics" | "collection" | "dashboard" | "link" | "media" | "singleton";
+
+export interface NavigationItem {
+	href: string;
+	label: string;
+	icon: NavigationIcon;
+}
+
+export interface NavigationSection {
+	id: string;
+	/** Omitted for the first section, e.g. the dashboard link. */
+	title?: string;
+	items: Array<NavigationItem>;
+}
+
+export interface Navigation {
+	brand: Brand;
+	sections: Array<NavigationSection>;
+	userName?: string;
 }

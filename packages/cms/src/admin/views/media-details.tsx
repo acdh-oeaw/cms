@@ -7,19 +7,7 @@ import { Card } from "../components/ui/card.tsx";
 import { Heading } from "../components/ui/heading.tsx";
 import { Text } from "../components/ui/text.tsx";
 import { UsageList } from "../components/usage-list.tsx";
-import type { UsageSummary } from "../../summaries.ts";
-
-export interface MediaDetailsProps {
-	contentType: string;
-	/** Of the file as uploaded. */
-	fileUrl: string;
-	/** Only for images. */
-	imageUrl?: string;
-	/** Of the image in pixels, if known, to reserve space for it while it loads. */
-	width?: number;
-	height?: number;
-	usages: ReadonlyArray<UsageSummary>;
-}
+import type { MediaDetailsProps } from "../page-props.ts";
 
 /** Shown above the editor for a media entry. */
 export function MediaDetails(props: MediaDetailsProps): ReactNode {

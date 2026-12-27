@@ -105,6 +105,7 @@ they are sent, instead of streaming them, see [astro#18499](https://github.com/w
 - `middleware: false` leaves out the middleware, for apps which call `onRequest` from
   `@acdh-oeaw/cms/astro/middleware` in their own, e.g. to skip it for health checks. Without it, the pages of the admin
   UI do not work. The API guards itself.
+- `pages: false` leaves out the pages of the admin UI, to build [one of your own](custom-ui.md).
 
 To use a font which is configured with `fonts` in `astro.config.ts`, render it in the `head` component, and set
 `--cms-font-sans` in a stylesheet:

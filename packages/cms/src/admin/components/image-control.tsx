@@ -6,7 +6,7 @@ import { getContentTypeLabel, isImage } from "../../media/content-types.ts";
 import { tv } from "./ui/class-names.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { MediaUploader } from "./media-uploader.tsx";
-import type { Option } from "./options.ts";
+import type { Option } from "../../editor/options.ts";
 import { Button } from "./ui/button.tsx";
 import {
 	Modal,

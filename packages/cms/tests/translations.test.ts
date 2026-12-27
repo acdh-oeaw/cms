@@ -3,7 +3,7 @@ import { describe, expect, expectTypeOf, test } from "bun:test";
 import * as v from "valibot";
 
 import { getCmsFixture } from "./translations-fixture.ts";
-import { getIn } from "../src/admin/components/data.ts";
+import { getIn } from "../src/editor/form.ts";
 import { loadCollection } from "../src/admin/pages.ts";
 import { listEntrySummaries } from "../src/summaries.ts";
 import { getImageData } from "../src/media/entry.ts";

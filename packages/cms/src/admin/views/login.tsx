@@ -10,17 +10,9 @@ import {
 	CardTitle,
 } from "../components/ui/card.tsx";
 import { Note } from "../components/ui/note.tsx";
-import type { Brand } from "../options.ts";
+import type { LoginProps } from "../page-props.ts";
 
-export interface LoginViewProps {
-	brand: Brand;
-	/** Where to start signing in. */
-	href: string;
-	providerLabel: string;
-	error?: string;
-}
-
-export function LoginView(props: LoginViewProps): ReactNode {
+export function LoginView(props: LoginProps): ReactNode {
 	const { brand, href, providerLabel, error } = props;
 
 	return (
