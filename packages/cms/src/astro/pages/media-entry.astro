@@ -1,6 +1,7 @@
 ---
 import { cms } from "virtual:acdh-cms/server";
 
+import { getPageTitle } from "../../admin/messages.ts";
 import { loadMediaEntry } from "../../admin/pages.ts";
 import { MediaDetails } from "../../admin/views/media-details.tsx";
 import AdminLayout from "../components/admin-layout.astro";
@@ -13,7 +14,8 @@ if (result.type !== "ok") {
 	return toResponse(result);
 }
 
-const { title, props } = result;
+const { props } = result;
+const title = getPageTitle(result.title);
 ---
 
 <AdminLayout title={title}>

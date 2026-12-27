@@ -29,12 +29,15 @@ test("setIn updates immutably, and omits undefined values", () => {
 
 test("nested issues include descendants, but not siblings with a common prefix", () => {
 	const issues = groupIssues([
-		{ path: "content.content.0", message: "a" },
-		{ path: "content", message: "b" },
-		{ path: "contentType", message: "c" },
+		{ path: "content.content.0", reason: { code: "custom", message: "a" } },
+		{ path: "content", reason: { code: "custom", message: "b" } },
+		{ path: "contentType", reason: { code: "custom", message: "c" } },
 	]);
 
-	expect(getNestedIssues(issues, "content")).toEqual(["a", "b"]);
+	expect(getNestedIssues(issues, "content")).toEqual([
+		{ code: "custom", message: "a" },
+		{ code: "custom", message: "b" },
+	]);
 });
 
 test("moveItem moves to an insertion point, i.e. before the item at that index", () => {

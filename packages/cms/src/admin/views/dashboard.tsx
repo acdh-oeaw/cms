@@ -7,6 +7,7 @@ import { Badge } from "../components/ui/badge.tsx";
 import { buttonStyles } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
 import { Heading } from "../components/ui/heading.tsx";
+import { formatDateTime, navigationSections } from "../messages.ts";
 import type { DashboardProps } from "../page-props.ts";
 
 export function DashboardView(props: DashboardProps): ReactNode {
@@ -103,14 +104,18 @@ export function DashboardView(props: DashboardProps): ReactNode {
 													{link.label}
 												</span>
 												{link.review != null && (
-													<span className="cms:truncate cms:text-sm/6 cms:text-muted-fg">
-														{`Review requested by ${link.review.requestedBy}, ${link.review.requestedAt}`}
+													/** In the time zone of the server, which the browser may not be in when hydrating. */
+													<span
+														className="cms:truncate cms:text-sm/6 cms:text-muted-fg"
+														suppressHydrationWarning={true}
+													>
+														{`Review requested by ${link.review.requestedBy}, ${formatDateTime(link.review.requestedAt)}`}
 													</span>
 												)}
 											</span>
 											<span className="cms:flex cms:shrink-0 cms:items-center cms:gap-2">
 												{link.review != null && <Badge intent="info">Ready for review</Badge>}
-												<Badge intent="secondary">{link.section}</Badge>
+												<Badge intent="secondary">{link.section ?? navigationSections.site}</Badge>
 												<ChevronRight aria-hidden="true" className="cms:size-4 cms:text-muted-fg" />
 											</span>
 										</a>

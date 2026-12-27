@@ -1,5 +1,7 @@
 import * as v from "valibot";
 
+import { createMessage } from "./messages.ts";
+
 /**
  * Describes one field of a collection, singleton, or block. Validation is delegated to the valibot `schema`; everything
  * else is read by the admin ui to render a form widget, which is selected by `kind`.
@@ -84,7 +86,10 @@ export const EntryIdSchema = v.pipe(
 	v.string(),
 	v.regex(
 		/^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-		"Must only contain lowercase letters, digits, and single hyphens.",
+		createMessage(
+			{ code: "slug" },
+			"Must only contain lowercase letters, digits, and single hyphens.",
+		),
 	),
 );
 
@@ -302,7 +307,10 @@ export function multiSelect<const TValue extends string>(params: {
 		options,
 		schema: v.pipe(
 			v.array(v.picklist(options.map((option) => option.value))),
-			v.check((values) => new Set(values).size === values.length, "Must not contain duplicates."),
+			v.check(
+				(values) => new Set(values).size === values.length,
+				createMessage({ code: "duplicates" }, "Must not contain duplicates."),
+			),
 		),
 		defaultValue: () => [],
 	};

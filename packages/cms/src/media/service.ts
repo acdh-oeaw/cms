@@ -12,6 +12,7 @@ import { type EntryUsage, findUsages } from "../usages.ts";
 import { type WriteError, type WriteResult, createWriter } from "../writer.ts";
 
 export class MediaUploadError extends TaggedError("MediaUploadError")<{
+	readonly code: "file-too-large" | "unsupported-file-type" | "upload-expired" | "upload-failed";
 	readonly message: string;
 }> {}
 
@@ -138,13 +139,19 @@ export function createMediaService(params: {
 		async createUpload({ filename, contentType, size }) {
 			if (!isMediaContentType(contentType)) {
 				return Result.err(
-					new MediaUploadError({ message: `Files of type "${contentType}" cannot be uploaded.` }),
+					new MediaUploadError({
+						code: "unsupported-file-type",
+						message: `Files of type "${contentType}" cannot be uploaded.`,
+					}),
 				);
 			}
 
 			if (!Number.isInteger(size) || size <= 0 || size > maxSize) {
 				return Result.err(
-					new MediaUploadError({ message: `Files must be smaller than ${formatSize(maxSize)}.` }),
+					new MediaUploadError({
+						code: "file-too-large",
+						message: `Files must be smaller than ${formatSize(maxSize)}.`,
+					}),
 				);
 			}
 
@@ -165,13 +172,19 @@ export function createMediaService(params: {
 
 			if (upload == null) {
 				return Result.err(
-					new MediaUploadError({ message: "The upload has expired. Please try again." }),
+					new MediaUploadError({
+						code: "upload-expired",
+						message: "The upload has expired. Please try again.",
+					}),
 				);
 			}
 
 			if (content.byteLength !== upload.size) {
 				return Result.err(
-					new MediaUploadError({ message: "The file does not match the announced upload." }),
+					new MediaUploadError({
+						code: "upload-failed",
+						message: "The file does not match the announced upload.",
+					}),
 				);
 			}
 
@@ -193,14 +206,19 @@ export function createMediaService(params: {
 				!isMediaContentType(contentType) ||
 				key !== target.createKey(id, key.slice(key.lastIndexOf("/") + 1))
 			) {
-				return Result.err(new MediaUploadError({ message: "The upload is invalid." }));
+				return Result.err(
+					new MediaUploadError({ code: "upload-failed", message: "The upload is invalid." }),
+				);
 			}
 
 			const stat = await target.stat(key);
 
 			if (stat == null) {
 				return Result.err(
-					new MediaUploadError({ message: "The file was not uploaded. Please try again." }),
+					new MediaUploadError({
+						code: "upload-failed",
+						message: "The file was not uploaded. Please try again.",
+					}),
 				);
 			}
 
@@ -209,7 +227,10 @@ export function createMediaService(params: {
 				await target.delete(key);
 
 				return Result.err(
-					new MediaUploadError({ message: `Files must be smaller than ${formatSize(maxSize)}.` }),
+					new MediaUploadError({
+						code: "file-too-large",
+						message: `Files must be smaller than ${formatSize(maxSize)}.`,
+					}),
 				);
 			}
 

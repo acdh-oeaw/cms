@@ -5,12 +5,18 @@ import type { Brand } from "./options.ts";
 
 /** What the pages of the admin ui show, independent of the components which do so. Everything is serialisable. */
 
+/** What to call a page. The labels are from the config, or, for media, the file name. */
+export type PageTitle =
+	{ page: "content" | "new-entry"; label: string } | { page: "dashboard" | "login" | "media" };
+
+export type SignInError = "denied" | "failed" | "forbidden";
+
 export interface LoginProps {
 	brand: Brand;
 	/** Where to start signing in. */
 	href: string;
 	providerLabel: string;
-	error?: string;
+	error?: SignInError;
 }
 
 export interface DashboardProps {
@@ -19,8 +25,9 @@ export interface DashboardProps {
 	drafts: ReadonlyArray<{
 		href: string;
 		label: string;
-		section: string;
-		/** Set when the draft is ready for review. */
+		/** The label of the collection. `undefined` for singletons. */
+		section?: string;
+		/** Set when the draft is ready for review. With an iso date-time. */
 		review?: { requestedBy: string; requestedAt: string };
 	}>;
 }
@@ -37,7 +44,6 @@ export interface CollectionProps {
 export type EditorProps = Omit<EntryEditorOptions, "config">;
 
 export interface MediaLibraryProps {
-	description: string;
 	media: ReadonlyArray<ReferenceOption>;
 }
 

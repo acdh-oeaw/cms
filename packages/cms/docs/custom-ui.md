@@ -54,6 +54,11 @@ import { useEntryEditor } from "@acdh-oeaw/cms/editor";
 
 import { config } from "./config.ts";
 
+const messages: Record<string, string> = {
+	"invalid-fields": "Bitte korrigieren Sie die markierten Felder.",
+	unknown: "Der Entwurf konnte nicht gespeichert werden.",
+};
+
 export function Editor(props: EditorProps) {
 	const editor = useEntryEditor({ ...props, config });
 
@@ -72,7 +77,9 @@ export function Editor(props: EditorProps) {
 				}}
 			/>
 			<button>Save draft</button>
-			{editor.status.type === "error" && <p role="alert">{editor.status.message}</p>}
+			{editor.status.type === "error" && (
+				<p role="alert">{messages[editor.status.error.code] ?? messages.unknown}</p>
+			)}
 		</form>
 	);
 }
@@ -87,3 +94,19 @@ export function Editor(props: EditorProps) {
 
 For rich text fields, pass `createRichTextExtensions()` to `useEditor()` of `@tiptap/react`, so that only what the field
 allows can be entered. `useMediaUploads()` uploads files, and `createEntryClient()` calls the API without the hook.
+
+## Texts
+
+None of these return texts to show, so that the admin UI can be in any language. Instead, they return codes, with values,
+and TypeScript knows all of them:
+
+| Code                                        | For example                                                  |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `page.title`                                | `{ page: "new-entry", label: "News" }`                       |
+| `page` of an item in the navigation         | `"media"`, instead of a `label`                              |
+| `editor.status`                             | `{ type: "done", result: { action: "publish", at } }`        |
+| `editor.issues`, and `editor.idIssues`      | `{ code: "max-length", max: 300 }`                           |
+| `error` of the editor, uploads, and the API | `{ code: "file-too-large", maxSize: 20971520, status: 422 }` |
+
+Labels, descriptions, and the messages of validations in the config are shown as they are. Issues with these messages have
+the code `custom`. Validations without a message, e.g. `v.minLength(1)`, have a code of their own.

@@ -1,4 +1,5 @@
 import { handleCallback, login, logout } from "./auth/api.ts";
+import { createErrorResponse } from "./api-errors.ts";
 import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { createEntryHandlers, getEntryUsages } from "./entry-api.ts";
@@ -190,7 +191,7 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 		const session = await cms.getAuth().getSession(context.cookies);
 
 		if (session == null) {
-			return Response.json({ message: "Not signed in." }, { status: 401 });
+			return createErrorResponse({ code: "not-signed-in" }, { status: 401 });
 		}
 
 		return handleRateLimits(async () => dispatch(protectedRoutes, context, session), {

@@ -19,7 +19,7 @@ export function getNavigation(
 		{
 			id: "home",
 			items: [
-				{ href: "/admin", label: "Dashboard", icon: "dashboard" },
+				{ href: "/admin", page: "dashboard", icon: "dashboard" },
 				...links.map((link) => {
 					return { href: link.href, label: link.label, icon: link.icon ?? ("link" as const) };
 				}),
@@ -27,7 +27,6 @@ export function getNavigation(
 		},
 		{
 			id: "content",
-			title: "Content",
 			items: Object.entries(cms.config.collections)
 				.filter(([name]) => name !== mediaCollectionName)
 				.map(([name, collection]) => {
@@ -40,15 +39,13 @@ export function getNavigation(
 		},
 		{
 			id: "media",
-			title: "Assets",
-			items: [{ href: "/admin/media", label: "Media library", icon: "media" }],
+			items: [{ href: "/admin/media", page: "media", icon: "media" }],
 		},
 	];
 
 	if (singletons.length > 0) {
 		sections.push({
 			id: "site",
-			title: "Site",
 			items: singletons.map(([name, singleton]) => {
 				return { href: `/admin/singletons/${name}`, label: singleton.label, icon: "singleton" };
 			}),

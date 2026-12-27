@@ -209,7 +209,10 @@ describe("saving drafts", () => {
 		const second = await save({ translations: de("Neuer") });
 
 		expect(second.isErr() && second.error._tag).toBe("EntryConflictError");
-		expect(second.isErr() && second.error.message).toContain("“Title” (Deutsch)");
+		expect(second.isErr() && second.error).toMatchObject({
+			code: "merge-conflict",
+			fields: [{ label: "Title", locale: "de" }],
+		});
 		expect((await drafts.load(target)).draft?.revision).toBe(first.revision);
 	});
 
@@ -218,7 +221,7 @@ describe("saving drafts", () => {
 		await save({ translations: en("New") });
 		const result = await publish({ translations: de("Neu") });
 
-		expect(result.isErr() && result.error.message).toContain("Save a draft");
+		expect(result.isErr() && result.error).toMatchObject({ code: "publish-conflict" });
 		expect((await drafts.load(target)).published.data).toEqual(base);
 	});
 });

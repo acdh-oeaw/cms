@@ -10,6 +10,7 @@ import {
 	CardTitle,
 } from "../components/ui/card.tsx";
 import { Note } from "../components/ui/note.tsx";
+import { signInErrors } from "../messages.ts";
 import type { LoginProps } from "../page-props.ts";
 
 export function LoginView(props: LoginProps): ReactNode {
@@ -25,7 +26,7 @@ export function LoginView(props: LoginProps): ReactNode {
 			<CardContent className="cms:flex cms:flex-col cms:gap-4">
 				{error != null && (
 					<Note intent="danger" role="alert">
-						{error}
+						{signInErrors[error]}
 					</Note>
 				)}
 				<a href={href} className={buttonStyles({ className: "cms:w-full" })}>

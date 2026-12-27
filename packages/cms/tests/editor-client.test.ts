@@ -25,12 +25,15 @@ test("sends changes to the url of the entry", async () => {
 test("returns errors of the api, also without a json body", async () => {
 	const client = createEntryClient({ kind: "singleton", singleton: "home" });
 
-	fetchSpy.mockResolvedValueOnce(Response.json({ message: "Conflict." }, { status: 409 }));
+	fetchSpy.mockResolvedValueOnce(Response.json({ code: "entry-changed" }, { status: 409 }));
 	expect(await client.discardDraft({ revision: "a" })).toEqual({
 		ok: false,
-		error: { status: 409, message: "Conflict." },
+		error: { code: "entry-changed", status: 409 },
 	});
 
 	fetchSpy.mockResolvedValueOnce(new Response("Bad gateway", { status: 502 }));
-	expect(await client.remove({ revision: "a" })).toEqual({ ok: false, error: { status: 502 } });
+	expect(await client.remove({ revision: "a" })).toEqual({
+		ok: false,
+		error: { code: "unknown", status: 502 },
+	});
 });

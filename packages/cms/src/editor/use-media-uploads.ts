@@ -6,7 +6,7 @@ import {
 	isImage,
 	mediaContentTypes,
 } from "../media/content-types.ts";
-import { uploadMedia } from "./client.ts";
+import { type ApiError, uploadMedia } from "./client.ts";
 import type { Option } from "./options.ts";
 
 const contentTypes = Object.keys(mediaContentTypes) as Array<MediaContentType>;
@@ -23,11 +23,12 @@ export const fileTypes: ReadonlyArray<string> = [
 		.map((contentType) => `.${mediaContentTypes[contentType]}`),
 ];
 
-export interface MediaUpload {
-	name: string;
-	status: "done" | "error" | "uploading";
-	message?: string;
-}
+/** `network` without a connection. */
+export type MediaUploadError = ApiError | { code: "network" } | { code: "unsupported-file-type" };
+
+export type MediaUpload = { name: string } & (
+	{ status: "done" } | { status: "error"; error: MediaUploadError } | { status: "uploading" }
+);
 
 /** Uploads files to the media library, and keeps track of their status. */
 export function useMediaUploads(params: {
@@ -64,7 +65,7 @@ export function useMediaUploads(params: {
 				return {
 					name: file.name,
 					status: "error" as const,
-					message: "This file type is not supported.",
+					error: { code: "unsupported-file-type" as const },
 				};
 			}),
 		]);
@@ -73,20 +74,22 @@ export function useMediaUploads(params: {
 
 		/** One after another, since every upload is a commit when files are stored in the repository. */
 		for (const [index, { file, contentType }] of accepted.entries()) {
-			try {
-				// oxlint-disable-next-line no-await-in-loop
-				const option = await uploadMedia(file, contentType);
-				onUploaded?.(option);
-				setUploads((current) =>
-					current.map((item, i) => (i === index ? { ...item, status: "done" } : item)),
-				);
-			} catch (error) {
+			// oxlint-disable-next-line no-await-in-loop
+			const result = await uploadMedia(file, contentType).catch(() => {
+				return { ok: false as const, error: { code: "network" as const } };
+			});
+
+			const upload: MediaUpload = result.ok
+				? { name: file.name, status: "done" }
+				: { name: file.name, status: "error", error: result.error };
+
+			if (result.ok) {
+				onUploaded?.(result.data);
+			} else {
 				failed = true;
-				const message = (error as { message?: string }).message ?? "The upload failed.";
-				setUploads((current) =>
-					current.map((item, i) => (i === index ? { ...item, status: "error", message } : item)),
-				);
 			}
+
+			setUploads((current) => current.map((item, i) => (i === index ? upload : item)));
 		}
 
 		if (onUploaded == null && !failed && accepted.length > 0) {

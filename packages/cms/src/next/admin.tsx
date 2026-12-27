@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation.js";
 import { type ComponentType, type ReactNode, Suspense } from "react";
 
 import "../admin/styles/admin.css";
+import { getFileCount, getPageTitle } from "../admin/messages.ts";
 import { getNavigation } from "../admin/navigation.ts";
 import type { Brand, NavigationLink } from "../admin/options.ts";
 import {
@@ -128,10 +129,12 @@ export function createAdminPage(
 			redirect(page.location);
 		}
 
+		const title = getPageTitle(page.title);
+
 		return (
 			<>
-				<title>{`${page.title} | ${brand.name}`}</title>
-				{view(page.props, page.title)}
+				<title>{`${title} | ${brand.name}`}</title>
+				{view(page.props, title)}
 			</>
 		);
 	}
@@ -152,7 +155,7 @@ export function createAdminPage(
 			return name == null
 				? render(loadMediaLibrary(cms), (props, title) => (
 						<>
-							<PageHeader title={title} description={props.description} />
+							<PageHeader title={title} description={getFileCount(props.media.length)} />
 							<MediaUploader />
 							<MediaGrid media={props.media} />
 						</>

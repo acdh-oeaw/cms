@@ -20,6 +20,7 @@ import {
 	translationsKey,
 	withLocales,
 } from "./fields.ts";
+import { createMessage } from "./messages.ts";
 import { type RichTextField, getCustomNodes } from "./rich-text.ts";
 import { mediaCollectionName } from "../media/collection.ts";
 import { findMissingBlockTranslations } from "./translate-blocks.ts";
@@ -131,7 +132,7 @@ function createEntrySchema(storedFields: Fields): v.GenericSchema {
 				let input: unknown = dataset.value;
 
 				addIssue({
-					message: "This section is not translated yet.",
+					message: createMessage({ code: "not-translated" }, "This section is not translated yet."),
 					path: path.map((key) => {
 						const item = { type: "unknown", origin: "value", input, key, value: undefined };
 						input = (input as Record<string, unknown> | undefined)?.[key];

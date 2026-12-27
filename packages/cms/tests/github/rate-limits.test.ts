@@ -202,7 +202,7 @@ describe("rate limits", () => {
 		expect(response.status).toBe(503);
 		expect(response.headers.get("retry-after")).toBe("91");
 		expect(await response.json()).toEqual({
-			message: "The content storage is limiting requests right now.",
+			code: "rate-limited",
 			retryAt: "2026-10-09T12:01:30.500Z",
 		});
 	});

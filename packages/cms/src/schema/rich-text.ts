@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { createMessage } from "./messages.ts";
 import { type Block, EntryIdSchema, type Field, type FieldParams, refine } from "./fields.ts";
 
 /**
@@ -289,7 +290,7 @@ function createRichTextSchema(params: {
 		v.trim(),
 		v.check(
 			(href) => isAllowedLink(linkCollections, href),
-			"Must be an http(s), mailto, tel, or relative url.",
+			createMessage({ code: "link" }, "Must be an http(s), mailto, tel, or relative url."),
 		),
 	);
 

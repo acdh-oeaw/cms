@@ -48,6 +48,7 @@ import {
 	type EntryEditorOptions,
 	useEntryEditor,
 } from "../../editor/use-entry-editor.ts";
+import { getErrorMessage, getIssueMessage, getResultMessage } from "../messages.ts";
 import { mediaCollectionName } from "../../media/collection.ts";
 import { hasTranslations } from "../../schema/fields.ts";
 import { isTranslatable } from "../../schema/translations.ts";
@@ -73,7 +74,6 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const {
 		descriptor,
 		id,
-		title,
 		status,
 		isBusy,
 		isDirty,
@@ -94,6 +94,8 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		siteUrl,
 		previewUrl,
 	} = editor;
+
+	const title = editor.title ?? `New ${descriptor.label.toLowerCase()} entry`;
 
 	const [confirm, setConfirm] = useState<
 		"copy-field" | "delete" | "discard" | "publish-locale" | "remove-translation" | null
@@ -242,7 +244,9 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									{hasDraft && isReviewRequested && <Badge intent="info">Ready for review</Badge>}
 									<span aria-live="polite" className="cms:text-muted-fg">
 										{status.type === "busy" && busyLabels[status.action]}
-										{status.type === "done" && !isDirty && status.message}
+										{status.type === "done" &&
+											!isDirty &&
+											getResultMessage(status.result, config.locales)}
 										{status.type !== "busy" && isDirty && "Unsaved changes"}
 									</span>
 								</div>
@@ -407,7 +411,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 
 						{status.type === "error" && (
 							<Note intent="danger" role="alert">
-								{status.message}
+								{getErrorMessage(status.error, config.locales)}
 							</Note>
 						)}
 
@@ -432,7 +436,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 											<FieldError>
 												{id === ""
 													? "Enter an id."
-													: editor.idIssues.map((issue) => issue.message).join(" ")}
+													: editor.idIssues.map((issue) => getIssueMessage(issue.reason)).join(" ")}
 											</FieldError>
 										</TextField>
 									)}

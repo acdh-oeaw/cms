@@ -14,6 +14,8 @@ import type {
 	LoginProps,
 	MediaEntryProps,
 	MediaLibraryProps,
+	PageTitle,
+	SignInError,
 } from "./page-props.ts";
 import {
 	getCollection,
@@ -33,16 +35,11 @@ import {
 
 export type PageResult<TProps> =
 	| { type: "not-found" }
-	| { type: "ok"; title: string; props: TProps }
+	| { type: "ok"; title: PageTitle; props: TProps }
 	| { type: "redirect"; location: string };
 
 type NotFound = Extract<PageResult<never>, { type: "not-found" }>;
 type Redirect = Extract<PageResult<never>, { type: "redirect" }>;
-
-/** On the server, since the browser may be in another time zone, and render something else when hydrating. */
-function formatDate(value: string): string {
-	return new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-}
 
 const notFound: NotFound = { type: "not-found" };
 
@@ -50,11 +47,7 @@ function redirect(location: string): Redirect {
 	return { type: "redirect", location };
 }
 
-const signInErrors: Readonly<Record<string, string>> = {
-	denied: "Sign-in was cancelled.",
-	failed: "Sign-in failed. Please try again.",
-	forbidden: "Your account is not allowed to edit content. Ask a maintainer for access.",
-};
+const signInErrors: ReadonlySet<string> = new Set<SignInError>(["denied", "failed", "forbidden"]);
 
 export function loadLogin(
 	cms: Cms,
@@ -72,12 +65,12 @@ export function loadLogin(
 
 	return {
 		type: "ok",
-		title: "Sign in",
+		title: { page: "login" },
 		props: {
 			brand,
 			href: `/api/cms/auth/login?returnTo=${encodeURIComponent(returnTo)}`,
 			providerLabel: cms.getAuth().provider.label,
-			error: Object.hasOwn(signInErrors, error) ? signInErrors[error] : undefined,
+			error: signInErrors.has(error) ? (error as SignInError) : undefined,
 		},
 	};
 }
@@ -116,7 +109,7 @@ export async function loadDashboard(cms: Cms): Promise<PageResult<DashboardProps
 					return {
 						href: `/admin/singletons/${draft.target.singleton}`,
 						label: getSingleton(cms, draft.target.singleton)?.label ?? draft.target.singleton,
-						section: "Site",
+						section: undefined,
 						reviewRequest,
 					};
 				}
@@ -140,7 +133,7 @@ export async function loadDashboard(cms: Cms): Promise<PageResult<DashboardProps
 
 	return {
 		type: "ok",
-		title: "Dashboard",
+		title: { page: "dashboard" },
 		props: {
 			collections,
 			singletons,
@@ -151,7 +144,7 @@ export async function loadDashboard(cms: Cms): Promise<PageResult<DashboardProps
 						reviewRequest != null
 							? {
 									requestedBy: reviewRequest.requestedBy.name,
-									requestedAt: formatDate(reviewRequest.requestedAt),
+									requestedAt: reviewRequest.requestedAt,
 								}
 							: undefined,
 				};
@@ -196,7 +189,7 @@ export async function loadCollection(
 
 	return {
 		type: "ok",
-		title: collection.label,
+		title: { page: "content", label: collection.label },
 		props: {
 			name,
 			label: collection.label,
@@ -229,7 +222,7 @@ export async function loadNewEntry(
 
 	return {
 		type: "ok",
-		title: `New ${collection.label}`,
+		title: { page: "new-entry", label: collection.label },
 		props: {
 			target: { kind: "collection", collection: name },
 			revision,
@@ -269,7 +262,7 @@ export async function loadEntry(
 
 	return {
 		type: "ok",
-		title: collection.label,
+		title: { page: "content", label: collection.label },
 		props: {
 			target,
 			revision: draft?.revision ?? published.revision,
@@ -304,7 +297,7 @@ export async function loadSingleton(
 
 	return {
 		type: "ok",
-		title: singleton.label,
+		title: { page: "content", label: singleton.label },
 		props: {
 			target,
 			revision: draft?.revision ?? published.revision,
@@ -324,9 +317,8 @@ export async function loadMediaLibrary(cms: Cms): Promise<PageResult<MediaLibrar
 
 	return {
 		type: "ok",
-		title: "Media library",
+		title: { page: "media" },
 		props: {
-			description: `${String(media.length)} ${media.length === 1 ? "file" : "files"}`,
 			media,
 		},
 	};
@@ -353,7 +345,7 @@ export async function loadMediaEntry(
 
 	return {
 		type: "ok",
-		title: data.filename,
+		title: { page: "content", label: data.filename },
 		props: {
 			details: {
 				contentType: data.contentType,
