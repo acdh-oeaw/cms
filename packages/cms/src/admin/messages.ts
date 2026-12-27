@@ -3,7 +3,7 @@ import type { IssueReason } from "../schema/messages.ts";
 import type { EntryEditorError, EntryEditorResult } from "../editor/entry-editor.ts";
 import type { MediaUploadError } from "../editor/media-uploads.ts";
 import type { NavigationItem, NavigationSection } from "./options.ts";
-import type { PageTitle, SignInError } from "./page-props.ts";
+import type { PageTitle, ReviewSummary, SignInError } from "./page-props.ts";
 
 /** The admin ui is in English. Everything it is built on returns codes, which are described here. */
 
@@ -114,7 +114,7 @@ export function getErrorMessage(
 		}
 
 		case "forbidden": {
-			return "Only editors can publish, or delete published entries.";
+			return "Only editors can publish, decide on reviews, or delete published entries.";
 		}
 
 		case "invalid-entry":
@@ -150,6 +150,10 @@ export function getErrorMessage(
 
 		case "no-draft": {
 			return "There is no draft of this entry. Save a draft first.";
+		}
+
+		case "no-review": {
+			return "The review request was withdrawn in the meantime. Reload to see the latest version.";
 		}
 
 		case "not-found": {
@@ -195,6 +199,14 @@ export function getResultMessage(result: EntryEditorResult, locales: Locales): s
 	const time = formatTime(result.at);
 
 	switch (result.action) {
+		case "approve": {
+			return `Approved at ${time}`;
+		}
+
+		case "request-changes": {
+			return `Changes requested at ${time}`;
+		}
+
 		case "publish": {
 			return `Published at ${time}`;
 		}
@@ -237,6 +249,31 @@ export function getPageTitle(title: PageTitle): string {
 
 		case "new-entry": {
 			return `New ${title.label}`;
+		}
+	}
+}
+
+export const reviewLabels: Readonly<Record<ReviewSummary["status"], string>> = {
+	approved: "Approved",
+	"changes-requested": "Changes requested",
+	requested: "Ready for review",
+};
+
+/** Who did what last, and when. */
+export function getReviewDescription(review: ReviewSummary): string {
+	const { status, requestedBy, requestedAt, decidedBy = "", decidedAt = "" } = review;
+
+	switch (status) {
+		case "approved": {
+			return `Approved by ${decidedBy}, ${formatDateTime(decidedAt)}`;
+		}
+
+		case "changes-requested": {
+			return `Changes requested by ${decidedBy}, ${formatDateTime(decidedAt)}`;
+		}
+
+		case "requested": {
+			return `Review requested by ${requestedBy}, ${formatDateTime(requestedAt)}`;
 		}
 	}
 }

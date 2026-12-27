@@ -1,9 +1,11 @@
 import {
+	Check,
 	ChevronLeft,
 	EllipsisVertical,
 	ExternalLink,
 	Globe,
 	Eye,
+	MessageSquareReply,
 	MessageSquareX,
 	Trash2,
 	Undo2,
@@ -31,6 +33,7 @@ import {
 import { FieldLabel } from "./field-label.tsx";
 import { LanguageMenu } from "./language-menu.tsx";
 import { MissingTranslation } from "./missing-translation.tsx";
+import { ReviewBadge } from "./review-badge.tsx";
 import { Badge, type BadgeProps } from "./ui/badge.tsx";
 import { Button, buttonStyles } from "./ui/button.tsx";
 import { Card, CardContent } from "./ui/card.tsx";
@@ -50,11 +53,18 @@ import {
 } from "./ui/modal.tsx";
 import { Note } from "./ui/note.tsx";
 import { TextField } from "./ui/text-field.tsx";
+import { Textarea } from "./ui/textarea.tsx";
 import { Text } from "./ui/text.tsx";
 import type { Path } from "../../editor/form.ts";
 import type { EntryAction, EntryEditorOptions } from "../../editor/entry-editor.ts";
 import { useEntryEditor } from "../../react/use-entry-editor.ts";
-import { getErrorMessage, getIssueMessage, getResultMessage } from "../messages.ts";
+import {
+	getErrorMessage,
+	getIssueMessage,
+	getResultMessage,
+	getReviewDescription,
+} from "../messages.ts";
+import { maxReviewNoteLength } from "../../review-note.ts";
 import { mediaCollectionName } from "../../media/collection.ts";
 import { hasTranslations } from "../../schema/fields.ts";
 import { isTranslatable } from "../../schema/translations.ts";
@@ -62,10 +72,12 @@ import { isTranslatable } from "../../schema/translations.ts";
 export type EntryEditorProps = EntryEditorOptions;
 
 const busyLabels: Record<EntryAction, string> = {
+	approve: "Approving…",
 	delete: "Deleting…",
 	discard: "Discarding draft…",
 	publish: "Publishing…",
 	"publish-locale": "Publishing…",
+	"request-changes": "Requesting changes…",
 	review: "Requesting review…",
 	save: "Saving draft…",
 	"withdraw-review": "Withdrawing review request…",
@@ -86,7 +98,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		isNew,
 		hasDraft,
 		isPublished,
-		isReviewRequested,
+		review,
 		canPublish,
 		canDelete,
 		canPublishLocale,
@@ -106,6 +118,10 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const [confirm, setConfirm] = useState<
 		"copy-field" | "delete" | "discard" | "publish-locale" | "remove-translation" | null
 	>(null);
+	const [isRequestingChanges, setIsRequestingChanges] = useState(false);
+	const [note, setNote] = useState("");
+	/** Contributors, who cannot publish. Again after making the changes which were requested. */
+	const canRequestReview = !canPublish && (review == null || review.status === "changes-requested");
 	const [copy, setCopy] = useState<{ path: Path; source: Path; label: string; from: string }>();
 
 	/**
@@ -261,7 +277,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									<Heading className="cms:truncate">{title}</Heading>
 									<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2 cms:text-sm/6">
 										<Badge intent={state.intent}>{state.label}</Badge>
-										{hasDraft && isReviewRequested && <Badge intent="info">Ready for review</Badge>}
+										{hasDraft && review != null && <ReviewBadge status={review.status} />}
 										<span aria-live="polite" className="cms:text-muted-fg">
 											{status.type === "busy" && busyLabels[status.action]}
 											{status.type === "done" &&
@@ -300,7 +316,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 										</Link>
 									)}
 									{((hasDraft && isPublished) ||
-										(hasDraft && isReviewRequested) ||
+										(hasDraft && review != null) ||
 										canDelete ||
 										canPublishLocale) && (
 										<Menu>
@@ -314,8 +330,14 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 											<MenuContent
 												placement="bottom end"
 												onAction={(key) => {
-													if (key === "withdraw-review") {
-														void run("withdraw-review");
+													if (key === "withdraw-review" || key === "approve") {
+														void run(key);
+														return;
+													}
+
+													if (key === "request-changes") {
+														setNote("");
+														setIsRequestingChanges(true);
 														return;
 													}
 
@@ -330,7 +352,22 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 														<MenuLabel>Publish only {localeLabel}</MenuLabel>
 													</MenuItem>
 												)}
-												{hasDraft && isReviewRequested && (
+												{hasDraft &&
+													canPublish &&
+													review != null &&
+													review.status !== "approved" && (
+														<MenuItem id="approve" textValue="Approve">
+															<Check aria-hidden={true} />
+															<MenuLabel>Approve</MenuLabel>
+														</MenuItem>
+													)}
+												{hasDraft && canPublish && review != null && (
+													<MenuItem id="request-changes" textValue="Request changes">
+														<MessageSquareReply aria-hidden={true} />
+														<MenuLabel>Request changes</MenuLabel>
+													</MenuItem>
+												)}
+												{hasDraft && review != null && (
 													<MenuItem id="withdraw-review" textValue="Withdraw review request">
 														<MessageSquareX aria-hidden={true} />
 														<MenuLabel>Withdraw review request</MenuLabel>
@@ -353,12 +390,12 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									)}
 									<Button
 										type="submit"
-										intent={canPublish || !isReviewRequested ? "outline" : "primary"}
+										intent={canPublish || canRequestReview ? "outline" : "primary"}
 										isDisabled={isBusy}
 									>
 										Save draft
 									</Button>
-									{!canPublish && !isReviewRequested && (
+									{canRequestReview && (
 										<Button
 											isDisabled={isBusy}
 											onPress={() => {
@@ -430,6 +467,53 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									</>
 								)}
 							</ModalContent>
+
+							<ModalContent
+								size="md"
+								isOpen={isRequestingChanges}
+								onOpenChange={setIsRequestingChanges}
+							>
+								{({ close }) => (
+									<>
+										<ModalHeader>
+											<ModalTitle>Request changes?</ModalTitle>
+										</ModalHeader>
+										<ModalBody>
+											<TextField
+												value={note}
+												onChange={setNote}
+												maxLength={maxReviewNoteLength}
+												autoFocus={true}
+											>
+												<FieldLabel
+													label="What should be changed?"
+													description="Shown above the draft, until a review is requested again."
+												/>
+												<Textarea />
+											</TextField>
+										</ModalBody>
+										<ModalFooter>
+											<ModalClose intent="outline">Cancel</ModalClose>
+											<Button
+												isDisabled={note.trim() === ""}
+												onPress={() => {
+													close();
+													void run("request-changes", { note });
+												}}
+											>
+												Request changes
+											</Button>
+										</ModalFooter>
+									</>
+								)}
+							</ModalContent>
+
+							{hasDraft && review?.note != null && (
+								<Note intent="warning">
+									<p className="cms:font-medium">{getReviewDescription(review)}</p>
+									<p className="cms:whitespace-pre-wrap">{review.note}</p>
+								</Note>
+							)}
 
 							{status.type === "error" && (
 								<Note intent="danger" role="alert">

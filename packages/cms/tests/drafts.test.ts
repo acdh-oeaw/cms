@@ -305,7 +305,11 @@ describe("drafts", () => {
 			await drafts.requestReview({ target: a, revision: draft.revision, actor, now })
 		).unwrap();
 
-		const reviewRequest = { requestedBy: author, requestedAt: "2026-10-19T12:00:00.000Z" };
+		const review = {
+			status: "requested",
+			requestedBy: author,
+			requestedAt: "2026-10-19T12:00:00.000Z",
+		} as const;
 		expect(github.commit(requested)).toMatchObject({
 			message: 'content: request-review news "A2"',
 			author,
@@ -313,19 +317,19 @@ describe("drafts", () => {
 		expect((await drafts.load(a)).draft).toEqual({
 			revision: requested,
 			data: { title: "A2" },
-			reviewRequest,
+			review,
 		});
 		expect(github.file("main", ".cms/review/index.json")).toBeUndefined();
 
 		const saved = (
 			await drafts.save({ target: a, data: { title: "A3" }, revision: requested, actor })
 		).unwrap();
-		expect(await drafts.getReviewRequest(saved.revision)).toEqual(reviewRequest);
+		expect(await drafts.getReview({ target: a, revision: saved.revision })).toEqual(review);
 
 		const withdrawn = (
 			await drafts.withdrawReview({ target: a, revision: saved.revision, actor })
 		).unwrap();
-		expect(await drafts.getReviewRequest(withdrawn)).toBeUndefined();
+		expect(await drafts.getReview({ target: a, revision: withdrawn })).toBeUndefined();
 		expect((await drafts.load(a)).draft?.data).toEqual({ title: "A3" });
 
 		/** Withdrawing again changes nothing. */
@@ -364,6 +368,69 @@ describe("drafts", () => {
 		expect(github.ref(draftOfA)).toBeUndefined();
 		expect(file("main", "a")).toEqual({ title: "A3" });
 		expect(github.file("main", ".cms/review/index.json")).toBeUndefined();
+	});
+
+	test("approvals end when the content changes, and requested changes when a review is requested again", async () => {
+		const { github, drafts } = setup();
+		const now = new Date("2026-10-19T12:00:00Z");
+		const contributor = {
+			role: "contributor",
+			identity: { name: "Con", email: "con@example.org" },
+		} as const;
+		const getReview = async () => (await drafts.load(a)).draft?.review;
+		const save = async (title: string, revision: string) =>
+			(await drafts.save({ target: a, data: { title }, revision, actor })).unwrap().revision;
+
+		const saved = await save("A2", (await drafts.load(a)).published.revision);
+
+		const missing = await drafts.approve({ target: a, revision: saved, actor });
+		expect(missing.isErr() && missing.error).toMatchObject({ code: "no-review" });
+
+		const request = { target: a, actor: contributor, now };
+		const requested = (await drafts.requestReview({ ...request, revision: saved })).unwrap();
+
+		for (const result of [
+			await drafts.approve({ ...request, revision: requested }),
+			await drafts.requestChanges({ ...request, revision: requested, note: "No." }),
+		]) {
+			expect(result.isErr() && result.error._tag).toBe("ForbiddenError");
+		}
+
+		const outdated = await drafts.approve({ target: a, revision: saved, actor });
+		expect(outdated.isErr() && EntryConflictError.is(outdated.error)).toBe(true);
+
+		const approved = (
+			await drafts.approve({ target: a, revision: requested, actor, now })
+		).unwrap();
+		const at = now.toISOString();
+		const requestedBy = contributor.identity;
+		expect(github.commit(approved)).toMatchObject({ message: 'content: approve news "A2"' });
+		expect(await getReview()).toEqual({
+			status: "approved",
+			requestedBy,
+			requestedAt: at,
+			decision: { by: author, at },
+		});
+
+		const unchanged = await save("A2", approved);
+		expect((await getReview())?.status).toBe("approved");
+
+		const changed = await save("A3", unchanged);
+		expect(await getReview()).toEqual({ status: "requested", requestedBy, requestedAt: at });
+
+		const sentBack = (
+			await drafts.requestChanges({ target: a, revision: changed, actor, now, note: "Shorter." })
+		).unwrap();
+		const fixed = await save("A", sentBack);
+		expect(await getReview()).toEqual({
+			status: "changes-requested",
+			requestedBy,
+			requestedAt: at,
+			decision: { by: author, at, note: "Shorter." },
+		});
+
+		await drafts.requestReview({ ...request, revision: fixed });
+		expect((await getReview())?.status).toBe("requested");
 	});
 
 	test("removing deletes the published entry and its draft, or just a draft", async () => {
@@ -484,12 +551,25 @@ describe("drafts with filesystem storage", () => {
 		const requested = (
 			await drafts.requestReview({ target: a, revision: draft.revision, actor })
 		).unwrap();
-		expect((await drafts.getReviewRequest(requested))?.requestedBy).toEqual(author);
+		expect((await drafts.getReview({ target: a, revision: requested }))?.requestedBy).toEqual(
+			author,
+		);
+
+		/** Without a history, revisions stay the same, so this depends on the content. */
+		const approved = (await drafts.approve({ target: a, revision: requested, actor })).unwrap();
+		expect((await drafts.getReview({ target: a, revision: approved }))?.status).toBe("approved");
+		const changed = (
+			await drafts.save({ target: a, data: { title: "A3" }, revision: approved, actor })
+		).unwrap();
+		expect((await drafts.getReview({ target: a, revision: changed.revision }))?.status).toBe(
+			"requested",
+		);
+		await drafts.save({ target: a, data: { title: "A2" }, revision: changed.revision, actor });
 
 		const withdrawn = (
 			await drafts.withdrawReview({ target: a, revision: requested, actor })
 		).unwrap();
-		expect(await drafts.getReviewRequest(withdrawn)).toBeUndefined();
+		expect(await drafts.getReview({ target: a, revision: withdrawn })).toBeUndefined();
 		expect((await drafts.load(a)).draft?.data).toEqual({ title: "A2" });
 
 		/** Entries of main still cannot be deleted on a draft. */

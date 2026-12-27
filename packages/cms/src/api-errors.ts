@@ -11,7 +11,7 @@ export type ApiErrorBody =
 	/** An asset has to be used nowhere to be deleted. */
 	| { code: "file-in-use"; usages: ReadonlyArray<EntryUsage> }
 	| { code: "file-too-large"; maxSize: number }
-	/** Only editors can publish, or delete published entries. */
+	/** Only editors can publish, decide on reviews, or delete published entries. */
 	| { code: "forbidden" }
 	| { code: "invalid-entry"; issues: ReadonlyArray<ValidationIssue> }
 	| { code: "invalid-request" }
@@ -19,6 +19,8 @@ export type ApiErrorBody =
 	| { code: "merge-conflict"; fields: ReadonlyArray<MergeConflict> }
 	/** Only drafts can be reviewed, or published without sending the data. */
 	| { code: "no-draft" }
+	/** Only drafts for which a review was requested can be approved, or sent back. */
+	| { code: "no-review" }
 	| { code: "not-found" }
 	| { code: "not-signed-in" }
 	/** Someone else changed the entry: saving a draft merges the changes, which can then be published. */

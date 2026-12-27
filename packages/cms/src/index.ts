@@ -12,7 +12,7 @@ export {
 } from "./auth/types.ts";
 export { cacheTags, getInvalidationTags } from "./cache.ts";
 export { type AssetsOptions, type Cms, type CmsOptions, createCms } from "./cms.ts";
-export type { Draft, Drafts, EntryVersions, ReviewRequest } from "./drafts.ts";
+export type { Draft, Drafts, EntryVersions, Review, ReviewDecision } from "./drafts.ts";
 export type { Logger } from "./logger.ts";
 export type { AssetStorage } from "./media/assets.ts";
 export { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";

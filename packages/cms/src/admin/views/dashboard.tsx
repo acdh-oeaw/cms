@@ -3,17 +3,18 @@ import type { ReactNode } from "react";
 
 import { mediaCollectionName } from "../../media/collection.ts";
 import { PageHeader } from "../components/page-header.tsx";
+import { ReviewBadge } from "../components/review-badge.tsx";
 import { Badge } from "../components/ui/badge.tsx";
 import { buttonStyles } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
 import { Heading } from "../components/ui/heading.tsx";
-import { formatDateTime, navigationSections } from "../messages.ts";
+import { getReviewDescription, navigationSections } from "../messages.ts";
 import type { DashboardProps } from "../page-props.ts";
 
 export function DashboardView(props: DashboardProps): ReactNode {
 	const { collections, singletons, drafts } = props;
 
-	const reviewCount = drafts.filter((link) => link.review != null).length;
+	const reviewCount = drafts.filter((link) => link.review?.status === "requested").length;
 
 	return (
 		<>
@@ -109,12 +110,12 @@ export function DashboardView(props: DashboardProps): ReactNode {
 														className="cms:truncate cms:text-sm/6 cms:text-muted-fg"
 														suppressHydrationWarning={true}
 													>
-														{`Review requested by ${link.review.requestedBy}, ${formatDateTime(link.review.requestedAt)}`}
+														{getReviewDescription(link.review)}
 													</span>
 												)}
 											</span>
 											<span className="cms:flex cms:shrink-0 cms:items-center cms:gap-2">
-												{link.review != null && <Badge intent="info">Ready for review</Badge>}
+												{link.review != null && <ReviewBadge status={link.review.status} />}
 												<Badge intent="secondary">{link.section ?? navigationSections.site}</Badge>
 												<ChevronRight aria-hidden="true" className="cms:size-4 cms:text-muted-fg" />
 											</span>

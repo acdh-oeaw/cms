@@ -1,6 +1,6 @@
 import type { ApiErrorBody } from "../api-errors.ts";
 import type { MediaContentType } from "../media/content-types.ts";
-import type { UsageSummary } from "../summaries.ts";
+import type { ReviewSummary, UsageSummary } from "../summaries.ts";
 import type { Option } from "./options.ts";
 
 /** The client for the api at `/api/cms`, for the browser. Requests are authenticated with the session cookie. */
@@ -18,7 +18,12 @@ export type ApiResult<TData> = { ok: false; error: ApiError } | { ok: true; data
 export interface SavedDraft {
 	revision: string;
 	/** If someone else changed the entry too: the state of the entry, with the changes of both. */
-	merged?: { data: unknown; publishedData?: unknown; isReviewRequested: boolean };
+	merged?: { data: unknown; publishedData?: unknown; review?: ReviewSummary };
+}
+
+export interface ReviewedDraft {
+	revision: string;
+	review: ReviewSummary;
 }
 
 export interface PublishedEntry {
@@ -66,7 +71,11 @@ export interface EntryClient {
 	/** Also creates new entries. */
 	saveDraft: (params: { data: unknown; revision: string }) => Promise<ApiResult<SavedDraft>>;
 	discardDraft: (params: { revision: string }) => Promise<ApiResult<object>>;
-	requestReview: (params: { revision: string }) => Promise<ApiResult<{ revision: string }>>;
+	requestReview: (params: { revision: string }) => Promise<ApiResult<ReviewedDraft>>;
+	/** Only for editors, like `requestChanges()`. A review has to be requested before. */
+	approve: (params: { revision: string }) => Promise<ApiResult<ReviewedDraft>>;
+	/** The `note` says what to change, and cannot be empty. */
+	requestChanges: (params: { revision: string; note: string }) => Promise<ApiResult<ReviewedDraft>>;
 	withdrawReview: (params: { revision: string }) => Promise<ApiResult<{ revision: string }>>;
 	publish: (params: {
 		/** Leave it out to publish the draft with this `revision` as it was saved, e.g. from a list of drafts. */
@@ -91,6 +100,8 @@ export function createEntryClient(target: EditorTarget): EntryClient {
 		saveDraft: (params) => send(`${url}/draft`, "PUT", params),
 		discardDraft: (params) => send(`${url}/draft`, "DELETE", params),
 		requestReview: (params) => send(`${url}/review`, "POST", params),
+		approve: (params) => send(`${url}/review/approve`, "POST", params),
+		requestChanges: (params) => send(`${url}/review/request-changes`, "POST", params),
 		withdrawReview: (params) => send(`${url}/review`, "DELETE", params),
 		publish: (params) => send(`${url}/publish`, "POST", params),
 		remove: (params) => send(url, "DELETE", params),

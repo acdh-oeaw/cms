@@ -274,7 +274,15 @@ export interface AnySingleton extends StoredFields {
 }
 
 export type CommitAction =
-	"create" | "delete" | "draft" | "publish" | "request-review" | "upload" | "withdraw-review";
+	| "approve"
+	| "create"
+	| "delete"
+	| "draft"
+	| "publish"
+	| "request-changes"
+	| "request-review"
+	| "upload"
+	| "withdraw-review";
 
 export type CommitMessage = (params: {
 	action: CommitAction;

@@ -150,6 +150,52 @@ test("lets contributors save drafts, but only editors publish and delete", async
 	expect(invalidated).toEqual(["cms:collection:news", "cms:entry:news:a"]);
 });
 
+test("lets only editors decide on reviews, with a note if changes are needed", async () => {
+	const { createBrowser } = setup();
+	const contributor = createBrowser();
+	const editor = createBrowser();
+	await contributor.signIn("con");
+	await editor.signIn("ed");
+
+	const read = async (response: Response) =>
+		(await response.json()) as { revision: string; review: unknown };
+	const saved = await read(
+		await contributor.send("PUT", `${entry}/draft`, { data: { title: "A" }, revision: "0" }),
+	);
+	const requested = await read(
+		await contributor.send("POST", `${entry}/review`, { revision: saved.revision }),
+	);
+	const { revision } = requested;
+
+	/** Without email addresses. */
+	expect(requested.review).toEqual({
+		status: "requested",
+		requestedBy: "con",
+		requestedAt: expect.any(String) as string,
+	});
+
+	const changes = [`${entry}/review/request-changes`, { revision, note: " Shorter. " }] as const;
+
+	expect((await contributor.send("POST", ...changes)).status).toBe(403);
+	expect((await contributor.send("POST", `${entry}/review/approve`, { revision })).status).toBe(
+		403,
+	);
+	expect((await editor.send("POST", changes[0], { revision, note: " " })).status).toBe(400);
+
+	const sentBack = await read(await editor.send("POST", ...changes));
+	expect(sentBack.review).toMatchObject({
+		status: "changes-requested",
+		decidedBy: "ed",
+		note: "Shorter.",
+	});
+
+	const approved = await read(
+		await editor.send("POST", `${entry}/review/approve`, { revision: sentBack.revision }),
+	);
+	expect(approved.review).toMatchObject({ status: "approved", decidedBy: "ed" });
+	expect(approved.review).not.toHaveProperty("note");
+});
+
 test("publishes what the dashboard lists, without sending the data", async () => {
 	const { cms, createBrowser } = setup();
 	const { send, signIn } = createBrowser();
