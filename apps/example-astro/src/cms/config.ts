@@ -5,7 +5,6 @@ import {
 	defineConfig,
 	fields,
 	hasRichTextContent,
-	isSafeHref,
 	optional,
 	singleton,
 } from "@acdh-oeaw/cms/schema";
@@ -38,10 +37,10 @@ const button = block({
 	label: "Button",
 	fields: {
 		label: fields.text({ label: "Label", validation: [v.minLength(1)] }),
-		href: fields.text({
+		href: fields.url({
 			label: "Url",
 			description: "A path on this site, e.g. /about, or a full url.",
-			validation: [v.check(isSafeHref, "Must be an http(s), mailto, tel, or relative url.")],
+			allowRelative: true,
 		}),
 	},
 });
@@ -71,10 +70,10 @@ const link = fields.object({
 	label: "Link",
 	fields: {
 		label: fields.text({ label: "Label", validation: [v.minLength(1)] }),
-		href: fields.text({
+		href: fields.url({
 			label: "Url",
 			description: "A path on this site, e.g. /about, or a full url.",
-			validation: [v.check(isSafeHref, "Must be an http(s), mailto, tel, or relative url.")],
+			allowRelative: true,
 		}),
 	},
 });

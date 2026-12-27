@@ -70,6 +70,7 @@ import type {
 	ReferenceField,
 	SelectField as SelectFieldDescriptor,
 	TranslatedBlock,
+	UrlField,
 } from "../../schema/fields.ts";
 import type { RichTextField } from "../../schema/rich-text.ts";
 
@@ -223,10 +224,14 @@ function FieldInput(props: FieldControlProps): ReactNode {
 		case "text":
 		case "url":
 		case "email": {
+			const isRelativeUrl = field.kind === "url" && (field as UrlField).allowRelative;
+
 			return (
 				<TextField
 					{...common}
-					type={field.kind}
+					/** Browsers expect absolute urls in url inputs, so for others only the keyboard is the one for urls. */
+					type={isRelativeUrl ? "text" : field.kind}
+					inputMode={isRelativeUrl ? "url" : undefined}
 					value={typeof value === "string" ? value : ""}
 					onChange={onTextChange}
 				>

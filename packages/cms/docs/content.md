@@ -93,8 +93,8 @@ Fields are required, unless wrapped in `optional()`, and then `undefined` when e
 letting editors change it: the API refuses changes too, and only code with the role `system` can make them. All fields take a `label`, and a `description`. `validation` takes additional
 [Valibot](https://valibot.dev) actions, applied after the field's own.
 
-For links which editors enter, add `v.check(isSafeHref)`, with `isSafeHref` from `@acdh-oeaw/cms/schema`, to a `text`
-field: it allows relative URLs too, unlike a `url` field, but not `javascript:`.
+For links which may also lead to a page of the site itself, use `fields.url({ label: "Link", allowRelative: true })`. It
+also accepts paths, e.g. `/about`, and fragments, e.g. `#contact`.
 
 A `richText` field may be empty, unless you add a check with `hasRichTextContent` from `@acdh-oeaw/cms/schema`:
 
