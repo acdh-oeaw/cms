@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation.js";
 import { type ComponentType, type ReactNode, Suspense } from "react";
 
 import "../admin/styles/admin.css";
+import { PageHeader, PageLoader } from "../admin/components/public.ts";
 import { getFileCount, getPageTitle } from "../admin/messages.ts";
 import { getNavigation } from "../admin/navigation.ts";
 import type { Brand, NavigationLink } from "../admin/options.ts";
@@ -17,19 +18,17 @@ import {
 	loadSingleton,
 } from "../admin/pages.ts";
 import type { EditorProps } from "../admin/page-props.ts";
-import type { Session } from "../auth/sessions.ts";
-import type { Cms } from "../cms.ts";
 import {
-	AdminNavigation,
 	CollectionView,
 	DashboardView,
 	LoginView,
 	MediaDetails,
 	MediaGrid,
 	MediaUploader,
-	PageHeader,
-	PageLoader,
-} from "./admin-components.tsx";
+} from "../admin/views/public.ts";
+import type { Session } from "../auth/sessions.ts";
+import type { Cms } from "../cms.ts";
+import { AdminNavigation } from "./admin-components.tsx";
 import { getSession } from "./session.ts";
 
 export type { Brand, NavigationLink } from "../admin/options.ts";

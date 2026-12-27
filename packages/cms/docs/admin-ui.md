@@ -27,6 +27,78 @@ import { Badge, LinkButton, PageHeader, Table } from "@acdh-oeaw/cms/admin/compo
 - `Button` needs JavaScript for `onPress`: use it in an island in Astro, and in a client component in Next.js.
 - The other components also work when they are only rendered on the server.
 
+## Changing a default page
+
+The default pages consist of public parts, so an app can replace one of them, and keep the others: a function from
+`@acdh-oeaw/cms/admin/pages` loads the data, and a component from `@acdh-oeaw/cms/admin/views` shows it. A page of the
+app at the same URL takes precedence, e.g. to add a note to the list of news in Next.js:
+
+```tsx
+// src/app/(admin)/admin/collections/news/page.tsx
+async function News({ searchParams }: Pick<PageProps<"/admin/collections/news">, "searchParams">) {
+	const { locale } = await searchParams;
+	const page = await loadCollection(cms, await getSession(cms), {
+		collection: "news",
+		locale: typeof locale === "string" ? locale : null,
+	});
+
+	if (page.type === "not-found") notFound();
+	if (page.type === "redirect") redirect(page.location);
+
+	return (
+		<>
+			<title>{getPageTitle(page.title)}</title>
+			<Note intent="info">News are also sent as a newsletter, every Monday.</Note>
+			<CollectionView {...page.props} />
+		</>
+	);
+}
+
+export default function NewsPage(props: PageProps<"/admin/collections/news">) {
+	return (
+		<Suspense fallback={<PageLoader />}>
+			<News searchParams={props.searchParams} />
+		</Suspense>
+	);
+}
+```
+
+And in Astro:
+
+```astro
+---
+// src/pages/admin/collections/news/index.astro
+const { session } = Astro.locals;
+const locale = Astro.url.searchParams.get("locale");
+const page = await loadCollection(cms, session, { collection: "news", locale });
+
+if (page.type === "not-found") return new Response(null, { status: 404 });
+if (page.type === "redirect") return Astro.redirect(page.location);
+---
+
+<AdminLayout title={getPageTitle(page.title)}>
+	<Note intent="info">News are also sent as a newsletter, every Monday.</Note>
+	<CollectionView {...page.props} />
+</AdminLayout>
+```
+
+| Page                     | Components                                                          |
+| ------------------------ | ------------------------------------------------------------------- |
+| the dashboard            | `DashboardView`                                                     |
+| the list of a collection | `CollectionView`                                                    |
+| the media library        | `PageHeader`, `MediaUploader`, and `MediaGrid`                      |
+| a file                   | `MediaDetails` with `props.details`, the editor with `props.editor` |
+| entries and singletons   | the editor                                                          |
+| signing in               | `LoginView`                                                         |
+
+- The editor needs the config of the app. In Next.js, it is the component created with `createEntryEditor()`. In Astro, it
+  is `EntryEditor` from `@acdh-oeaw/cms/astro/components/entry-editor`, with `client:only="react"`.
+- In Astro, `MediaUploader` needs `client:load`.
+- To replace the dashboard in Next.js, rename `[[...path]]` to `[...path]`, and add a `page.tsx` next to it.
+- `@acdh-oeaw/cms/admin/messages` has the English texts for titles, errors, and validation issues.
+
+For an editor of your own, or no default pages at all, see [an admin UI of your own](custom-ui.md).
+
 ## Styles
 
 For layouts, write CSS, e.g. a CSS module, or [use Tailwind](#tailwind).
