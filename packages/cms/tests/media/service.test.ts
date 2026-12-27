@@ -38,6 +38,7 @@ const config = defineConfig({
 });
 
 const author = { name: "Jane Doe", email: "jane@example.org" };
+const actor = { role: "editor", identity: author } as const;
 const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 
 function setup() {
@@ -75,11 +76,11 @@ function setup() {
 
 async function upload(media: ReturnType<typeof setup>["media"], filename = "Team Photo 2026.PNG") {
 	const created = (
-		await media.createUpload({ filename, contentType: "image/png", size: png.byteLength })
+		await media.createUpload({ filename, contentType: "image/png", size: png.byteLength, actor })
 	).unwrap();
 	const token = created.url.slice("/api/cms/media/uploads/".length);
 
-	(await media.receiveUpload({ token, content: png, author })).unwrap();
+	(await media.receiveUpload({ token, content: png, actor })).unwrap();
 
 	const completed = await media.complete({
 		id: created.id,
@@ -88,7 +89,7 @@ async function upload(media: ReturnType<typeof setup>["media"], filename = "Team
 		contentType: "image/png",
 		width: 800.4,
 		height: 600,
-		author,
+		actor,
 	});
 
 	return { created, completed };
@@ -124,6 +125,7 @@ describe("media", () => {
 			filename: "Data analysis.Rmd",
 			contentType,
 			size: 1,
+			actor,
 		});
 
 		expect(created.unwrap().key).toEndWith("/data-analysis.rmd");
@@ -136,11 +138,13 @@ describe("media", () => {
 			filename: "a.exe",
 			contentType: "application/x-msdownload",
 			size: 1,
+			actor,
 		});
 		const size = await media.createUpload({
 			filename: "a.png",
 			contentType: "image/png",
 			size: 1025,
+			actor,
 		});
 
 		expect(type.isErr() && MediaUploadError.is(type.error)).toBe(true);
@@ -150,14 +154,14 @@ describe("media", () => {
 	test("only accepts the announced file, for the announced key", async () => {
 		const { media } = setup();
 		const created = (
-			await media.createUpload({ filename: "a.png", contentType: "image/png", size: 8 })
+			await media.createUpload({ filename: "a.png", contentType: "image/png", size: 8, actor })
 		).unwrap();
 		const token = created.url.slice("/api/cms/media/uploads/".length);
 
-		expect((await media.receiveUpload({ token, content: new Uint8Array(9), author })).isErr()).toBe(
+		expect((await media.receiveUpload({ token, content: new Uint8Array(9), actor })).isErr()).toBe(
 			true,
 		);
-		expect((await media.receiveUpload({ token: "forged", content: png, author })).isErr()).toBe(
+		expect((await media.receiveUpload({ token: "forged", content: png, actor })).isErr()).toBe(
 			true,
 		);
 
@@ -167,7 +171,7 @@ describe("media", () => {
 			key: created.key,
 			filename: "a.png",
 			contentType: "image/png",
-			author,
+			actor,
 		});
 		expect(early.isErr() && MediaUploadError.is(early.error)).toBe(true);
 
@@ -177,7 +181,7 @@ describe("media", () => {
 			key: "content/news/a/index.json",
 			filename: "a.png",
 			contentType: "image/png",
-			author,
+			actor,
 		});
 		expect(other.isErr() && MediaUploadError.is(other.error)).toBe(true);
 	});
@@ -192,7 +196,7 @@ describe("media", () => {
 			target: { kind: "collection", collection: "news", id: "a" },
 			data: { title: "A", image: id, content: { type: "doc", content: [] } },
 			revision,
-			author,
+			actor,
 		});
 		await drafts.save({
 			target: { kind: "collection", collection: "news", id: "b" },
@@ -201,7 +205,7 @@ describe("media", () => {
 				content: { type: "doc", content: [{ type: "figure", attrs: { image: id } }] },
 			},
 			revision: (await storage.resolve("main"))!,
-			author,
+			actor,
 		});
 
 		expect(await media.findUsages(id)).toEqual([
@@ -217,7 +221,7 @@ describe("media", () => {
 			},
 		]);
 
-		const removed = await media.remove({ id, revision: (await storage.resolve("main"))!, author });
+		const removed = await media.remove({ id, revision: (await storage.resolve("main"))!, actor });
 		expect(removed.isErr() && MediaInUseError.is(removed.error)).toBe(true);
 	});
 
@@ -228,7 +232,7 @@ describe("media", () => {
 		const removed = await media.remove({
 			id: created.id,
 			revision: (await storage.resolve("main"))!,
-			author,
+			actor,
 		});
 
 		expect(removed.isOk()).toBe(true);

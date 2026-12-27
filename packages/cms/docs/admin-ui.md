@@ -85,7 +85,7 @@ stylesheet for them, with the theme of the admin UI:
 
 ## Access
 
-The proxy, or middleware, only lets signed-in users see pages below `/admin`. In Next.js, also check the session in the
-page itself, with `getSession(cms)`. Do this in a component below `<Suspense>`, since Next.js reports pages which wait for
+The proxy, or middleware, redirects users who are not signed in from pages below `/admin`. In Next.js, also check the
+session in the page itself, with `getSession(cms)`, before reading drafts. Do this in a component below `<Suspense>`, since Next.js reports pages which wait for
 the session, or other data, without one. API routes for such a page are not protected, see
 [the rules](../agents.md#rules).

@@ -13,10 +13,10 @@ To only change how the admin UI looks, or to add pages to it, see [admin pages o
 ## Pages
 
 `loadDashboard()`, `loadCollection()`, `loadEntry()`, etc. return the title and the serialisable props of a page, or that
-it does not exist, or redirects:
+it does not exist, or redirects. They include drafts, so without a session, all of them redirect to the sign-in page:
 
 ```ts
-const page = await loadEntry(cms, { collection, id }, session);
+const page = await loadEntry(cms, session, { collection, id });
 
 if (page.type === "not-found") notFound();
 if (page.type === "redirect") redirect(page.location);
@@ -38,7 +38,7 @@ Links in the data, and redirects, use the same URLs as the default admin UI, so 
 | `/admin/singletons/[singleton]`                | `loadSingleton()`                        |
 
 - In Next.js, write the pages in `app/(admin)/admin/` yourself, instead of using `createAdminLayout()` and
-  `createAdminPage()`. Redirect to `/admin/login` without a session: the page must check it, not only the proxy.
+  `createAdminPage()`. The session is returned by `getSession(cms)`.
 - In Astro, set `pages: false` in the options of the integration, and add the pages to `src/pages/admin/`. The session is
   in `Astro.locals.session`.
 

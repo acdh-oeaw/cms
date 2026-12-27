@@ -9,7 +9,7 @@ import { MediaGrid } from "../../admin/views/media-grid.tsx";
 import AdminLayout from "../components/admin-layout.astro";
 import { toResponse } from "../page-result.ts";
 
-const result = await loadMediaLibrary(cms);
+const result = await loadMediaLibrary(cms, Astro.locals.session);
 
 if (result.type !== "ok") {
 	return toResponse(result);

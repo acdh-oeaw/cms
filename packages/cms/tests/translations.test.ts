@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, test } from "bun:test";
 
 import * as v from "valibot";
 
+import type { Session } from "../src/auth/sessions.ts";
 import { getCmsFixture } from "./translations-fixture.ts";
 import { getIn } from "../src/editor/form.ts";
 import { loadCollection } from "../src/admin/pages.ts";
@@ -34,6 +35,11 @@ import { getRejection } from "./helpers.ts";
 import { createMemoryStorage } from "./memory-storage.ts";
 
 const author = { name: "Jane", email: "jane@example.org" };
+const actor = { role: "editor", identity: author } as const;
+const session: Session = {
+	role: "editor",
+	identity: { provider: "test", id: "1", login: "jane", ...author },
+};
 
 const locales = { en: { label: "English" }, de: { label: "Deutsch" } };
 
@@ -294,7 +300,7 @@ describe("writing", () => {
 			},
 		};
 
-		const saved = await cms.drafts.save({ target, data, revision: published.revision, author });
+		const saved = await cms.drafts.save({ target, data, revision: published.revision, actor });
 
 		expect(saved.isOk()).toBe(true);
 
@@ -309,7 +315,7 @@ describe("writing", () => {
 			target,
 			data,
 			revision: saved.unwrap().revision,
-			author,
+			actor,
 		});
 
 		expect(result.isOk()).toBe(true);
@@ -328,7 +334,7 @@ describe("writing", () => {
 			target,
 			data: { date: "2026-02-01", translations: { de: { title: "", content: "" } } },
 			revision: published.revision,
-			author,
+			actor,
 		});
 
 		expect(
@@ -349,13 +355,13 @@ describe("writing", () => {
 				de: { title: "", content: "Angefangen" },
 			},
 		};
-		const saved = await cms.drafts.save({ target, data, revision: published.revision, author });
+		const saved = await cms.drafts.save({ target, data, revision: published.revision, actor });
 		const { revision } = saved.unwrap();
 
 		expect((await cms.drafts.load(target)).draft?.data).toEqual(data);
 
-		const requested = await cms.drafts.requestReview({ target, revision, author });
-		const result = await cms.drafts.publish({ target, data, revision, author });
+		const requested = await cms.drafts.requestReview({ target, revision, actor });
+		const result = await cms.drafts.publish({ target, data, revision, actor });
 
 		expect(requested.isErr() && requested.error._tag).toBe("EntryValidationError");
 		expect(result.isErr() && result.error._tag).toBe("EntryValidationError");
@@ -384,7 +390,7 @@ describe("writing", () => {
 				target: { ...target, id },
 				data: { date: "", translations: { en: { title: "Changed", content: "" } } },
 				revision: published.revision,
-				author,
+				actor,
 			});
 
 		expect((await save("english")).isOk()).toBe(true);
@@ -405,7 +411,7 @@ describe("writing", () => {
 			target,
 			data: { date: "2026-02-01", translations: { en: { title: 1, content: "" } } },
 			revision: published.revision,
-			author,
+			actor,
 		});
 
 		expect(result.isErr() && result.error._tag).toBe("EntryValidationError");
@@ -724,7 +730,7 @@ test("finds the locale of a path", () => {
 describe("the list of entries", () => {
 	test("has labels in the selected language, or else in another", async () => {
 		const { cms } = getCmsFixture();
-		const result = await loadCollection(cms, "news", { locale: "de" });
+		const result = await loadCollection(cms, session, { collection: "news", locale: "de" });
 
 		expect(result.type === "ok" && result.props.entries).toMatchObject([
 			{ label: "Äpfel", missingTranslations: [] },
@@ -739,8 +745,8 @@ describe("the list of entries", () => {
 
 	test("ignores unknown languages, and has none for collections which are not translated", async () => {
 		const { cms } = getCmsFixture();
-		const news = await loadCollection(cms, "news", { locale: "constructor" });
-		const people = await loadCollection(cms, "people", { locale: "de" });
+		const news = await loadCollection(cms, session, { collection: "news", locale: "constructor" });
+		const people = await loadCollection(cms, session, { collection: "people", locale: "de" });
 
 		expect(news.type === "ok" && news.props.languages.some((language) => language.isSelected)).toBe(
 			false,

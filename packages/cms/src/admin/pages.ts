@@ -1,7 +1,8 @@
 import * as v from "valibot";
 
 import { getSafeReturnTo } from "../auth/return-to.ts";
-import { type Session, canPublish } from "../auth/sessions.ts";
+import type { Session } from "../auth/sessions.ts";
+import { canPublish } from "../auth/types.ts";
 import type { Cms } from "../cms.ts";
 import { type MediaEntryData, mediaCollectionName } from "../media/collection.ts";
 import { EntryIdSchema } from "../schema/index.ts";
@@ -31,6 +32,9 @@ import {
 /**
  * Loads the data for each page of the admin ui, independent of the framework. All props are serialisable, so that they
  * can be passed to components which run in the browser.
+ *
+ * Pages include drafts, so only signed-in users can load them: without a session, the result is a redirect to the
+ * sign-in page. This does not rely on the proxy, or middleware, which only redirect earlier.
  */
 
 export type PageResult<TProps> =
@@ -47,13 +51,19 @@ function redirect(location: string): Redirect {
 	return { type: "redirect", location };
 }
 
+/** Returns to `path` afterwards. */
+function redirectToLogin(path: string): Redirect {
+	return redirect(`/admin/login?returnTo=${encodeURIComponent(path)}`);
+}
+
 const signInErrors: ReadonlySet<string> = new Set<SignInError>(["denied", "failed", "forbidden"]);
 
 export function loadLogin(
 	cms: Cms,
-	params: { brand: Brand; searchParams: URLSearchParams; session: Session | undefined },
+	session: Session | undefined,
+	params: { brand: Brand; searchParams: URLSearchParams },
 ): PageResult<LoginProps> {
-	const { brand, searchParams, session } = params;
+	const { brand, searchParams } = params;
 
 	const returnTo = getSafeReturnTo(searchParams.get("returnTo"));
 
@@ -75,7 +85,14 @@ export function loadLogin(
 	};
 }
 
-export async function loadDashboard(cms: Cms): Promise<PageResult<DashboardProps>> {
+export async function loadDashboard(
+	cms: Cms,
+	session: Session | undefined,
+): Promise<PageResult<DashboardProps>> {
+	if (session == null) {
+		return redirectToLogin("/admin");
+	}
+
 	const revision = await getLatestRevision(cms);
 	const allDrafts = await cms.drafts.list();
 
@@ -155,12 +172,19 @@ export async function loadDashboard(cms: Cms): Promise<PageResult<DashboardProps
 
 export async function loadCollection(
 	cms: Cms,
-	name: string,
-	options: {
+	session: Session | undefined,
+	params: {
+		collection: string;
 		/** From the url, so it may be anything. */
 		locale?: string | null;
-	} = {},
+	},
 ): Promise<PageResult<CollectionProps>> {
+	const { collection: name } = params;
+
+	if (session == null) {
+		return redirectToLogin(`/admin/collections/${name}`);
+	}
+
 	const collection = getCollection(cms, name);
 
 	if (collection == null) {
@@ -174,8 +198,8 @@ export async function loadCollection(
 
 	const { locales } = cms.config;
 	const locale =
-		isTranslatable(collection) && options.locale != null && Object.hasOwn(locales, options.locale)
-			? options.locale
+		isTranslatable(collection) && params.locale != null && Object.hasOwn(locales, params.locale)
+			? params.locale
 			: undefined;
 
 	const entries = await listEntrySummaries(
@@ -205,9 +229,15 @@ export async function loadCollection(
 
 export async function loadNewEntry(
 	cms: Cms,
-	name: string,
 	session: Session | undefined,
+	params: { collection: string },
 ): Promise<PageResult<EditorProps>> {
+	const { collection: name } = params;
+
+	if (session == null) {
+		return redirectToLogin(`/admin/collections/${name}/new`);
+	}
+
 	const collection = getCollection(cms, name);
 
 	if (collection == null) {
@@ -239,10 +269,15 @@ export async function loadNewEntry(
 
 export async function loadEntry(
 	cms: Cms,
-	params: { collection: string; id: string },
 	session: Session | undefined,
+	params: { collection: string; id: string },
 ): Promise<PageResult<EditorProps>> {
 	const { collection: name, id } = params;
+
+	if (session == null) {
+		return redirectToLogin(`/admin/collections/${name}/entries/${id}`);
+	}
+
 	const collection = getCollection(cms, name);
 
 	if (collection == null || !v.is(EntryIdSchema, id)) {
@@ -283,9 +318,15 @@ export async function loadEntry(
 
 export async function loadSingleton(
 	cms: Cms,
-	name: string,
 	session: Session | undefined,
+	params: { singleton: string },
 ): Promise<PageResult<EditorProps>> {
+	const { singleton: name } = params;
+
+	if (session == null) {
+		return redirectToLogin(`/admin/singletons/${name}`);
+	}
+
 	const singleton = getSingleton(cms, name);
 
 	if (singleton == null) {
@@ -312,7 +353,14 @@ export async function loadSingleton(
 	};
 }
 
-export async function loadMediaLibrary(cms: Cms): Promise<PageResult<MediaLibraryProps>> {
+export async function loadMediaLibrary(
+	cms: Cms,
+	session: Session | undefined,
+): Promise<PageResult<MediaLibraryProps>> {
+	if (session == null) {
+		return redirectToLogin("/admin/media");
+	}
+
 	const media = await listMediaOptions(cms, await getLatestRevision(cms));
 
 	return {
@@ -326,9 +374,15 @@ export async function loadMediaLibrary(cms: Cms): Promise<PageResult<MediaLibrar
 
 export async function loadMediaEntry(
 	cms: Cms,
-	id: string,
 	session: Session | undefined,
+	params: { id: string },
 ): Promise<PageResult<MediaEntryProps>> {
+	const { id } = params;
+
+	if (session == null) {
+		return redirectToLogin(`/admin/media/${id}`);
+	}
+
 	if (!v.is(EntryIdSchema, id)) {
 		return notFound;
 	}

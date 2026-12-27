@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Result } from "better-result";
 import * as v from "valibot";
 
+import { type Actor, canPublish, getAuthor } from "./auth/types.ts";
 import type { Config } from "./schema/config.ts";
 import { type MergeConflict, mergeChanges } from "./schema/merge.ts";
 import { getLocaleVersion } from "./schema/publish-locale.ts";
@@ -18,6 +19,7 @@ import {
 	resolveRef,
 } from "./storage/types.ts";
 import {
+	createForbiddenError,
 	EntryConflictError,
 	EntryExistsError,
 	EntryNotFoundError,
@@ -125,10 +127,10 @@ export interface Drafts {
 		target: EntryTarget;
 		data: unknown;
 		revision: Revision;
-		author: Author;
+		actor: Actor;
 	}) => Promise<Result<SaveResult, WriteError>>;
 	/**
-	 * Publishes `data` - usually the draft's, possibly with further changes - and deletes the draft.
+	 * Only for editors. Publishes `data` - usually the draft's, possibly with further changes - and deletes the draft.
 	 *
 	 * With a `locale`, other translations stay as published, and changes to them stay in the draft. Everything which is
 	 * not translated is published too, since it is the same in all languages.
@@ -137,7 +139,7 @@ export interface Drafts {
 		target: EntryTarget;
 		data: unknown;
 		revision: Revision;
-		author: Author;
+		actor: Actor;
 		locale?: string;
 	}) => Promise<Result<PublishResult, WriteError>>;
 	/** The review request of a draft, by the draft's revision. */
@@ -149,25 +151,26 @@ export interface Drafts {
 	requestReview: (params: {
 		target: EntryTarget;
 		revision: Revision;
-		author: Author;
+		actor: Actor;
 		now?: Date;
 	}) => Promise<Result<Revision, WriteError>>;
 	/** Withdraws the draft's review request, unless someone else changed the draft since `revision`. */
 	withdrawReview: (params: {
 		target: EntryTarget;
 		revision: Revision;
-		author: Author;
+		actor: Actor;
 	}) => Promise<Result<Revision, WriteError>>;
 	/** Deletes the draft, unless someone else changed it since `revision`. */
 	discard: (params: {
 		target: EntryTarget;
 		revision: Revision;
+		actor: Actor;
 	}) => Promise<Result<void, WriteError>>;
-	/** Deletes the published entry, and its draft. */
+	/** Only for editors. Deletes the published entry, and its draft. */
 	remove: (params: {
 		target: EntryTarget;
 		revision: Revision;
-		author: Author;
+		actor: Actor;
 	}) => Promise<Result<WriteResult | undefined, WriteError>>;
 }
 
@@ -432,9 +435,15 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			};
 		},
 
-		save: (params) => saveDraft({ ...params, canMerge: true }),
+		save: ({ actor, ...params }) =>
+			saveDraft({ ...params, author: getAuthor(actor), canMerge: true }),
 
-		async publish({ target, data: input, revision, author, locale }) {
+		async publish({ target, data: input, revision, actor, locale }) {
+			if (!canPublish(actor)) {
+				return Result.err(createForbiddenError());
+			}
+
+			const author = getAuthor(actor);
 			const resolved = resolveTarget(config, target);
 
 			if (resolved.isErr()) {
@@ -552,7 +561,8 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 		getReviewRequest,
 
-		requestReview({ target, revision, author, now = new Date() }) {
+		requestReview({ target, revision, actor, now = new Date() }) {
+			const author = getAuthor(actor);
 			const data = { requestedBy: author, requestedAt: now.toISOString() } satisfies ReviewRequest;
 
 			return updateReviewRequest({
@@ -564,7 +574,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			});
 		},
 
-		async withdrawReview({ target, revision, author }) {
+		async withdrawReview({ target, revision, actor }) {
 			/** Nothing to withdraw - e.g. someone else withdrew it already. */
 			if (
 				(await storage.resolve(getDraftRef(target))) === revision &&
@@ -576,7 +586,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			return updateReviewRequest({
 				target,
 				revision,
-				author,
+				author: getAuthor(actor),
 				change: { type: "delete", path: reviewRequestPath },
 				action: "withdraw-review",
 			});
@@ -595,7 +605,11 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			return Result.ok(undefined);
 		},
 
-		async remove({ target, revision, author }) {
+		async remove({ target, revision, actor }) {
+			if (!canPublish(actor)) {
+				return Result.err(createForbiddenError());
+			}
+
 			const resolved = resolveTarget(config, target);
 
 			if (resolved.isErr()) {
@@ -614,7 +628,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 			/** An entry which only exists as a draft is removed by discarding the draft. */
 			if ((await storage.read(base, resolved.value.path)) !== undefined) {
-				result = await writer.remove({ target, since: base, author });
+				result = await writer.remove({ target, since: base, author: getAuthor(actor) });
 			} else if (draftHead == null) {
 				return Result.err(
 					new EntryNotFoundError({ code: "not-found", message: "There is no entry with this id." }),

@@ -2,14 +2,20 @@ import { Result, TaggedError } from "better-result";
 import * as v from "valibot";
 
 import type { SealedCodec } from "../auth/sealed.ts";
+import { type Actor, canPublish, getAuthor } from "../auth/types.ts";
 import type { Drafts } from "../drafts.ts";
 import type { AssetStorage } from "./assets.ts";
 import { type MediaContentType, isMediaContentType, mediaContentTypes } from "./content-types.ts";
 import type { Config } from "../schema/config.ts";
 import { slugify } from "../slug.ts";
-import type { Author, ContentStorage, Revision } from "../storage/types.ts";
+import type { ContentStorage, Revision } from "../storage/types.ts";
 import { type EntryUsage, findUsages } from "../usages.ts";
-import { type WriteError, type WriteResult, createWriter } from "../writer.ts";
+import {
+	type WriteError,
+	type WriteResult,
+	createForbiddenError,
+	createWriter,
+} from "../writer.ts";
 
 export class MediaUploadError extends TaggedError("MediaUploadError")<{
 	readonly code: "file-too-large" | "unsupported-file-type" | "upload-expired" | "upload-failed";
@@ -46,12 +52,13 @@ export interface MediaService {
 		filename: string;
 		contentType: string;
 		size: number;
+		actor: Actor;
 	}) => Promise<Result<Upload, MediaUploadError>>;
 	/** Stores a file uploaded through the server, i.e. when the asset storage has no direct upload urls. */
 	receiveUpload: (params: {
 		token: string;
 		content: Uint8Array;
-		author: Author;
+		actor: Actor;
 	}) => Promise<Result<void, MediaUploadError>>;
 	/** Creates the media entry for an uploaded file. */
 	complete: (params: {
@@ -62,15 +69,15 @@ export interface MediaService {
 		width?: number;
 		height?: number;
 		alt?: string;
-		author: Author;
+		actor: Actor;
 	}) => Promise<Result<WriteResult, MediaUploadError | WriteError>>;
 	/** Entries which reference the media entry, in their published version or a draft. */
 	findUsages: (id: string) => Promise<Array<MediaUsage>>;
-	/** Deletes the media entry and its file - unless it is still used. */
+	/** Only for editors. Deletes the media entry and its file - unless it is still used. */
 	remove: (params: {
 		id: string;
 		revision: Revision;
-		author: Author;
+		actor: Actor;
 	}) => Promise<Result<WriteResult | undefined, MediaInUseError | WriteError>>;
 }
 
@@ -167,7 +174,7 @@ export function createMediaService(params: {
 			return Result.ok({ id, key, url, headers });
 		},
 
-		async receiveUpload({ token, content, author }) {
+		async receiveUpload({ token, content, actor }) {
 			const upload = await uploadTokens.unseal(token);
 
 			if (upload == null) {
@@ -192,13 +199,13 @@ export function createMediaService(params: {
 				key: upload.key,
 				content,
 				contentType: upload.contentType,
-				author,
+				author: getAuthor(actor),
 			});
 
 			return Result.ok(undefined);
 		},
 
-		async complete({ id, key, filename, contentType, width, height, alt = "", author }) {
+		async complete({ id, key, filename, contentType, width, height, alt = "", actor }) {
 			const target = getAssets(uploadTo);
 
 			/** The key must be the one `createUpload()` derived for this id - so it cannot point at another file. */
@@ -252,14 +259,18 @@ export function createMediaService(params: {
 					key,
 				},
 				expect: { type: "absent" },
-				author,
+				author: getAuthor(actor),
 				action: "upload",
 			});
 		},
 
 		findUsages: findMediaUsages,
 
-		async remove({ id, revision, author }) {
+		async remove({ id, revision, actor }) {
+			if (!canPublish(actor)) {
+				return Result.err(createForbiddenError());
+			}
+
 			const usages = await findMediaUsages(id);
 
 			if (usages.length > 0) {
@@ -277,7 +288,7 @@ export function createMediaService(params: {
 			const result = await drafts.remove({
 				target: { kind: "collection", collection, id },
 				revision,
-				author,
+				actor,
 			});
 
 			/** After the entry, so that a failure leaves an unused file behind, rather than an entry without its file. */

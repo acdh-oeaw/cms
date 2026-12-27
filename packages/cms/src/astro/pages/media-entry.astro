@@ -8,7 +8,7 @@ import AdminLayout from "../components/admin-layout.astro";
 import { EntryEditor } from "../components/entry-editor.tsx";
 import { toResponse } from "../page-result.ts";
 
-const result = await loadMediaEntry(cms, Astro.params.id!, Astro.locals.session);
+const result = await loadMediaEntry(cms, Astro.locals.session, { id: Astro.params.id! });
 
 if (result.type !== "ok") {
 	return toResponse(result);

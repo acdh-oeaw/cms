@@ -157,6 +157,7 @@ describe("the version to publish in one language", () => {
 
 describe("publishing one language", () => {
 	const author = { name: "Jane Doe", email: "jane@example.org" };
+	const actor = { role: "editor", identity: author } as const;
 	const target = { kind: "collection", collection: "pages", id: "a" } as const;
 	const draftRef = "cms/drafts/collections/pages/a";
 
@@ -186,12 +187,12 @@ describe("publishing one language", () => {
 			target,
 			data: page("", "Neu"),
 			revision: published.revision,
-			author,
+			actor,
 		});
 		const requested = await drafts.requestReview({
 			target,
 			revision: saved.unwrap().revision,
-			author,
+			actor,
 		});
 
 		expect(requested.isErr()).toBe(true);
@@ -202,7 +203,7 @@ describe("publishing one language", () => {
 				target,
 				data: page("", "Neuer"),
 				revision: saved.unwrap().revision,
-				author,
+				actor,
 				locale: "de",
 			})
 		).unwrap();
@@ -216,13 +217,13 @@ describe("publishing one language", () => {
 			target,
 			data: page("Page 2", "Neuer"),
 			revision: result.draft!.revision,
-			author,
+			actor,
 		});
 		const all = await drafts.publish({
 			target,
 			data: page("Page 2", "Neuer"),
 			revision: later.unwrap().revision,
-			author,
+			actor,
 		});
 
 		expect(all.unwrap().draft).toBeUndefined();
@@ -237,7 +238,7 @@ describe("publishing one language", () => {
 			target,
 			data: page("Page", "Neu"),
 			revision: published.revision,
-			author,
+			actor,
 			locale: "de",
 		});
 
@@ -249,7 +250,7 @@ describe("publishing one language", () => {
 			target,
 			data: page("Changed", "Neuer"),
 			revision: result.unwrap().revision,
-			author,
+			actor,
 			locale: "de",
 		});
 
@@ -265,7 +266,7 @@ describe("publishing one language", () => {
 			target,
 			data: page("", "Neu"),
 			revision: published.revision,
-			author,
+			actor,
 			locale: "de",
 		});
 
@@ -277,7 +278,7 @@ describe("publishing one language", () => {
 	test("still notices when someone else published in the meantime", async () => {
 		const { drafts, file } = setup(files);
 		const publish = async (locale: string | undefined, data: unknown, revision: string) =>
-			drafts.publish({ target, data, revision, author, locale });
+			drafts.publish({ target, data, revision, actor, locale });
 
 		const { published } = await drafts.load(target);
 		const first = await publish("de", page("Changed", "Neu"), published.revision);
@@ -295,14 +296,14 @@ describe("publishing one language", () => {
 			target,
 			data: page("Page", ""),
 			revision,
-			author,
+			actor,
 			locale: "de",
 		});
 		const missing = await drafts.publish({
 			target,
 			data: page("Page", undefined),
 			revision,
-			author,
+			actor,
 			locale: "de",
 		});
 

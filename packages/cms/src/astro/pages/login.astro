@@ -8,10 +8,9 @@ import { LoginView } from "../../admin/views/login.tsx";
 import AdminLayout from "../components/admin-layout.astro";
 import { toResponse } from "../page-result.ts";
 
-const result = loadLogin(cms, {
+const result = loadLogin(cms, Astro.locals.session, {
 	brand,
 	searchParams: Astro.url.searchParams,
-	session: Astro.locals.session,
 });
 
 if (result.type !== "ok") {

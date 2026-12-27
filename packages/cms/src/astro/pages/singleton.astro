@@ -7,7 +7,9 @@ import AdminLayout from "../components/admin-layout.astro";
 import { EntryEditor } from "../components/entry-editor.tsx";
 import { toResponse } from "../page-result.ts";
 
-const result = await loadSingleton(cms, Astro.params.singleton!, Astro.locals.session);
+const result = await loadSingleton(cms, Astro.locals.session, {
+	singleton: Astro.params.singleton!,
+});
 
 if (result.type !== "ok") {
 	return toResponse(result);
