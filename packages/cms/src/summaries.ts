@@ -1,18 +1,18 @@
 import * as v from "valibot";
 
-import type { Cms } from "../cms.ts";
-import { type Draft, getDraftRef } from "../drafts.ts";
-import { type MediaEntryData, mediaCollectionName } from "../media/collection.ts";
-import type { AnyCollection, AnySingleton } from "../schema/config.ts";
-import { type Fields, isReferenceField } from "../schema/fields.ts";
-import { forEachField } from "../schema/index.ts";
-import type { RichTextField } from "../schema/rich-text.ts";
-import { getEntryLocales, getFieldValue, isTranslatable } from "../schema/translations.ts";
-import { type Revision, publishedRef, resolveRef } from "../storage/types.ts";
-import type { EntryUsage } from "../usages.ts";
+import type { Cms } from "./cms.ts";
+import { type Draft, getDraftRef } from "./drafts.ts";
+import { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
+import type { AnyCollection, AnySingleton } from "./schema/config.ts";
+import { type Fields, isReferenceField } from "./schema/fields.ts";
+import { forEachField } from "./schema/index.ts";
+import type { RichTextField } from "./schema/rich-text.ts";
+import { getEntryLocales, getFieldValue, isTranslatable } from "./schema/translations.ts";
+import { type Revision, publishedRef, resolveRef } from "./storage/types.ts";
+import type { EntryUsage } from "./usages.ts";
 
 /**
- * Server-side helpers for the admin pages. These read raw, unvalidated data - unlike the reader - so that entries which
+ * What lists, pickers, and the api show of entries. These read raw, unvalidated data - unlike the reader - so that entries which
  * do not match the schema, e.g. after a manual edit or a schema change, can still be listed and fixed.
  */
 

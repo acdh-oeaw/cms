@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-import { getMediaOption } from "./admin/server.ts";
+import { getMediaOption } from "./summaries.ts";
 import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { getAuthor, parseBody, toErrorResponse } from "./entry-api.ts";

@@ -5,7 +5,7 @@ import * as v from "valibot";
 import { getCmsFixture } from "./translations-fixture.ts";
 import { getIn } from "../src/admin/components/data.ts";
 import { loadCollection } from "../src/admin/pages.ts";
-import { listEntrySummaries } from "../src/admin/server.ts";
+import { listEntrySummaries } from "../src/summaries.ts";
 import { getImageData } from "../src/media/entry.ts";
 import { getContentAlternates, getContentPaths } from "../src/paths.ts";
 import { ContentValidationError, createReader } from "../src/reader.ts";

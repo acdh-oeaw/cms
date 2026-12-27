@@ -18,7 +18,7 @@ import {
 	listMediaOptions,
 	describeUsages,
 	loadReferenceOptions,
-} from "./server.ts";
+} from "../summaries.ts";
 import type { CollectionViewProps } from "./views/collection.tsx";
 import type { DashboardViewProps } from "./views/dashboard.tsx";
 import type { LoginViewProps } from "./views/login.tsx";

@@ -5,7 +5,7 @@ import { PageHeader } from "../components/page-header.tsx";
 import { Badge } from "../components/ui/badge.tsx";
 import { buttonStyles } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
-import type { EntrySummary } from "../server.ts";
+import type { EntrySummary } from "../../summaries.ts";
 
 export interface CollectionViewProps {
 	name: string;
