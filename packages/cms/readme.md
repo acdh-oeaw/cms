@@ -1,6 +1,6 @@
 # @acdh-oeaw/cms
 
-A modular CMS: a typed content schema, an admin UI at `/admin` with drafts, previews, and reviews, and a media library.
+A modular CMS: a typed content schema, an admin UI at `/admin` with drafts, previews, reviews, and comments, and a media library.
 Where content and files are stored, and how editors sign in, are interchangeable layers. Content can be stored in a GitHub
 repository, or with a storage adapter of your own.
 

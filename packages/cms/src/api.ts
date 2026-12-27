@@ -2,6 +2,7 @@ import { handleCallback, login, logout } from "./auth/api.ts";
 import { createErrorResponse } from "./api-errors.ts";
 import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
+import { createCommentHandlers } from "./comment-api.ts";
 import { createEntryHandlers, getEntryUsages } from "./entry-api.ts";
 import { handleRateLimits } from "./http.ts";
 import { getLogger } from "./logger.ts";
@@ -94,6 +95,7 @@ async function dispatch<TArgs extends Array<unknown>>(
  */
 export function createApiHandler(cms: Cms): (context: RequestContext) => Promise<Response> {
 	const entries = createEntryHandlers(cms);
+	const comments = createCommentHandlers(cms);
 
 	function createEntryRoutes(
 		path: string,
@@ -103,6 +105,14 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 			(name: keyof typeof entries): Handler<[Session]> =>
 			(context, params, session) =>
 				entries[name](context, { target: getTarget(params), session });
+		const handleComment =
+			(name: keyof typeof comments): Handler<[Session]> =>
+			(context, params, session) =>
+				comments[name](context, {
+					target: getTarget(params),
+					session,
+					id: params.comment ?? "",
+				});
 
 		return {
 			[`${path}/draft`]: { PUT: handle("saveDraft"), DELETE: handle("discardDraft") },
@@ -110,6 +120,12 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 			[`${path}/review/approve`]: { POST: handle("approve") },
 			[`${path}/review/request-changes`]: { POST: handle("requestChanges") },
 			[`${path}/publish`]: { POST: handle("publish") },
+			[`${path}/comments`]: { GET: handleComment("list"), POST: handleComment("add") },
+			[`${path}/comments/:comment`]: { DELETE: handleComment("remove") },
+			[`${path}/comments/:comment/resolve`]: {
+				POST: handleComment("resolve"),
+				DELETE: handleComment("reopen"),
+			},
 		};
 	}
 

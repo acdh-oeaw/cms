@@ -357,10 +357,20 @@ added, removed, or moved, in each language.
 An approval is information for editors, not a requirement: they can publish drafts without one, and contributors cannot
 publish with one. The review goes away when the draft is published, or discarded.
 
+### Comments
+
+Everyone who can sign in can comment on an entry: on all of it, on a field in one language, or on a section. Comments can be
+resolved, and reopened, by everyone, and deleted by whoever wrote them, and by editors.
+
+Comments are not part of a draft. They stay when it is published, or discarded, and are only deleted with the entry. They
+are not on the site, but in the repository, **where everyone who can read it can read them**, with the name and email
+address of who wrote them. Deleted ones remain in its history.
+
 ### Branches
 
 Published content is on the `main` branch. With GitHub storage, drafts are on branches of their own: do not merge or
-delete these by hand. With filesystem storage, drafts are in `.cms/`, which should be ignored by Git.
+delete these by hand. The same goes for `cms/comments`, which has the comments of all entries, and is never merged: exclude it
+from anything which cleans up old branches. With filesystem storage, drafts and comments are in `.cms/`, which should be ignored by Git.
 
 Each item of `blocks` has an `id`, by which it is recognized after it was moved, or edited, and which can be used e.g. as
 `key` in React. It is optional in files written by hand: until the entry is saved in the admin UI, the item is numbered,

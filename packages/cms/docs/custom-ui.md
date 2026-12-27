@@ -7,7 +7,7 @@ another one, with a different component library, or framework:
 | ---------------------------- | -------------- | --------------------------------------------------------------------- |
 | `@acdh-oeaw/cms/admin/pages` | on the server  | the data for each page, and for the navigation                        |
 | `@acdh-oeaw/cms/editor`      | in the browser | the state of the editor, uploads, rich text, and a client for the API |
-| `@acdh-oeaw/cms/react`       | in the browser | hooks for the state of the editor, and uploads                        |
+| `@acdh-oeaw/cms/react`       | in the browser | hooks for the state of the editor, comments, and uploads              |
 
 To only change how the admin UI looks, or to add pages to it, see [admin pages of your own](admin-ui.md).
 
@@ -113,6 +113,8 @@ export function Editor(props: EditorProps) {
 - `editor.getChanges()` returns how the entry differs from its published version, field by field, with a `type`, e.g. `added`,
   `labels`, a `locale`, and the values `before` and `after`. `diffText()` compares two texts by word, and `diffItems()` two
   lists, or the `content` of two rich texts. `getChanges()` compares any two versions.
+- Comments are separate from the editor: `useComments()`, or `createCommentsStore()`, loads, adds, and resolves them.
+  `getCommentFields()` returns what they can be about, with labels.
 - Ask for confirmation before `editor.run("delete")`, or `"discard"`. The editor does not.
 
 With other frameworks, use the store itself. It has the same functions, `getState()` for everything else, which returns the

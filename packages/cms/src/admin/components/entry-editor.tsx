@@ -24,6 +24,7 @@ import { FormContext as FormPropsContext, type FormProps } from "react-aria-comp
 import { I18nProvider } from "react-aria-components/I18nProvider";
 
 import { ChangesList } from "./changes-list.tsx";
+import { Comments } from "./comments.tsx";
 import { EntryUsages } from "./entry-usages.tsx";
 import {
 	FieldsControl,
@@ -306,6 +307,15 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 											<FileDiff aria-hidden={true} />
 											Show changes
 										</Button>
+									)}
+									{!isNew && (
+										<Comments
+											target={target}
+											descriptor={descriptor}
+											data={editor.data}
+											locales={config.locales}
+											locale={locale}
+										/>
 									)}
 									{previewUrl != null && (
 										<Link

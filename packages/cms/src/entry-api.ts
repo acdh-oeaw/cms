@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { type ApiErrorBody, createErrorResponse } from "./api-errors.ts";
 import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
+import { getLogger } from "./logger.ts";
 import { mediaCollectionName } from "./media/collection.ts";
 import type { RequestContext } from "./request.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
@@ -105,7 +106,19 @@ export function createEntryHandlers(cms: Cms): {
 	publish: EntryHandler;
 	remove: EntryHandler;
 } {
-	const { drafts } = cms;
+	const { drafts, comments } = cms;
+
+	/** Once the entry is gone. Failing here must not look as if deleting the entry had failed. */
+	async function removeComments(
+		context: RequestContext,
+		{ target, session }: { target: EntryTarget; session: Session },
+	): Promise<void> {
+		try {
+			(await comments.removeAll({ target, actor: session })).unwrap();
+		} catch (error) {
+			getLogger(cms, context).error("Deleting the comments of a deleted entry failed.", error);
+		}
+	}
 
 	/** With the review, since the admin ui does not know e.g. the name of who is signed in. */
 	async function toReviewResponse(
@@ -176,7 +189,15 @@ export function createEntryHandlers(cms: Cms): {
 				revision: body.data.revision,
 			});
 
-			return result.isOk() ? Response.json({}) : toErrorResponse(result.error);
+			if (result.isErr()) {
+				return toErrorResponse(result.error);
+			}
+
+			if ((await drafts.load(target)).published.data === undefined) {
+				await removeComments(context, { target, session });
+			}
+
+			return Response.json({});
 		},
 
 		/** Anyone may ask for a review, e.g. contributors, who cannot publish themselves. */
@@ -295,6 +316,8 @@ export function createEntryHandlers(cms: Cms): {
 			if (result.value != null) {
 				await cms.invalidate(context.invalidate, result.value.paths);
 			}
+
+			await removeComments(context, { target, session });
 
 			return Response.json({});
 		},
