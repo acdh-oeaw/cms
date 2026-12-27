@@ -81,6 +81,13 @@ export function isTextNode(node: RichTextNode): node is RichTextTextNode {
 	return node.type === "text";
 }
 
+/** Without empty paragraphs, which are not rendered, e.g. the one tiptap keeps after a trailing block. */
+export function getVisibleNodes(document: RichTextDocument): Array<RichTextNode> {
+	return document.content.filter(
+		(node) => isTextNode(node) || node.type !== "paragraph" || (node.content?.length ?? 0) > 0,
+	);
+}
+
 /** Whether there is any text, or custom block - and not only e.g. empty paragraphs. */
 export function hasRichTextContent(document: RichTextDocument): boolean {
 	const hasContent = (node: RichTextNode): boolean => {

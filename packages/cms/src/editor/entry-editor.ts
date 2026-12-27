@@ -1,3 +1,4 @@
+import { type Change, getChanges } from "../schema/changes.ts";
 import type { AnyCollection, AnySingleton, Config } from "../schema/config.ts";
 import { mergeChanges } from "../schema/merge.ts";
 import { getLocaleVersion } from "../schema/publish-locale.ts";
@@ -171,6 +172,8 @@ export interface EntryEditorActions {
 	/** Only for new entries. Without an id, it is derived from the title again. */
 	setId: (id: string | undefined) => void;
 	setValue: (path: Path, value: unknown) => void;
+	/** How the entry differs from the published version, including unsaved changes. */
+	getChanges: () => ReadonlyArray<Change>;
 	/** What else is published with the current language: labels of changed shared fields, and new sections. */
 	getSharedChanges: () => { sharedChanges: ReadonlyArray<string>; hasNewSections: boolean };
 	/**
@@ -748,6 +751,12 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 		setValue(path, value) {
 			update({ data: setIn(store.getState().data, path, value) });
+		},
+
+		getChanges() {
+			const { data, publishedData } = store.getState();
+
+			return getChanges(descriptor, { before: publishedData, after: data });
 		},
 
 		getSharedChanges() {

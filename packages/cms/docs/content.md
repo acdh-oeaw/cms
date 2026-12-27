@@ -351,6 +351,9 @@ is shown above the draft. The review is part of the draft, and has one of these 
 | `changes-requested` | a review is requested again, also while the draft is changed           |
 | `approved`          | the content of the draft changes. The status is `requested` again then |
 
+"Show changes" in the editor compares an entry with its published version: which words, paragraphs, and sections were
+added, removed, or moved, in each language.
+
 An approval is information for editors, not a requirement: they can publish drafts without one, and contributors cannot
 publish with one. The review goes away when the draft is published, or discarded.
 
