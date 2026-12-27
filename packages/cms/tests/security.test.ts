@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import * as v from "valibot";
+
 import { loadMediaEntry } from "../src/admin/pages.ts";
 import { createApiHandler } from "../src/api.ts";
 import type { Session } from "../src/auth/sessions.ts";
@@ -342,6 +344,21 @@ test("urls only have schemes which are safe in links", async () => {
 	}
 
 	expect((await publish("mailto:a@example.org")).isOk()).toBe(true);
+});
+
+test("urls can be relative if the field allows it, but are as safe", () => {
+	const { schema } = fields.url({ label: "Link", allowRelative: true });
+	const isValid = (value: string) => v.safeParse(schema, value).success;
+
+	for (const link of ["/about", "#contact", "https://example.org", "mailto:a@example.org"]) {
+		expect(isValid(link)).toBe(true);
+	}
+
+	for (const link of ["javascript:alert(1)", "//evil.example", "about", ""]) {
+		expect(isValid(link)).toBe(false);
+	}
+
+	expect(v.safeParse(fields.url({ label: "Link" }).schema, "/about").success).toBe(false);
 });
 
 test("content is published to the configured branch", async () => {

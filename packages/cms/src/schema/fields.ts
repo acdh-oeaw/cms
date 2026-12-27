@@ -166,28 +166,44 @@ export function textarea(params: FieldParams<string>): TextareaField {
 	};
 }
 
-export type UrlField = Field<"url", v.GenericSchema<string>>;
+export interface UrlField extends Field<"url", v.GenericSchema<string>> {
+	readonly allowRelative: boolean;
+}
 
-export function url(params: FieldParams<string>): UrlField {
-	const { label, description, validation } = params;
+/** `v.url()` accepts any scheme, but sites use the value as a link, where e.g. `javascript:` would run a script. */
+const AbsoluteUrlSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.url(),
+	v.check(
+		(value) => !URL.canParse(value) || isSafeHref(value),
+		createMessage({ code: "url" }, "Must be an http(s), mailto, or tel url."),
+	),
+);
+
+const LinkSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.check(
+		isSafeHref,
+		createMessage({ code: "link" }, "Must be an http(s), mailto, tel, or relative url."),
+	),
+);
+
+export function url(
+	params: FieldParams<string> & {
+		/** Also accept links to the site itself, i.e. paths like `/about`, and fragments like `#contact`. */
+		allowRelative?: boolean;
+	},
+): UrlField {
+	const { label, description, validation, allowRelative = false } = params;
 
 	return {
 		kind: "url",
 		label,
 		description,
-		/** `v.url()` accepts any scheme, but sites use the value as a link, where e.g. `javascript:` would run a script. */
-		schema: refine(
-			v.pipe(
-				v.string(),
-				v.trim(),
-				v.url(),
-				v.check(
-					(value) => !URL.canParse(value) || isSafeHref(value),
-					createMessage({ code: "url" }, "Must be an http(s), mailto, or tel url."),
-				),
-			),
-			validation,
-		),
+		allowRelative,
+		schema: refine(allowRelative ? LinkSchema : AbsoluteUrlSchema, validation),
 		defaultValue: () => "",
 	};
 }
