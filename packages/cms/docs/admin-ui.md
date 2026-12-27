@@ -93,7 +93,8 @@ if (page.type === "redirect") return Astro.redirect(page.location);
 
 - The editor needs the config of the app. In Next.js, it is the component created with `createEntryEditor()`. In Astro, it
   is `EntryEditor` from `@acdh-oeaw/cms/astro/components/entry-editor`, with `client:only="react"`.
-- In Astro, `MediaUploader` needs `client:load`.
+- In Astro, `MediaUploader` needs `client:load`. Add `export const prerender = false` to pages, unless `output` is
+  `"server"`, and restart the dev server after adding a page which replaces a default one.
 - To replace the dashboard in Next.js, rename `[[...path]]` to `[...path]`, and add a `page.tsx` next to it.
 - `@acdh-oeaw/cms/admin/messages` has the English texts for titles, errors, and validation issues.
 
