@@ -52,9 +52,8 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
 - **Content storage** versions JSON documents and files: named refs point to immutable revisions, and commits detect
   conflicts. Throw a `RateLimitError` when the backend asks to slow down, so that editors are told when to try again,
   and a `RefNotFoundError` for commits to a ref which does not exist.
-- **Asset storage**: media entries record the name of the storage which holds their file. To switch, add the new storage,
-  set `uploadTo`, and keep the old one in `storages`, so that existing files are still served.
-  `createS3AssetStorage()` takes a `Bun.S3Client`, or any object with the same few methods.
+- **Asset storage**: without `assets`, files are stored in the repository, next to their media entry. To store new ones
+  elsewhere, see [below](#storing-files-in-s3).
 - **Auth** is split in two: a provider establishes who someone is, with a redirect flow, and an authorizer decides on
   every request whether they are a `contributor`, who can save drafts, upload media, and request reviews, or an
   `editor`, who can also publish and delete. Mark your own with `developmentOnly` if they let anyone in: these are refused
@@ -122,6 +121,37 @@ createCms({ logger /* ... */ });
 - The memory search backend, and the caches of Astro and Next.js by default, are separate for each instance: with more
   than one, use Typesense, and a shared cache.
 - Do not cache pages with search results.
+
+## Storing files in S3
+
+`createS3AssetStorage()` takes a `Bun.S3Client`, or any object with the same few methods. Media entries record the name of
+the storage which holds their file. If there are files in the repository already, keep that storage too, so that they are
+still served:
+
+```ts
+const storage = createGitHubStorage({ client });
+const bucket = "media";
+
+createCms({
+	config,
+	storage,
+	assets: {
+		/** New files go to the first one, unless `uploadTo` names another one, i.e. `s3`, or `repo`. */
+		storages: [
+			createS3AssetStorage({ client: new Bun.S3Client({ bucket /* ... */ }), bucket }),
+			createRepositoryAssetStorage({
+				storage,
+				path: config.collections.media.path,
+				commitMessage: config.commitMessage,
+			}),
+		],
+	},
+	/* ... */
+});
+```
+
+Browsers upload directly to the bucket, which needs a CORS rule for this: allow `PUT`, with a `content-type` header, from
+the origin of the site.
 
 ## Redirects
 
