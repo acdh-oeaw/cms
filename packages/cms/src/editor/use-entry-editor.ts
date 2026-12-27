@@ -58,20 +58,40 @@ export interface EntryEditorOptions {
 export type EntryAction =
 	"delete" | "discard" | "publish" | "publish-locale" | "review" | "save" | "withdraw-review";
 
+/** What was done. Deleting, and discarding, leave the page instead. */
+export type EntryEditorResult = { at: Date } & (
+	| { action: "publish-locale"; locale: string }
+	| { action: "publish" | "review" | "withdraw-review" }
+	| {
+			action: "save";
+			/** Whether the draft cannot be published yet. */
+			isIncomplete: boolean;
+			/** Whether it includes changes someone else made in the meantime. */
+			isMerged: boolean;
+	  }
+);
+
+export type EntryEditorError =
+	| ApiError
+	/** See `issues`. The entry can still be published in only one language, if there is a `publishableLocale`. */
+	| { code: "invalid-fields"; publishableLocale?: string }
+	/** The draft was saved, but includes changes of someone else, which should be checked before the review. */
+	| { code: "merged-before-review" }
+	/** New entries need an id, which is derived from the title. */
+	| { code: "missing-id" }
+	/** Without a connection. */
+	| { code: "network" };
+
 export type EntryEditorStatus =
 	| { type: "busy"; action: EntryAction }
-	| { type: "done"; message: string }
-	| { type: "error"; message: string }
+	| { type: "done"; result: EntryEditorResult }
+	| { type: "error"; error: EntryEditorError }
 	| { type: "idle" };
 
 function getDescriptor(config: Config, target: EditorTarget): AnyCollection | AnySingleton {
 	return target.kind === "collection"
 		? config.collections[target.collection]!
 		: config.singletons[target.singleton]!;
-}
-
-function formatTime(date: Date): string {
-	return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
 const compareLocaleKey = "cms:compare-locale";
@@ -84,7 +104,8 @@ export interface EntryEditor {
 	/** Only for new entries. Without an id, it is derived from the title again. */
 	setId: (id: string | undefined) => void;
 	idIssues: ReadonlyArray<Issue>;
-	title: string;
+	/** `undefined` for new entries without one. */
+	title: string | undefined;
 	/** What is edited, including unsaved changes. */
 	data: unknown;
 	/** The path is relative to the entry. For translated fields it starts with `translations`, and the locale. */
@@ -188,7 +209,7 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 	const [isReviewRequested, setIsReviewRequested] = useState(options.isReviewRequested);
 	const [status, setStatus] = useState<EntryEditorStatus>({ type: "idle" });
 	const [showIssues, setShowIssues] = useState(false);
-	const [serverIssues, setServerIssues] = useState<Array<{ path: string; message: string }>>([]);
+	const [serverIssues, setServerIssues] = useState<Array<Pick<Issue, "path" | "reason">>>([]);
 	const [customId, setCustomId] = useState<string>();
 	const [copies, setCopies] = useState<Readonly<Record<string, number>>>({});
 	/** What is edited, and linked to. Without translated fields, links lead to the page in the first locale. */
@@ -237,7 +258,6 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 	const isDirty = JSON.stringify(data) !== savedData.current;
 	const isBusy = status.type === "busy";
 
-	const localeLabel = locale != null ? config.locales[locale]?.label : undefined;
 	const entryLocales = getEntryLocales(config, descriptor, data);
 	const publishedLocales = getEntryLocales(config, descriptor, publishedData);
 	/** Only makes a difference with other languages. */
@@ -252,7 +272,7 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 	/** Keeps its identity until the issues change, so that not every field renders again on every keystroke. */
 	const issuesKey = JSON.stringify([...clientIssues, ...serverIssues]);
 	const issues = useMemo(
-		() => groupIssues(JSON.parse(issuesKey) as Array<{ path: string; message: string }>),
+		() => groupIssues(JSON.parse(issuesKey) as Array<Pick<Issue, "path" | "reason">>),
 		[issuesKey],
 	);
 	const collectionLabels = useMemo(
@@ -282,7 +302,7 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 			: typeof slugSource === "string" && slugSource.trim() !== ""
 				? slugSource
 				: isNew
-					? `New ${descriptor.label.toLowerCase()} entry`
+					? undefined
 					: id;
 
 	const listUrl =
@@ -321,18 +341,9 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 		};
 	}, []);
 
-	function getErrorMessage(error: ApiError): string {
-		setServerIssues(error.issues ?? []);
-
-		if (error.status === 401) {
-			return "Your session has expired. Sign in again in another tab, then try again.";
-		}
-
-		if (error.retryAt != null) {
-			return `The content storage is limiting requests right now. Your changes are not lost - try again after ${formatTime(new Date(error.retryAt))}.`;
-		}
-
-		return error.message ?? `Something went wrong (${String(error.status)}).`;
+	function handleError(error: ApiError): void {
+		setServerIssues(error.code === "invalid-entry" ? [...error.issues] : []);
+		setStatus({ type: "error", error });
 	}
 
 	/** Sends an action's request, based on `base` - the loaded revision, or that of a draft saved right before. */
@@ -434,12 +445,13 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 
 				setStatus({
 					type: "error",
-					message:
+					error:
 						action === "save" && blockingIssues.length === 0
-							? "Please enter an id, or a title, to save a draft."
-							: canPublishLocale
-								? `Please fix the highlighted fields, or go back to ${localeLabel}, and select “Publish only ${localeLabel}” in the menu.`
-								: "Please fix the highlighted fields.",
+							? { code: "missing-id" }
+							: {
+									code: "invalid-fields",
+									...(canPublishLocale ? { publishableLocale: locale } : {}),
+								},
 				});
 				return;
 			}
@@ -455,7 +467,7 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 				const saved = await client.saveDraft({ data, revision: base });
 
 				if (!saved.ok) {
-					setStatus({ type: "error", message: getErrorMessage(saved.error) });
+					handleError(saved.error);
 					return;
 				}
 
@@ -464,8 +476,7 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 				if (applySaved(saved.data)) {
 					setStatus({
 						type: "error",
-						message:
-							"Draft saved, with changes someone else made in the meantime. Check these, then request the review again.",
+						error: { code: "merged-before-review" },
 					});
 					return;
 				}
@@ -477,7 +488,7 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 					: await request(action, base);
 
 			if (!result.ok) {
-				setStatus({ type: "error", message: getErrorMessage(result.error) });
+				handleError(result.error);
 				return;
 			}
 
@@ -524,20 +535,20 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 
 					setStatus({
 						type: "done",
-						message: `${isIncomplete ? "Incomplete draft" : "Draft"} saved at ${formatTime(new Date())}${isMerged ? ", with changes someone else made in the meantime" : ""}`,
+						result: { action, at: new Date(), isIncomplete, isMerged },
 					});
 					break;
 				}
 
 				case "review": {
 					setIsReviewRequested(true);
-					setStatus({ type: "done", message: `Review requested at ${formatTime(new Date())}` });
+					setStatus({ type: "done", result: { action, at: new Date() } });
 					break;
 				}
 
 				case "withdraw-review": {
 					setIsReviewRequested(false);
-					setStatus({ type: "done", message: "Review request withdrawn" });
+					setStatus({ type: "done", result: { action, at: new Date() } });
 					break;
 				}
 
@@ -546,7 +557,7 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 					setIsPublished(true);
 					setPublishedData(data);
 					setIsReviewRequested(false);
-					setStatus({ type: "done", message: `Published at ${formatTime(new Date())}` });
+					setStatus({ type: "done", result: { action, at: new Date() } });
 					break;
 				}
 
@@ -559,7 +570,7 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 					setIsReviewRequested((current) => current && hasRemainingDraft);
 					setStatus({
 						type: "done",
-						message: `${localeLabel} published at ${formatTime(new Date())}`,
+						result: { action, at: new Date(), locale: locale! },
 					});
 					break;
 				}
@@ -567,7 +578,7 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 		} catch {
 			setStatus({
 				type: "error",
-				message: "The request failed. Check your connection, and try again.",
+				error: { code: "network" },
 			});
 		}
 	}

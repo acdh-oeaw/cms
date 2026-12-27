@@ -14,13 +14,16 @@ export {
 	toDotPath,
 	validate,
 } from "./form.ts";
+export type { IssueReason } from "../schema/messages.ts";
 export { type TextLanguage, getTextLanguage } from "./language.ts";
 export type { Option } from "./options.ts";
 export { type BlockStorage, createRichTextExtensions } from "./rich-text.ts";
 export {
 	type EntryAction,
 	type EntryEditor,
+	type EntryEditorError,
 	type EntryEditorOptions,
+	type EntryEditorResult,
 	type EntryEditorStatus,
 	useEntryEditor,
 } from "./use-entry-editor.ts";

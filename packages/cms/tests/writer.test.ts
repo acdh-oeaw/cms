@@ -134,8 +134,8 @@ describe("writer", () => {
 		});
 
 		expect(result.isErr() && EntryValidationError.is(result.error) && result.error.issues).toEqual([
-			{ path: "title", message: "Required." },
-			{ path: "tags.1", message: "Required." },
+			{ path: "title", reason: { code: "required" } },
+			{ path: "tags.1", reason: { code: "required" } },
 		]);
 	});
 
@@ -244,7 +244,7 @@ describe("writer", () => {
 
 		expect(
 			created.isErr() && EntryValidationError.is(created.error) && created.error.issues,
-		).toEqual([{ path: "", message: "Reserved." }]);
+		).toEqual([{ path: "", reason: { code: "custom", message: "Reserved." } }]);
 		expect(updated.isOk()).toBe(true);
 	});
 

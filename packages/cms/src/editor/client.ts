@@ -1,3 +1,4 @@
+import type { ApiErrorBody } from "../api-errors.ts";
 import type { MediaContentType } from "../media/content-types.ts";
 import type { UsageSummary } from "../summaries.ts";
 import type { Option } from "./options.ts";
@@ -8,14 +9,8 @@ export type EditorTarget =
 	| { kind: "collection"; collection: string; id?: string }
 	| { kind: "singleton"; singleton: string };
 
-export interface ApiError {
-	status: number;
-	message?: string;
-	/** When the content storage is rate limiting. */
-	retryAt?: string;
-	/** Why the data does not match the schema. */
-	issues?: Array<{ path: string; message: string }>;
-}
+/** Responses which are not from the api, e.g. of a proxy, or of s3, have an `unknown` error. */
+export type ApiError = (ApiErrorBody | { code: "unknown" }) & { status: number };
 
 /** Without a connection, functions throw instead. */
 export type ApiResult<TData> = { ok: false; error: ApiError } | { ok: true; data: TData };
@@ -30,6 +25,15 @@ export interface PublishedEntry {
 	revision: string;
 	/** Whether changes to other languages remain, after publishing only one. */
 	hasDraft: boolean;
+}
+
+async function getError(response: Response): Promise<ApiError> {
+	const body = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null;
+
+	return {
+		...(typeof body?.code === "string" ? (body as ApiErrorBody) : { code: "unknown" as const }),
+		status: response.status,
+	};
 }
 
 async function send<TData>(
@@ -51,11 +55,7 @@ async function send<TData>(
 		return { ok: true, data: (await response.json()) as TData };
 	}
 
-	const error = (await response.json().catch(() => {
-		return {};
-	})) as Omit<ApiError, "status">;
-
-	return { ok: false, error: { ...error, status: response.status } };
+	return { ok: false, error: await getError(response) };
 }
 
 /**
@@ -121,7 +121,10 @@ async function getDimensions(file: File): Promise<{ width: number; height: numbe
 }
 
 /** Uploads a file: announces it, `PUT`s it - to s3 directly, or through the server - and creates its media entry. */
-export async function uploadMedia(file: File, contentType: MediaContentType): Promise<Option> {
+export async function uploadMedia(
+	file: File,
+	contentType: MediaContentType,
+): Promise<ApiResult<Option>> {
 	const created = await send<{
 		id: string;
 		key: string;
@@ -130,7 +133,7 @@ export async function uploadMedia(file: File, contentType: MediaContentType): Pr
 	}>("/api/cms/media/uploads", "POST", { filename: file.name, contentType, size: file.size });
 
 	if (!created.ok) {
-		throw new Error(created.error.message ?? "The upload could not be started.");
+		return created;
 	}
 
 	const { id, key, url, headers } = created.data;
@@ -138,24 +141,14 @@ export async function uploadMedia(file: File, contentType: MediaContentType): Pr
 	const uploaded = await fetch(url, { method: "PUT", headers, body: file });
 
 	if (!uploaded.ok) {
-		const body = (await uploaded.json().catch(() => {
-			return {};
-		})) as { message?: string };
-
-		throw new Error(body.message ?? "The file could not be uploaded.");
+		return { ok: false, error: await getError(uploaded) };
 	}
 
-	const completed = await send<Option>("/api/cms/media", "POST", {
+	return send<Option>("/api/cms/media", "POST", {
 		id,
 		key,
 		filename: file.name,
 		contentType,
 		...(await getDimensions(file)),
 	});
-
-	if (!completed.ok) {
-		throw new Error(completed.error.message ?? "The upload could not be completed.");
-	}
-
-	return completed.data;
 }

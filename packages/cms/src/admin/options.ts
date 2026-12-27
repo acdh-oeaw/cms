@@ -20,16 +20,13 @@ export interface NavigationLink {
 export type NavigationIcon =
 	"analytics" | "collection" | "dashboard" | "link" | "media" | "singleton";
 
-export interface NavigationItem {
-	href: string;
-	label: string;
-	icon: NavigationIcon;
-}
+/** Either has the label of a collection, singleton, or link, or is a `page` of the admin ui, which has its own name. */
+export type NavigationItem = { href: string; icon: NavigationIcon } & (
+	{ label: string; page?: undefined } | { label?: undefined; page: "dashboard" | "media" }
+);
 
 export interface NavigationSection {
-	id: string;
-	/** Omitted for the first section, e.g. the dashboard link. */
-	title?: string;
+	id: "content" | "home" | "media" | "site";
 	items: Array<NavigationItem>;
 }
 

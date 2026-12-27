@@ -173,15 +173,16 @@ export interface Drafts {
 
 const draftChangedError = (): EntryConflictError =>
 	new EntryConflictError({
-		message:
-			"Someone else changed this entry in the meantime. Reload to see their changes. Copy yours before, if you have any.",
+		code: "entry-changed",
+		message: "Someone else changed this entry in the meantime.",
 	});
 
 /** Saving merges the changes, but what is published should have been seen by the editor. */
 const publishConflictError = (): EntryConflictError =>
 	new EntryConflictError({
+		code: "publish-conflict",
 		message:
-			"Someone else changed this entry in the meantime. Save a draft to add their changes to yours, then publish both.",
+			"Someone else changed this entry in the meantime. Save a draft to merge the changes, then publish both.",
 	});
 
 export function createDrafts(params: { config: Config; storage: ContentStorage }): Drafts {
@@ -243,7 +244,10 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 		if (draftHead == null) {
 			return Result.err(
-				new EntryNotFoundError({ message: "There is no draft to review. Save a draft first." }),
+				new EntryNotFoundError({
+					code: "no-draft",
+					message: "There is no draft to review. Save a draft first.",
+				}),
 			);
 		}
 
@@ -277,15 +281,11 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 	}
 
 	/** Names the fields both changed, so that editors know what to copy before they reload. */
-	function getMergeConflictError(conflicts: ReadonlyArray<MergeConflict>): EntryConflictError {
-		const labels = conflicts.map(({ label, locale }) => {
-			return locale != null
-				? `“${label}” (${config.locales[locale]?.label ?? locale})`
-				: `“${label}”`;
-		});
-
+	function getMergeConflictError(fields: ReadonlyArray<MergeConflict>): EntryConflictError {
 		return new EntryConflictError({
-			message: `Someone else also changed ${[...new Set(labels)].join(", ")} in the meantime. Copy your changes, then reload to see theirs.`,
+			code: "merge-conflict",
+			message: `Someone else also changed: ${fields.map(({ label, locale }) => (locale != null ? `${label} (${locale})` : label)).join(", ")}.`,
+			fields,
 		});
 	}
 
@@ -329,7 +329,10 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 				if (current === undefined) {
 					return Result.err(
-						new EntryConflictError({ message: "Someone else deleted this entry in the meantime." }),
+						new EntryConflictError({
+							code: "entry-deleted",
+							message: "Someone else deleted this entry in the meantime.",
+						}),
 					);
 				}
 
@@ -379,6 +382,7 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 
 		return Result.err(
 			new EntryConflictError({
+				code: "try-again",
 				message: "The content is changing too quickly to save. Please try again.",
 			}),
 		);
@@ -455,9 +459,12 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 					!isTranslatable(descriptor) ||
 					!getEntryLocales(config, descriptor, data).includes(locale)
 				) {
-					const message = "The entry is not translated to this language.";
-
-					return Result.err(new EntryValidationError({ message, issues: [{ path: "", message }] }));
+					return Result.err(
+						new EntryValidationError({
+							message: "The entry is not translated to this language.",
+							issues: [{ path: "", reason: { code: "not-translated" } }],
+						}),
+					);
 				}
 
 				const version = validate(
@@ -609,7 +616,9 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 			if ((await storage.read(base, resolved.value.path)) !== undefined) {
 				result = await writer.remove({ target, since: base, author });
 			} else if (draftHead == null) {
-				return Result.err(new EntryNotFoundError({ message: "There is no entry with this id." }));
+				return Result.err(
+					new EntryNotFoundError({ code: "not-found", message: "There is no entry with this id." }),
+				);
 			}
 
 			if (result.isOk() && draftHead != null) {

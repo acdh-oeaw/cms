@@ -25,6 +25,7 @@ import {
 	SidebarSection,
 	SidebarTrigger,
 } from "./ui/sidebar.tsx";
+import { getNavigationLabel, navigationSections } from "../messages.ts";
 import type { Brand, Navigation, NavigationIcon } from "../options.ts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.tsx";
 
@@ -87,7 +88,9 @@ export function AdminNavigation(props: AdminNavigationProps): ReactNode {
 							<SidebarSection
 								key={section.id}
 								className="cms:py-2"
-								{...(section.title != null ? { label: section.title } : {})}
+								{...(navigationSections[section.id] != null
+									? { label: navigationSections[section.id] }
+									: {})}
 							>
 								{section.items.map((item) => {
 									const Icon = icons[item.icon];
@@ -99,7 +102,7 @@ export function AdminNavigation(props: AdminNavigationProps): ReactNode {
 											isCurrent={item.href === currentRoute}
 										>
 											<Icon aria-hidden={true} />
-											<SidebarLabel>{item.label}</SidebarLabel>
+											<SidebarLabel>{getNavigationLabel(item)}</SidebarLabel>
 										</SidebarItem>
 									);
 								})}

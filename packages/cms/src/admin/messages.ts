@@ -1,0 +1,259 @@
+import type { Locales } from "../schema/config.ts";
+import type { IssueReason } from "../schema/messages.ts";
+import type { EntryEditorError, EntryEditorResult } from "../editor/use-entry-editor.ts";
+import type { MediaUploadError } from "../editor/use-media-uploads.ts";
+import type { NavigationItem, NavigationSection } from "./options.ts";
+import type { PageTitle, SignInError } from "./page-props.ts";
+
+/** The admin ui is in English. Everything it is built on returns codes, which are described here. */
+
+export function getIssueMessage(reason: IssueReason): string {
+	switch (reason.code) {
+		case "custom": {
+			return reason.message;
+		}
+
+		case "date": {
+			return "Must be a date.";
+		}
+
+		case "datetime": {
+			return "Must be a date and time.";
+		}
+
+		case "duplicates": {
+			return "Must not contain duplicates.";
+		}
+
+		case "email": {
+			return "Must be an email address.";
+		}
+
+		case "integer": {
+			return "Must be a whole number.";
+		}
+
+		case "invalid": {
+			return reason.expected != null ? `Must be ${reason.expected}.` : "Not valid.";
+		}
+
+		case "link": {
+			return "Must be an http(s), mailto, tel, or relative url.";
+		}
+
+		case "max-length": {
+			return `Must have at most ${String(reason.max)} characters or items.`;
+		}
+
+		case "min-length": {
+			return `Must have at least ${String(reason.min)} characters or items.`;
+		}
+
+		case "not-translated": {
+			return "This section is not translated yet.";
+		}
+
+		case "option": {
+			return "Select one of the options.";
+		}
+
+		case "required": {
+			return "Required.";
+		}
+
+		case "slug": {
+			return "Must only contain lowercase letters, digits, and single hyphens.";
+		}
+
+		case "url": {
+			return "Must be a url, e.g. https://example.org.";
+		}
+	}
+}
+
+function formatTime(date: Date): string {
+	return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+export function formatDateTime(value: string): string {
+	return new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function getLocaleLabel(locales: Locales, name: string): string {
+	return locales[name]?.label ?? name;
+}
+
+/** Of the editor, uploads, and the api. */
+export function getErrorMessage(
+	error: EntryEditorError | MediaUploadError,
+	locales: Locales = {},
+): string {
+	switch (error.code) {
+		case "already-exists": {
+			return "There already is an entry with this id.";
+		}
+
+		case "entry-changed": {
+			return "Someone else changed this entry in the meantime. Reload to see their changes. Copy yours before, if you have any.";
+		}
+
+		case "entry-deleted": {
+			return "Someone else deleted this entry in the meantime.";
+		}
+
+		case "file-in-use": {
+			return "This file is still used, and cannot be deleted.";
+		}
+
+		case "file-too-large": {
+			return `Files must be smaller than ${String(Math.round(error.maxSize / 1024 / 1024))} mb.`;
+		}
+
+		case "forbidden": {
+			return "Only editors can publish, or delete published entries.";
+		}
+
+		case "invalid-entry":
+		case "invalid-fields": {
+			if (error.code === "invalid-fields" && error.publishableLocale != null) {
+				const label = getLocaleLabel(locales, error.publishableLocale);
+
+				return `Please fix the highlighted fields, or go back to ${label}, and select “Publish only ${label}” in the menu.`;
+			}
+
+			return "Please fix the highlighted fields.";
+		}
+
+		case "merge-conflict": {
+			const labels = error.fields.map(({ label, locale }) =>
+				locale != null ? `“${label}” (${getLocaleLabel(locales, locale)})` : `“${label}”`,
+			);
+
+			return `Someone else also changed ${[...new Set(labels)].join(", ")} in the meantime. Copy your changes, then reload to see theirs.`;
+		}
+
+		case "merged-before-review": {
+			return "Draft saved, with changes someone else made in the meantime. Check these, then request the review again.";
+		}
+
+		case "missing-id": {
+			return "Please enter an id, or a title, to save a draft.";
+		}
+
+		case "network": {
+			return "The request failed. Check your connection, and try again.";
+		}
+
+		case "no-draft": {
+			return "There is no draft to review. Save a draft first.";
+		}
+
+		case "not-found": {
+			return "This entry does not exist anymore.";
+		}
+
+		case "not-signed-in": {
+			return "Your session has expired. Sign in again in another tab, then try again.";
+		}
+
+		case "publish-conflict": {
+			return "Someone else changed this entry in the meantime. Save a draft to add their changes to yours, then publish both.";
+		}
+
+		case "rate-limited": {
+			return `The content storage is limiting requests right now. Your changes are not lost - try again after ${formatTime(new Date(error.retryAt))}.`;
+		}
+
+		case "try-again": {
+			return "The content is changing too quickly to save. Please try again.";
+		}
+
+		case "unsupported-file-type": {
+			return "This file type is not supported.";
+		}
+
+		case "upload-expired": {
+			return "The upload has expired. Please try again.";
+		}
+
+		case "upload-failed": {
+			return "The file could not be uploaded. Please try again.";
+		}
+
+		case "invalid-request":
+		case "unknown": {
+			return `Something went wrong (${String(error.status)}).`;
+		}
+	}
+}
+
+export function getResultMessage(result: EntryEditorResult, locales: Locales): string {
+	const time = formatTime(result.at);
+
+	switch (result.action) {
+		case "publish": {
+			return `Published at ${time}`;
+		}
+
+		case "publish-locale": {
+			return `${getLocaleLabel(locales, result.locale)} published at ${time}`;
+		}
+
+		case "review": {
+			return `Review requested at ${time}`;
+		}
+
+		case "save": {
+			return `${result.isIncomplete ? "Incomplete draft" : "Draft"} saved at ${time}${result.isMerged ? ", with changes someone else made in the meantime" : ""}`;
+		}
+
+		case "withdraw-review": {
+			return "Review request withdrawn";
+		}
+	}
+}
+
+export function getPageTitle(title: PageTitle): string {
+	switch (title.page) {
+		case "content": {
+			return title.label;
+		}
+
+		case "dashboard": {
+			return "Dashboard";
+		}
+
+		case "login": {
+			return "Sign in";
+		}
+
+		case "media": {
+			return "Media library";
+		}
+
+		case "new-entry": {
+			return `New ${title.label}`;
+		}
+	}
+}
+
+export function getFileCount(count: number): string {
+	return `${String(count)} ${count === 1 ? "file" : "files"}`;
+}
+
+export const signInErrors: Readonly<Record<SignInError, string>> = {
+	denied: "Sign-in was cancelled.",
+	failed: "Sign-in failed. Please try again.",
+	forbidden: "Your account is not allowed to edit content. Ask a maintainer for access.",
+};
+
+export const navigationSections: Readonly<Record<NavigationSection["id"], string | undefined>> = {
+	home: undefined,
+	content: "Content",
+	media: "Assets",
+	site: "Site",
+};
+
+export function getNavigationLabel(item: NavigationItem): string {
+	return item.label ?? getPageTitle({ page: item.page });
+}

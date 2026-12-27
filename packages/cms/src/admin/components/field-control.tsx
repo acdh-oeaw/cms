@@ -25,6 +25,7 @@ import {
 	useCollapsedItems,
 } from "./collapsible.tsx";
 import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "../../editor/form.ts";
+import { getIssueMessage } from "../messages.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
 import { TextLanguageContext, getTextLanguage } from "../../editor/language.ts";
@@ -114,7 +115,9 @@ function useIssues(path: Path, nested = false): Array<string> {
 
 	const key = toDotPath(path);
 
-	return nested ? getNestedIssues(issues, key) : [...(issues.get(key) ?? [])];
+	return (nested ? getNestedIssues(issues, key) : (issues.get(key) ?? [])).map((reason) =>
+		getIssueMessage(reason),
+	);
 }
 
 /** The key of the "None" option of optional selects, which cannot clash with an option value. */

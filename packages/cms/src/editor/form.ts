@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 import { isAllowedInDraft } from "../schema/incomplete.ts";
-import { editorMessagesLang } from "../schema/messages.ts";
+import { type IssueReason, getIssueReason, issueReasonsLang } from "../schema/messages.ts";
 
 export type Path = ReadonlyArray<number | string>;
 
@@ -67,17 +67,15 @@ export function moveItem<T>(items: ReadonlyArray<T>, from: number, before: numbe
 	return next;
 }
 
-export type IssuesByPath = ReadonlyMap<string, ReadonlyArray<string>>;
+export type IssuesByPath = ReadonlyMap<string, ReadonlyArray<IssueReason>>;
 
-export function groupIssues(
-	issues: ReadonlyArray<{ path: string; message: string }>,
-): IssuesByPath {
-	const grouped = new Map<string, Array<string>>();
+export function groupIssues(issues: ReadonlyArray<Pick<Issue, "path" | "reason">>): IssuesByPath {
+	const grouped = new Map<string, Array<IssueReason>>();
 
 	for (const issue of issues) {
-		const messages = grouped.get(issue.path) ?? [];
-		messages.push(issue.message);
-		grouped.set(issue.path, messages);
+		const reasons = grouped.get(issue.path) ?? [];
+		reasons.push(issue.reason);
+		grouped.set(issue.path, reasons);
 	}
 
 	return grouped;
@@ -85,34 +83,34 @@ export function groupIssues(
 
 export interface Issue {
 	path: string;
-	message: string;
+	reason: IssueReason;
 	/** Whether a draft can be saved nevertheless. */
 	isAllowedInDraft: boolean;
 }
 
 export function validate(schema: v.GenericSchema, data: unknown): Array<Issue> {
-	const result = v.safeParse(schema, data, { lang: editorMessagesLang });
+	const result = v.safeParse(schema, data, { lang: issueReasonsLang });
 
 	return result.success
 		? []
 		: result.issues.map((issue) => {
 				return {
 					path: v.getDotPath(issue) ?? "",
-					message: issue.message,
+					reason: getIssueReason(issue),
 					isAllowedInDraft: isAllowedInDraft(issue),
 				};
 			});
 }
 
-/** Messages for `path` and everything below it - e.g. for rich text, whose nested nodes have no field of their own. */
-export function getNestedIssues(issues: IssuesByPath, path: string): Array<string> {
-	const messages: Array<string> = [];
+/** Issues of `path` and everything below it - e.g. for rich text, whose nested nodes have no field of their own. */
+export function getNestedIssues(issues: IssuesByPath, path: string): Array<IssueReason> {
+	const reasons: Array<IssueReason> = [];
 
 	for (const [key, value] of issues) {
 		if (key === path || key.startsWith(`${path}.`)) {
-			messages.push(...value);
+			reasons.push(...value);
 		}
 	}
 
-	return messages;
+	return reasons;
 }

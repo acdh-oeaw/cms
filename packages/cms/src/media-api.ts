@@ -1,15 +1,26 @@
 import * as v from "valibot";
 
-import { getMediaOption } from "./summaries.ts";
+import { createErrorResponse } from "./api-errors.ts";
 import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { getAuthor, parseBody, toErrorResponse } from "./entry-api.ts";
 import { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
 import { isImage, isRasterImage } from "./media/content-types.ts";
+import type { MediaUploadError } from "./media/service.ts";
 import { type ImageVariantOptions, parseImageRequest } from "./media/transform.ts";
 import type { RequestContext } from "./request.ts";
 import { EntryIdSchema } from "./schema/index.ts";
 import { publishedRef } from "./storage/types.ts";
+import { getMediaOption } from "./summaries.ts";
+
+function toUploadErrorResponse(cms: Cms, error: MediaUploadError): Response {
+	return createErrorResponse(
+		error.code === "file-too-large"
+			? { code: error.code, maxSize: cms.maxUploadSize }
+			: { code: error.code },
+		{ status: 422 },
+	);
+}
 
 const CreateUploadBodySchema = v.object({
 	filename: v.string(),
@@ -27,9 +38,7 @@ export async function createUpload(cms: Cms, context: RequestContext): Promise<R
 
 	const result = await cms.getMedia().createUpload(body.data);
 
-	return result.isOk()
-		? Response.json(result.value)
-		: Response.json({ message: result.error.message }, { status: 422 });
+	return result.isOk() ? Response.json(result.value) : toUploadErrorResponse(cms, result.error);
 }
 
 /** Receives the file of an upload through the server, for asset storages without direct uploads. */
@@ -42,7 +51,10 @@ export async function receiveUpload(
 
 	/** Checked before reading the body, which would otherwise be buffered in full. */
 	if (!Number.isInteger(length) || length > cms.maxUploadSize) {
-		return Response.json({ message: "The file is too large." }, { status: 413 });
+		return createErrorResponse(
+			{ code: "file-too-large", maxSize: cms.maxUploadSize },
+			{ status: 413 },
+		);
 	}
 
 	const result = await cms.getMedia().receiveUpload({
@@ -53,7 +65,7 @@ export async function receiveUpload(
 
 	return result.isOk()
 		? new Response(null, { status: 204 })
-		: Response.json({ message: result.error.message }, { status: 422 });
+		: toUploadErrorResponse(cms, result.error);
 }
 
 const CompleteUploadBodySchema = v.object({
@@ -81,7 +93,7 @@ export async function completeUpload(
 
 	if (result.isErr()) {
 		return result.error._tag === "MediaUploadError"
-			? Response.json({ message: result.error.message }, { status: 422 })
+			? toUploadErrorResponse(cms, result.error)
 			: toErrorResponse(result.error);
 	}
 

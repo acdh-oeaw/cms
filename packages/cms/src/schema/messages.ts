@@ -1,38 +1,94 @@
 import * as v from "valibot";
 
 /**
- * Validation messages for editors, registered for a separate valibot language - so that other validation, e.g. of
- * environment variables, keeps valibot's more technical messages. Pass `{ lang: editorMessagesLang }` to parse.
+ * Why a value is not valid, for the admin ui to describe, in any language. Only `custom` ones are texts: the messages of
+ * validations in the config of the app.
  */
-export const editorMessagesLang = "en-cms-editor";
+export type IssueReason =
+	| { code: "custom"; message: string }
+	| { code: "date" }
+	| { code: "datetime" }
+	| { code: "duplicates" }
+	| { code: "email" }
+	| { code: "integer" }
+	/** Anything else. `expected` is technical, e.g. `string`, or `>=1`. */
+	| { code: "invalid"; expected?: string }
+	/** Not a url, or path, which links can lead to. */
+	| { code: "link" }
+	/** Characters, or items. */
+	| { code: "max-length"; max: number }
+	| { code: "min-length"; min: number }
+	/** An entry, or a section which lacks a language the entry is translated to. */
+	| { code: "not-translated" }
+	| { code: "option" }
+	| { code: "required" }
+	/** Only lowercase letters, digits, and single hyphens. */
+	| { code: "slug" }
+	| { code: "url" };
+
+/**
+ * A separate valibot language, for which messages are encoded reasons - so that other validation, e.g. of environment
+ * variables, keeps valibot's messages. Pass `{ lang: issueReasonsLang }` to parse, and read them with `getIssueReason()`.
+ */
+export const issueReasonsLang = "cms-issue-reasons";
+
+const prefix = "cms-issue:";
+
+function encode(reason: IssueReason): string {
+	return `${prefix}${JSON.stringify(reason)}`;
+}
+
+/** Messages which are set in the config are kept as they are. */
+export function getIssueReason(issue: { message: string }): IssueReason {
+	const { message } = issue;
+
+	return message.startsWith(prefix)
+		? (JSON.parse(message.slice(prefix.length)) as IssueReason)
+		: { code: "custom", message };
+}
+
+/** For validations of the package itself. The message is for errors outside of the admin ui, e.g. of the reader. */
+export function createMessage(
+	reason: IssueReason,
+	message: string,
+): (issue: { lang?: string | undefined }) => string {
+	return (issue) => (issue.lang === issueReasonsLang ? encode(reason) : message);
+}
+
+function getInvalidReason(issue: v.BaseIssue<unknown>): IssueReason {
+	return { code: "invalid", ...(issue.expected != null ? { expected: issue.expected } : {}) };
+}
 
 v.setSchemaMessage(
 	(issue) =>
-		issue.received === "undefined" || issue.received === '""'
-			? "Required."
-			: `Must be ${String(issue.expected)}.`,
-	editorMessagesLang,
+		encode(
+			issue.received === "undefined" || issue.received === '""'
+				? { code: "required" }
+				: getInvalidReason(issue),
+		),
+	issueReasonsLang,
 );
+v.setGlobalMessage((issue) => encode(getInvalidReason(issue)), issueReasonsLang);
 
 v.setSpecificMessage(
 	v.minLength,
 	(issue) =>
-		issue.requirement === 1
-			? "Required."
-			: `Must have at least ${String(issue.requirement)} characters or items.`,
-	editorMessagesLang,
+		encode(
+			issue.requirement === 1
+				? { code: "required" }
+				: { code: "min-length", min: issue.requirement },
+		),
+	issueReasonsLang,
 );
-
 v.setSpecificMessage(
 	v.maxLength,
-	(issue) => `Must have at most ${String(issue.requirement)} characters or items.`,
-	editorMessagesLang,
+	(issue) => encode({ code: "max-length", max: issue.requirement }),
+	issueReasonsLang,
 );
-
-v.setSpecificMessage(v.nonEmpty, () => "Required.", editorMessagesLang);
-v.setSpecificMessage(v.email, () => "Must be an email address.", editorMessagesLang);
-v.setSpecificMessage(v.url, () => "Must be a url, e.g. https://example.org.", editorMessagesLang);
-v.setSpecificMessage(v.isoDate, () => "Must be a date.", editorMessagesLang);
-v.setSpecificMessage(v.isoTimestamp, () => "Must be a date and time.", editorMessagesLang);
-v.setSpecificMessage(v.integer, () => "Must be a whole number.", editorMessagesLang);
-v.setSpecificMessage(v.picklist, () => "Select one of the options.", editorMessagesLang);
+v.setSpecificMessage(v.nonEmpty, () => encode({ code: "required" }), issueReasonsLang);
+v.setSpecificMessage(v.email, () => encode({ code: "email" }), issueReasonsLang);
+v.setSpecificMessage(v.url, () => encode({ code: "url" }), issueReasonsLang);
+v.setSpecificMessage(v.isoDate, () => encode({ code: "date" }), issueReasonsLang);
+v.setSpecificMessage(v.isoTimestamp, () => encode({ code: "datetime" }), issueReasonsLang);
+v.setSpecificMessage(v.integer, () => encode({ code: "integer" }), issueReasonsLang);
+v.setSpecificMessage(v.picklist, () => encode({ code: "option" }), issueReasonsLang);

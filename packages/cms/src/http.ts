@@ -1,3 +1,4 @@
+import { createErrorResponse } from "./api-errors.ts";
 import type { Logger } from "./logger.ts";
 import { RateLimitError } from "./storage/types.ts";
 
@@ -19,11 +20,8 @@ export async function handleRateLimits<T>(
 
 		const retryAfter = Math.max(1, Math.ceil((error.retryAt.getTime() - now()) / 1000));
 
-		return Response.json(
-			{
-				message: "The content storage is limiting requests right now.",
-				retryAt: error.retryAt.toISOString(),
-			},
+		return createErrorResponse(
+			{ code: "rate-limited", retryAt: error.retryAt.toISOString() },
 			{ status: 503, headers: { "retry-after": String(retryAfter) } },
 		);
 	}

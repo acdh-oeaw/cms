@@ -6,7 +6,8 @@ import * as v from "valibot";
 import type { AnyCollection, AnySingleton, CommitAction, Config } from "./schema/config.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
 import { isAllowedInDraft } from "./schema/incomplete.ts";
-import { editorMessagesLang } from "./schema/messages.ts";
+import type { MergeConflict } from "./schema/merge.ts";
+import { type IssueReason, getIssueReason, issueReasonsLang } from "./schema/messages.ts";
 import { getFieldValue } from "./schema/translations.ts";
 import {
 	type Author,
@@ -22,7 +23,7 @@ import {
 export interface ValidationIssue {
 	/** Dot path into the entry data, e.g. `authors.0`, or `""` for the entry itself. */
 	path: string;
-	message: string;
+	reason: IssueReason;
 }
 
 export class EntryValidationError extends TaggedError("EntryValidationError")<{
@@ -31,6 +32,7 @@ export class EntryValidationError extends TaggedError("EntryValidationError")<{
 }> {}
 
 export class EntryNotFoundError extends TaggedError("EntryNotFoundError")<{
+	readonly code: "no-draft" | "not-found";
 	readonly message: string;
 }> {}
 
@@ -38,9 +40,13 @@ export class EntryExistsError extends TaggedError("EntryExistsError")<{
 	readonly message: string;
 }> {}
 
-/** Someone else changed or deleted the entry since the editor loaded it. */
+/** Someone else changed or deleted the entry since the editor loaded it. See `ApiErrorBody` for the codes. */
 export class EntryConflictError extends TaggedError("EntryConflictError")<{
+	readonly code:
+		"entry-changed" | "entry-deleted" | "merge-conflict" | "publish-conflict" | "try-again";
 	readonly message: string;
+	/** Which both changed, for a `merge-conflict`. */
+	readonly fields?: ReadonlyArray<MergeConflict>;
 }> {}
 
 export type WriteError =
@@ -81,7 +87,10 @@ export function resolveTarget(
 
 		if (singleton == null) {
 			return Result.err(
-				new EntryNotFoundError({ message: `Unknown singleton "${target.singleton}".` }),
+				new EntryNotFoundError({
+					code: "not-found",
+					message: `Unknown singleton "${target.singleton}".`,
+				}),
 			);
 		}
 
@@ -98,12 +107,17 @@ export function resolveTarget(
 
 	if (collection == null) {
 		return Result.err(
-			new EntryNotFoundError({ message: `Unknown collection "${target.collection}".` }),
+			new EntryNotFoundError({
+				code: "not-found",
+				message: `Unknown collection "${target.collection}".`,
+			}),
 		);
 	}
 
 	if (!v.is(EntryIdSchema, target.id)) {
-		return Result.err(new EntryNotFoundError({ message: "There is no entry with this id." }));
+		return Result.err(
+			new EntryNotFoundError({ code: "not-found", message: "There is no entry with this id." }),
+		);
 	}
 
 	const { id } = target;
@@ -126,7 +140,7 @@ export function validate(
 	data: unknown,
 	options: { isDraft?: boolean } = {},
 ): Result<unknown, EntryValidationError> {
-	const result = v.safeParse(schema, data, { lang: editorMessagesLang });
+	const result = v.safeParse(schema, data, { lang: issueReasonsLang });
 
 	if (result.success) {
 		return Result.ok(result.output);
@@ -143,11 +157,14 @@ export function validate(
 	}
 
 	const issues = remaining.map((issue) => {
-		return { path: v.getDotPath(issue) ?? "", message: issue.message };
+		return { path: v.getDotPath(issue) ?? "", reason: getIssueReason(issue) };
 	});
 
 	return Result.err(
-		new EntryValidationError({ message: v.summarize(remaining as typeof result.issues), issues }),
+		new EntryValidationError({
+			message: `The entry is not valid: ${issues.map(({ path, reason }) => `${path === "" ? "entry" : path} (${reason.code === "custom" ? reason.message : reason.code})`).join(", ")}.`,
+			issues,
+		}),
 	);
 }
 
@@ -195,7 +212,9 @@ export function createWriter(params: {
 		const base = expect.type === "unchanged" ? await storage.read(expect.since, path) : undefined;
 
 		if (expect.type === "unchanged" && base === undefined) {
-			return Result.err(new EntryNotFoundError({ message: "There is no entry with this id." }));
+			return Result.err(
+				new EntryNotFoundError({ code: "not-found", message: "There is no entry with this id." }),
+			);
 		}
 
 		for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -214,6 +233,7 @@ export function createWriter(params: {
 			if (expect.type === "unchanged" && !isDeepStrictEqual(base, current)) {
 				return Result.err(
 					new EntryConflictError({
+						code: current === undefined ? "entry-deleted" : "entry-changed",
 						message:
 							current === undefined
 								? "Someone else deleted this entry in the meantime."
@@ -246,6 +266,7 @@ export function createWriter(params: {
 
 		return Result.err(
 			new EntryConflictError({
+				code: "try-again",
 				message: "The content is changing too quickly to save. Please try again.",
 			}),
 		);

@@ -1,12 +1,13 @@
 import * as v from "valibot";
 
-import { describeUsages } from "./summaries.ts";
+import { type ApiErrorBody, createErrorResponse } from "./api-errors.ts";
 import { type Session, canPublish } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { mediaCollectionName } from "./media/collection.ts";
 import type { RequestContext } from "./request.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
 import type { Author } from "./storage/types.ts";
+import { describeUsages } from "./summaries.ts";
 import { findUsages } from "./usages.ts";
 import type { EntryTarget, WriteError } from "./writer.ts";
 
@@ -16,10 +17,7 @@ export function getAuthor(session: Session): Author {
 
 /** For contributors, who may not publish - the admin ui does not offer it to them either. */
 function forbidden(): Response {
-	return Response.json(
-		{ message: "Only editors can publish, or delete published entries." },
-		{ status: 403 },
-	);
+	return createErrorResponse({ code: "forbidden" }, { status: 403 });
 }
 
 /** Parses a json request body, or returns a 400 response. */
@@ -31,27 +29,43 @@ export async function parseBody<TSchema extends v.GenericSchema>(
 	const result = v.safeParse(schema, json);
 
 	if (!result.success) {
-		return { response: Response.json({ message: "Invalid request body." }, { status: 400 }) };
+		return { response: createErrorResponse({ code: "invalid-request" }, { status: 400 }) };
 	}
 
 	return { data: result.output };
 }
 
-export function toErrorResponse(error: WriteError): Response {
+function getErrorBody(error: WriteError): ApiErrorBody {
 	switch (error._tag) {
 		case "EntryValidationError": {
-			return Response.json({ message: error.message, issues: error.issues }, { status: 422 });
+			return { code: "invalid-entry", issues: error.issues };
+		}
+
+		case "EntryExistsError": {
+			return { code: "already-exists" };
 		}
 
 		case "EntryNotFoundError": {
-			return Response.json({ message: error.message }, { status: 404 });
+			return { code: error.code };
 		}
 
-		case "EntryConflictError":
-		case "EntryExistsError": {
-			return Response.json({ message: error.message }, { status: 409 });
+		case "EntryConflictError": {
+			return error.code === "merge-conflict"
+				? { code: error.code, fields: error.fields ?? [] }
+				: { code: error.code };
 		}
 	}
+}
+
+const errorStatus = {
+	EntryValidationError: 422,
+	EntryNotFoundError: 404,
+	EntryConflictError: 409,
+	EntryExistsError: 409,
+} as const;
+
+export function toErrorResponse(error: WriteError): Response {
+	return createErrorResponse(getErrorBody(error), { status: errorStatus[error._tag] });
 }
 
 const RevisionSchema = v.pipe(v.string(), v.nonEmpty());
@@ -230,8 +244,8 @@ export function createEntryHandlers(cms: Cms): {
 
 			if (result.isErr()) {
 				return result.error._tag === "MediaInUseError"
-					? Response.json(
-							{ message: result.error.message, usages: result.error.usages },
+					? createErrorResponse(
+							{ code: "file-in-use", usages: result.error.usages },
 							{ status: 409 },
 						)
 					: toErrorResponse(result.error);
@@ -254,7 +268,7 @@ export async function getEntryUsages(
 	const { collection, id } = entry;
 
 	if (!Object.hasOwn(cms.config.collections, collection) || !v.is(EntryIdSchema, id)) {
-		return Response.json({ message: "Not found." }, { status: 404 });
+		return createErrorResponse({ code: "not-found" }, { status: 404 });
 	}
 
 	return Response.json({ usages: await describeUsages(cms, await findUsages(cms, entry)) });
