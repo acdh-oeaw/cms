@@ -1,5 +1,5 @@
 import { isPathWithin } from "../request.ts";
-import type { NavigationSection } from "./components/admin-navigation.tsx";
+import type { NavigationSection } from "./options.ts";
 
 /** The deepest navigation item containing the current page - e.g. the collection for one of its entries. */
 export function getCurrentRoute(

@@ -67,6 +67,21 @@ rules = { "no-restricted-imports" = [
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
 		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
 		{ regex = "^(node|bun):", message = "The admin ui runs in the browser." },
-		{ regex = "^(\\.\\./)+(?!\\.\\./|admin/|components/|schema/|ui/|views/|(options|slug)\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The admin ui may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
+		{ regex = "^(\\.\\./)+(?!\\.\\./|admin/|components/|editor/|schema/|ui/|views/|(options|slug)\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The admin ui may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
+	] },
+] }
+
+# The state of the editor, and the client for the api, which admin uis with other components use too.
+[[lint.overrides]]
+files = ["packages/cms/src/editor/**/*.{ts,tsx}"]
+rules = { "no-restricted-imports" = [
+	"error",
+	{ patterns = [
+		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
+		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
+		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
+		{ regex = "^(node|bun):", message = "The editor runs in the browser." },
+		{ regex = "^(lucide-react|react-aria-components|tailwind-)", message = "The editor has no ui." },
+		{ regex = "^\\.\\./(?!schema/|slug\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The editor has no ui, and may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
 	] },
 ] }

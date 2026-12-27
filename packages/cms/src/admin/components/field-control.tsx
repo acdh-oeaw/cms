@@ -24,11 +24,11 @@ import {
 	hasLongFields,
 	useCollapsedItems,
 } from "./collapsible.tsx";
-import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "./data.ts";
+import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "../../editor/form.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
-import { TextLanguageContext, getTextLanguage } from "./language.ts";
-import type { Option } from "./options.ts";
+import { TextLanguageContext, getTextLanguage } from "../../editor/language.ts";
+import type { Option } from "../../editor/options.ts";
 import { OriginalValue } from "./original-value.tsx";
 import { RichTextEditor } from "./rich-text-editor.tsx";
 import {

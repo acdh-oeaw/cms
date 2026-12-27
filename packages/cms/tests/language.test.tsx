@@ -7,7 +7,7 @@ import {
 	FormContext,
 	type FormContextValue,
 } from "../src/admin/components/field-control.tsx";
-import { getTextLanguage } from "../src/admin/components/language.ts";
+import { getTextLanguage } from "../src/editor/language.ts";
 import { OriginalValue } from "../src/admin/components/original-value.tsx";
 import { block, fields } from "../src/schema/public.ts";
 

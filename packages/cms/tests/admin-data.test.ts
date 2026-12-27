@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { getNestedIssues, groupIssues, moveItem, setIn } from "../src/admin/components/data.ts";
+import { getNestedIssues, groupIssues, moveItem, setIn } from "../src/editor/form.ts";
 import { slugify } from "../src/slug.ts";
 
 test("slugify", () => {

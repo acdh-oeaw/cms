@@ -1,7 +1,7 @@
 import { AlertCircle, ChevronDown } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import type { Option } from "./options.ts";
+import type { Option } from "../../editor/options.ts";
 import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";
 import type { ArrayField, Field, Fields, ImageField, ReferenceField } from "../../schema/fields.ts";

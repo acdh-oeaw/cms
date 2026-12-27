@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
-import { isAllowedInDraft } from "../../schema/incomplete.ts";
-import { editorMessagesLang } from "../../schema/messages.ts";
+import { isAllowedInDraft } from "../schema/incomplete.ts";
+import { editorMessagesLang } from "../schema/messages.ts";
 
 export type Path = ReadonlyArray<number | string>;
 

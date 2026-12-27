@@ -1,9 +1,8 @@
 import type { Cms } from "../cms.ts";
 import { mediaCollectionName } from "../media/collection.ts";
-import type { AdminNavigationProps, NavigationSection } from "./components/admin-navigation.tsx";
-import type { Brand, NavigationLink } from "./options.ts";
+import type { Brand, Navigation, NavigationLink, NavigationSection } from "./options.ts";
 
-/** Props for `AdminNavigation`, which are serialisable. For the `currentRoute`, see `getCurrentRoute()`. */
+/** The navigation of the admin ui, which is serialisable. For the current item, see `getCurrentRoute()`. */
 export function getNavigation(
 	cms: Cms,
 	params: {
@@ -11,7 +10,7 @@ export function getNavigation(
 		links: ReadonlyArray<NavigationLink>;
 		userName?: string;
 	},
-): Omit<AdminNavigationProps, "currentRoute"> {
+): Navigation {
 	const { brand, links, userName } = params;
 
 	const singletons = Object.entries(cms.config.singletons);

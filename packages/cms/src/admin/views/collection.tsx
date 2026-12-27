@@ -5,15 +5,7 @@ import { PageHeader } from "../components/page-header.tsx";
 import { Badge } from "../components/ui/badge.tsx";
 import { buttonStyles } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
-import type { EntrySummary } from "../../summaries.ts";
-
-export interface CollectionViewProps {
-	name: string;
-	label: string;
-	entries: ReadonlyArray<EntrySummary>;
-	/** Empty for collections without translated fields. */
-	languages: ReadonlyArray<{ id: string; label: string; isSelected: boolean }>;
-}
+import type { CollectionProps, EntrySummary } from "../page-props.ts";
 
 const statusBadges = {
 	changed: { label: "Unpublished changes", intent: "warning" },
@@ -28,7 +20,7 @@ function getMissingLabel(missing: ReadonlyArray<string>, count: number): string 
 		: `Translated to ${String(count - missing.length)} of ${String(count)}`;
 }
 
-export function CollectionView(props: CollectionViewProps): ReactNode {
+export function CollectionView(props: CollectionProps): ReactNode {
 	const { name, label, languages } = props;
 
 	const url = `/admin/collections/${name}`;

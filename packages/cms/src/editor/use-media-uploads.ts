@@ -1,0 +1,102 @@
+import { useState } from "react";
+
+import {
+	type MediaContentType,
+	getUploadContentType,
+	isImage,
+	mediaContentTypes,
+} from "../media/content-types.ts";
+import { uploadMedia } from "./client.ts";
+import type { Option } from "./options.ts";
+
+const contentTypes = Object.keys(mediaContentTypes) as Array<MediaContentType>;
+
+/** For file inputs. */
+export const imageTypes: ReadonlyArray<string> = contentTypes.filter((contentType) =>
+	isImage(contentType),
+);
+/** With file extensions, since the operating system may not know all types, see `getUploadContentType()`. */
+export const fileTypes: ReadonlyArray<string> = [
+	...contentTypes,
+	...contentTypes
+		.filter((contentType) => !isImage(contentType))
+		.map((contentType) => `.${mediaContentTypes[contentType]}`),
+];
+
+export interface MediaUpload {
+	name: string;
+	status: "done" | "error" | "uploading";
+	message?: string;
+}
+
+/** Uploads files to the media library, and keeps track of their status. */
+export function useMediaUploads(params: {
+	/** Called for each uploaded file. Without it, the page reloads once all uploads are done. */
+	onUploaded?: (option: Option) => void;
+	onlyImages?: boolean;
+}): {
+	uploads: ReadonlyArray<MediaUpload>;
+	isUploading: boolean;
+	upload: (files: ReadonlyArray<File>) => Promise<void>;
+} {
+	const { onUploaded, onlyImages = false } = params;
+	const [uploads, setUploads] = useState<Array<MediaUpload>>([]);
+
+	async function upload(files: ReadonlyArray<File>): Promise<void> {
+		const accepted: Array<{ file: File; contentType: MediaContentType }> = [];
+		const rejected: Array<File> = [];
+
+		for (const file of files) {
+			const contentType = getUploadContentType(file);
+
+			if (contentType != null && (!onlyImages || isImage(contentType))) {
+				accepted.push({ file, contentType });
+			} else {
+				rejected.push(file);
+			}
+		}
+
+		setUploads([
+			...accepted.map(({ file }) => {
+				return { name: file.name, status: "uploading" as const };
+			}),
+			...rejected.map((file) => {
+				return {
+					name: file.name,
+					status: "error" as const,
+					message: "This file type is not supported.",
+				};
+			}),
+		]);
+
+		let failed = false;
+
+		/** One after another, since every upload is a commit when files are stored in the repository. */
+		for (const [index, { file, contentType }] of accepted.entries()) {
+			try {
+				// oxlint-disable-next-line no-await-in-loop
+				const option = await uploadMedia(file, contentType);
+				onUploaded?.(option);
+				setUploads((current) =>
+					current.map((item, i) => (i === index ? { ...item, status: "done" } : item)),
+				);
+			} catch (error) {
+				failed = true;
+				const message = (error as { message?: string }).message ?? "The upload failed.";
+				setUploads((current) =>
+					current.map((item, i) => (i === index ? { ...item, status: "error", message } : item)),
+				);
+			}
+		}
+
+		if (onUploaded == null && !failed && accepted.length > 0) {
+			window.location.reload();
+		}
+	}
+
+	return {
+		uploads,
+		isUploading: uploads.some((item) => item.status === "uploading"),
+		upload,
+	};
+}

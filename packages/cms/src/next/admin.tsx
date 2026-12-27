@@ -5,7 +5,6 @@ import "../admin/styles/admin.css";
 import { getNavigation } from "../admin/navigation.ts";
 import type { Brand, NavigationLink } from "../admin/options.ts";
 import {
-	type EditorProps,
 	type PageResult,
 	loadCollection,
 	loadDashboard,
@@ -16,6 +15,7 @@ import {
 	loadNewEntry,
 	loadSingleton,
 } from "../admin/pages.ts";
+import type { EditorProps } from "../admin/page-props.ts";
 import type { Session } from "../auth/sessions.ts";
 import type { Cms } from "../cms.ts";
 import {

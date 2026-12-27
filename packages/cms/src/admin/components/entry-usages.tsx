@@ -1,26 +1,26 @@
 import { type ReactNode, useEffect, useState } from "react";
 
+import { type EditorTarget, createEntryClient } from "../../editor/client.ts";
 import { Text } from "./ui/text.tsx";
 import { UsageList } from "./usage-list.tsx";
 import type { UsageSummary } from "../../summaries.ts";
 
 /** Warns about other entries which use the entry, before it is deleted. Only loaded then, since it reads many entries. */
-export function EntryUsages(props: { entryUrl: string }): ReactNode {
-	const { entryUrl } = props;
+export function EntryUsages(props: { target: EditorTarget }): ReactNode {
+	const { target } = props;
 	const [usages, setUsages] = useState<ReadonlyArray<UsageSummary> | "error">();
 
 	useEffect(() => {
 		const controller = new AbortController();
 
 		async function load(): Promise<void> {
-			const response = await fetch(`${entryUrl}/usages`, { signal: controller.signal });
+			const result = await createEntryClient(target).loadUsages(controller.signal);
 
-			if (!response.ok) {
-				throw new Error(`Loading usages failed with status ${String(response.status)}.`);
+			if (!result.ok) {
+				throw new Error(`Loading usages failed with status ${String(result.error.status)}.`);
 			}
 
-			const body = (await response.json()) as { usages: Array<UsageSummary> };
-			setUsages(body.usages);
+			setUsages(result.data.usages);
 		}
 
 		load().catch(() => {
@@ -32,7 +32,7 @@ export function EntryUsages(props: { entryUrl: string }): ReactNode {
 		return () => {
 			controller.abort();
 		};
-	}, [entryUrl]);
+	}, [target]);
 
 	return (
 		<div aria-live="polite" className="cms:mbs-4 cms:flex cms:flex-col cms:gap-2">

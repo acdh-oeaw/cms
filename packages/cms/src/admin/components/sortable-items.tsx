@@ -4,7 +4,7 @@ import { useDrag } from "react-aria-components/useDrag";
 import { useDrop } from "react-aria-components/useDrop";
 import { flushSync } from "react-dom";
 
-import { moveItem } from "./data.ts";
+import { moveItem } from "../../editor/form.ts";
 import { Button } from "./ui/button.tsx";
 
 let lastKey = 0;

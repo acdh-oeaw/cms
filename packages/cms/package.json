@@ -120,6 +120,14 @@
 			"types": "./dist/components/rich-text.d.ts",
 			"default": "./dist/components/rich-text.js"
 		},
+		"./admin/pages": {
+			"types": "./dist/admin/pages-public.d.ts",
+			"default": "./dist/admin/pages-public.js"
+		},
+		"./editor": {
+			"types": "./dist/editor/public.d.ts",
+			"default": "./dist/editor/public.js"
+		},
 		"./admin/components": {
 			"types": "./dist/admin/components/public.d.ts",
 			"default": "./dist/admin/components/public.js"

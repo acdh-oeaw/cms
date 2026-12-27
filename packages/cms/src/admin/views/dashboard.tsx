@@ -7,20 +7,9 @@ import { Badge } from "../components/ui/badge.tsx";
 import { buttonStyles } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
 import { Heading } from "../components/ui/heading.tsx";
+import type { DashboardProps } from "../page-props.ts";
 
-export interface DashboardViewProps {
-	collections: ReadonlyArray<{ name: string; href: string; label: string; count: number }>;
-	singletons: ReadonlyArray<{ name: string; label: string }>;
-	drafts: ReadonlyArray<{
-		href: string;
-		label: string;
-		section: string;
-		/** Set when the draft is ready for review. */
-		review?: { requestedBy: string; requestedAt: string };
-	}>;
-}
-
-export function DashboardView(props: DashboardViewProps): ReactNode {
+export function DashboardView(props: DashboardProps): ReactNode {
 	const { collections, singletons, drafts } = props;
 
 	const reviewCount = drafts.filter((link) => link.review != null).length;

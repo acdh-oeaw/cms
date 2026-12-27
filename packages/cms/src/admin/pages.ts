@@ -6,10 +6,16 @@ import type { Cms } from "../cms.ts";
 import { type MediaEntryData, mediaCollectionName } from "../media/collection.ts";
 import { EntryIdSchema } from "../schema/index.ts";
 import { isTranslatable } from "../schema/translations.ts";
-import type { EntryEditorProps } from "./components/entry-editor.tsx";
 import type { Brand } from "./options.ts";
+import type {
+	CollectionProps,
+	DashboardProps,
+	EditorProps,
+	LoginProps,
+	MediaEntryProps,
+	MediaLibraryProps,
+} from "./page-props.ts";
 import {
-	type ReferenceOption,
 	getCollection,
 	getEntryLabel,
 	getLatestRevision,
@@ -19,10 +25,6 @@ import {
 	describeUsages,
 	loadReferenceOptions,
 } from "../summaries.ts";
-import type { CollectionViewProps } from "./views/collection.tsx";
-import type { DashboardViewProps } from "./views/dashboard.tsx";
-import type { LoginViewProps } from "./views/login.tsx";
-import type { MediaDetailsProps } from "./views/media-details.tsx";
 
 /**
  * Loads the data for each page of the admin ui, independent of the framework. All props are serialisable, so that they
@@ -33,9 +35,6 @@ export type PageResult<TProps> =
 	| { type: "not-found" }
 	| { type: "ok"; title: string; props: TProps }
 	| { type: "redirect"; location: string };
-
-/** The config is not serialisable, so it is up to the framework to import it in the browser. */
-export type EditorProps = Omit<EntryEditorProps, "config">;
 
 type NotFound = Extract<PageResult<never>, { type: "not-found" }>;
 type Redirect = Extract<PageResult<never>, { type: "redirect" }>;
@@ -60,7 +59,7 @@ const signInErrors: Readonly<Record<string, string>> = {
 export function loadLogin(
 	cms: Cms,
 	params: { brand: Brand; searchParams: URLSearchParams; session: Session | undefined },
-): PageResult<LoginViewProps> {
+): PageResult<LoginProps> {
 	const { brand, searchParams, session } = params;
 
 	const returnTo = getSafeReturnTo(searchParams.get("returnTo"));
@@ -83,7 +82,7 @@ export function loadLogin(
 	};
 }
 
-export async function loadDashboard(cms: Cms): Promise<PageResult<DashboardViewProps>> {
+export async function loadDashboard(cms: Cms): Promise<PageResult<DashboardProps>> {
 	const revision = await getLatestRevision(cms);
 	const allDrafts = await cms.drafts.list();
 
@@ -168,7 +167,7 @@ export async function loadCollection(
 		/** From the url, so it may be anything. */
 		locale?: string | null;
 	} = {},
-): Promise<PageResult<CollectionViewProps>> {
+): Promise<PageResult<CollectionProps>> {
 	const collection = getCollection(cms, name);
 
 	if (collection == null) {
@@ -320,9 +319,7 @@ export async function loadSingleton(
 	};
 }
 
-export async function loadMediaLibrary(
-	cms: Cms,
-): Promise<PageResult<{ description: string; media: Array<ReferenceOption> }>> {
+export async function loadMediaLibrary(cms: Cms): Promise<PageResult<MediaLibraryProps>> {
 	const media = await listMediaOptions(cms, await getLatestRevision(cms));
 
 	return {
@@ -339,7 +336,7 @@ export async function loadMediaEntry(
 	cms: Cms,
 	id: string,
 	session: Session | undefined,
-): Promise<PageResult<{ details: MediaDetailsProps; editor: EditorProps }>> {
+): Promise<PageResult<MediaEntryProps>> {
 	if (!v.is(EntryIdSchema, id)) {
 		return notFound;
 	}
