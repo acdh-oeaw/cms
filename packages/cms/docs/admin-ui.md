@@ -100,6 +100,24 @@ if (page.type === "redirect") return Astro.redirect(page.location);
 
 For an editor of your own, or no default pages at all, see [an admin UI of your own](custom-ui.md).
 
+## Changing content from a page
+
+A page can also change content, with components of its own. For example, `loadDashboard()` returns all drafts, with their
+`target` and `revision`, which is what the client for the API needs:
+
+```ts
+import { createEntryClient } from "@acdh-oeaw/cms/editor";
+
+const client = createEntryClient(draft.target);
+
+await client.requestReview({ revision: draft.revision }); // returns the new revision, for the next change
+await client.publish({ revision }); // without `data`, publishes the draft as it was saved
+```
+
+The API checks the role, and that no one else changed the draft since. The example app for Next.js has
+[a board](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next/src/app/%28admin%29/admin/board) for drafts, on
+which cards are moved from one status to the next.
+
 ## Styles
 
 For layouts, write CSS, e.g. a CSS module, or [use Tailwind](#tailwind).

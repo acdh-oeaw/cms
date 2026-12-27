@@ -136,13 +136,14 @@ export interface Drafts {
 	}) => Promise<Result<SaveResult, WriteError>>;
 	/**
 	 * Only for editors. Publishes `data` - usually the draft's, possibly with further changes - and deletes the draft.
+	 * Without `data`, publishes the draft as it was saved, e.g. from a list of drafts. `revision` is the draft's then.
 	 *
 	 * With a `locale`, other translations stay as published, and changes to them stay in the draft. Everything which is
 	 * not translated is published too, since it is the same in all languages.
 	 */
 	publish: (params: {
 		target: EntryTarget;
-		data: unknown;
+		data?: unknown;
 		revision: Revision;
 		actor: Actor;
 		locale?: string;
@@ -515,13 +516,27 @@ export function createDrafts(params: {
 			}
 
 			const { descriptor, path, getLabel } = resolved.value;
-			const data = addSectionIds(descriptor, input);
 			const ref = getDraftRef(resolved.value);
 			const draftHead = await storage.resolve(ref);
 
 			if (draftHead != null && draftHead !== revision) {
-				return Result.err(publishConflictError());
+				/** Without changes of their own, there is nothing to merge: only the new version has to be seen. */
+				return Result.err(input === undefined ? draftChangedError() : publishConflictError());
 			}
+
+			const latest =
+				input === undefined && draftHead != null ? await storage.read(draftHead, path) : input;
+
+			if (latest === undefined) {
+				return Result.err(
+					new EntryNotFoundError({
+						code: "no-draft",
+						message: "There is no draft to publish. Save a draft first.",
+					}),
+				);
+			}
+
+			const data = addSectionIds(descriptor, latest);
 
 			const base = await getPublishedBase(revision, draftHead);
 			const published = await storage.read(base, path);

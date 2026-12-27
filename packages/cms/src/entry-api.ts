@@ -69,7 +69,9 @@ const RevisionSchema = v.pipe(v.string(), v.nonEmpty());
 const DataBodySchema = v.object({ data: v.unknown(), revision: RevisionSchema });
 
 const PublishBodySchema = v.object({
-	...DataBodySchema.entries,
+	/** Without it, the draft is published as it was saved. */
+	data: v.optional(v.unknown()),
+	revision: RevisionSchema,
 	/** Publishes only this language, see `Drafts`. */
 	locale: v.optional(v.string()),
 });
