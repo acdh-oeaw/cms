@@ -12,6 +12,7 @@
 		"dev": "bun run dev:astro",
 		"dev:astro": "bun run build && bun run --filter \"@acdh-oeaw/cms-example-astro\" dev",
 		"dev:next": "bun run build && bun run --filter \"@acdh-oeaw/cms-example-next\" dev",
+		"dev:nuxt": "bun run build && bun run --filter \"@acdh-oeaw/cms-example-nuxt\" dev",
 		"test": "bun test",
 		"lint:check": "bun lint",
 		"lint:fix": "bun lint --fix",
