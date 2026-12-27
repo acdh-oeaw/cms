@@ -8,6 +8,7 @@ import { type MediaEntryData, mediaCollectionName } from "../media/collection.ts
 import { EntryIdSchema } from "../schema/index.ts";
 import { isTranslatable } from "../schema/translations.ts";
 import type { Brand } from "./options.ts";
+import { getEntryUrl } from "./urls.ts";
 import type {
 	CollectionProps,
 	DashboardProps,
@@ -124,7 +125,7 @@ export async function loadDashboard(
 
 				if (draft.target.kind === "singleton") {
 					return {
-						href: `/admin/singletons/${draft.target.singleton}`,
+						href: getEntryUrl(draft.target),
 						label: getSingleton(cms, draft.target.singleton)?.label ?? draft.target.singleton,
 						section: undefined,
 						reviewRequest,
@@ -133,13 +134,9 @@ export async function loadDashboard(
 
 				/** Drafts of collections which are not configured are not listed. */
 				const collection = cms.config.collections[draft.target.collection]!;
-				const base =
-					draft.target.collection === mediaCollectionName
-						? "/admin/media"
-						: `/admin/collections/${draft.target.collection}/entries`;
 
 				return {
-					href: `${base}/${draft.target.id}`,
+					href: getEntryUrl(draft.target),
 					label: getEntryLabel(collection, draft.target.id, data),
 					section: collection.label,
 					reviewRequest,
@@ -390,8 +387,10 @@ export async function loadMediaEntry(
 	const target = { kind: "collection", collection: mediaCollectionName, id } as const;
 	const { published, draft } = await cms.drafts.load(target);
 	const data = (draft?.data ?? published.data) as MediaEntryData | undefined;
+	/** The file cannot be edited, so it is never the one of a draft. */
+	const file = (published.data ?? data) as MediaEntryData | undefined;
 
-	if (data == null) {
+	if (data == null || file == null) {
 		return notFound;
 	}
 
@@ -402,13 +401,13 @@ export async function loadMediaEntry(
 		title: { page: "content", label: data.filename },
 		props: {
 			details: {
-				contentType: data.contentType,
-				fileUrl: cms.getMediaUrl(id, data),
-				imageUrl: data.contentType.startsWith("image/")
-					? cms.getImageUrl(id, data, { width: 640 })
+				contentType: file.contentType,
+				fileUrl: cms.getMediaUrl(id, file),
+				imageUrl: file.contentType.startsWith("image/")
+					? cms.getImageUrl(id, file, { width: 640 })
 					: undefined,
-				width: data.width,
-				height: data.height,
+				width: file.width,
+				height: file.height,
 				usages,
 			},
 			editor: {

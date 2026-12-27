@@ -1,5 +1,5 @@
 import type { CommitMessage } from "../schema/config.ts";
-import { type ContentStorage, publishedRef, resolveRef } from "../storage/types.ts";
+import { type ContentStorage, resolvePublished } from "../storage/types.ts";
 import type { AssetStorage } from "./assets.ts";
 
 /**
@@ -13,8 +13,11 @@ export function createRepositoryAssetStorage(params: {
 }): AssetStorage {
 	const { storage, path, commitMessage } = params;
 
-	function resolvePublished(): Promise<string> {
-		return resolveRef(storage, publishedRef);
+	/** Media entries tell where their file is, but only files of the media library may be served. */
+	async function readFile(key: string): Promise<Uint8Array | undefined> {
+		return key.startsWith(`${path}/`)
+			? storage.readFile(await resolvePublished(storage), key)
+			: undefined;
 	}
 
 	return {
@@ -33,37 +36,37 @@ export function createRepositoryAssetStorage(params: {
 				action: "upload",
 				label: key.slice(key.lastIndexOf("/") + 1),
 			});
-			const revision = await resolvePublished();
-			const result = await storage.commit({
-				ref: publishedRef,
-				expectedRevision: revision,
-				changes: [{ type: "put-file", path: key, content }],
-				message,
-				author,
-			});
 
-			/** A new path, so a conflict only means someone else committed in the meantime: try once more. */
-			if (result.isErr()) {
-				const retry = await storage.commit({
-					ref: publishedRef,
-					expectedRevision: await resolvePublished(),
+			/** A new path, so a conflict only means that someone else committed in the meantime. */
+			for (let attempt = 1; ; attempt++) {
+				// oxlint-disable-next-line no-await-in-loop
+				const result = await storage.commit({
+					ref: storage.publishedRef,
+					// oxlint-disable-next-line no-await-in-loop
+					expectedRevision: await resolvePublished(storage),
 					changes: [{ type: "put-file", path: key, content }],
 					message,
 					author,
 				});
 
-				retry.unwrap();
+				if (result.isOk()) {
+					return;
+				}
+
+				if (attempt === 5) {
+					throw result.error;
+				}
 			}
 		},
 
 		async stat(key) {
-			const content = await storage.readFile(await resolvePublished(), key);
+			const content = await readFile(key);
 
 			return content != null ? { size: content.byteLength } : undefined;
 		},
 
 		async get(key) {
-			const content = await storage.readFile(await resolvePublished(), key);
+			const content = await readFile(key);
 
 			return content != null ? new Blob([content as Uint8Array<ArrayBuffer>]) : undefined;
 		},

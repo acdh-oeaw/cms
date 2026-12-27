@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 
+import type { Path } from "../src/editor/form.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
 	FieldsControl,
 	FormContext,
+	GetValueContext,
 	type FormContextValue,
 } from "../src/admin/components/field-control.tsx";
 import { getTextLanguage } from "../src/editor/language.ts";
@@ -30,37 +32,41 @@ function render(path: Array<string>, compare?: Record<string, unknown>): string 
 		entryLocales: ["ar"],
 		compareLocale: compare != null ? "de" : undefined,
 		onCompare() {},
-		getValue: (path) => (path.at(-2) === "de" ? compare?.[path.at(-1)!] : undefined),
 		onCopyField() {},
 		copies: {},
 	};
 
+	const getValue = (path: Path): unknown =>
+		path.at(-2) === "de" ? compare?.[path.at(-1)!] : undefined;
+
 	return renderToStaticMarkup(
-		<FormContext
-			value={{
-				issues: new Map(),
-				showIssues: false,
-				referenceOptions: {},
-				collectionLabels: {},
-				translation,
-			}}
-		>
-			<FieldsControl
-				fields={{
-					title: fields.text({ label: "Title" }),
-					link: fields.object({
-						label: "Link",
-						fields: {
-							text: fields.textarea({ label: "Text" }),
-							href: fields.url({ label: "Url" }),
-						},
-					}),
+		<GetValueContext value={getValue}>
+			<FormContext
+				value={{
+					issues: new Map(),
+					showIssues: false,
+					referenceOptions: {},
+					collectionLabels: {},
+					translation,
 				}}
-				path={path}
-				value={{}}
-				onChange={() => {}}
-			/>
-		</FormContext>,
+			>
+				<FieldsControl
+					fields={{
+						title: fields.text({ label: "Title" }),
+						link: fields.object({
+							label: "Link",
+							fields: {
+								text: fields.textarea({ label: "Text" }),
+								href: fields.url({ label: "Url" }),
+							},
+						}),
+					}}
+					path={path}
+					value={{}}
+					onChange={() => {}}
+				/>
+			</FormContext>
+		</GetValueContext>,
 	);
 }
 

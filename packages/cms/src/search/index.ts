@@ -48,9 +48,21 @@ export function createSearchIndex(params: {
 	let syncing: Promise<void> | null = null;
 
 	async function rebuild(): Promise<void> {
-		const revision = await getRevision();
-
 		indexedRevision ??= await backend.getRevision();
+
+		let revision: Revision;
+
+		try {
+			revision = await getRevision();
+		} catch (error) {
+			if (indexedRevision == null) {
+				throw error;
+			}
+
+			onError(error);
+
+			return;
+		}
 
 		if (!isStale && !alwaysStale && indexedRevision === revision) {
 			return;

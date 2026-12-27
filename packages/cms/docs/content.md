@@ -75,7 +75,8 @@ export const config = defineConfig({
 | Field                   | Value                         | Notes                                                                                                          |
 | ----------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `text`, `textarea`      | `string`                      | May be empty, unless `validation` has `v.minLength(1)`                                                         |
-| `url`, `email`          | `string`                      |                                                                                                                |
+| `url`                   | `string`                      | Absolute, with `https`, `http`, `mailto`, or `tel`. Others, e.g. `javascript:`, are refused                    |
+| `email`                 | `string`                      |                                                                                                                |
 | `number`                | `number`                      | `integer: true` for whole numbers                                                                              |
 | `boolean`               | `boolean`                     |                                                                                                                |
 | `date`                  | `string`, e.g. `2026-12-01`   | Not a `Date`. Can be compared as a string                                                                      |
@@ -89,11 +90,11 @@ export const config = defineConfig({
 | `richText`              | a Tiptap document             | Only allows the `marks`, `nodes`, `blocks`, and `inlineBlocks` listed. The level 1 heading is the page's title |
 
 Fields are required, unless wrapped in `optional()`, and then `undefined` when empty. `readOnly()` shows a field without
-letting editors change it. All fields take a `label`, and a `description`. `validation` takes additional
+letting editors change it: the API refuses changes too, and only code with the role `system` can make them. All fields take a `label`, and a `description`. `validation` takes additional
 [Valibot](https://valibot.dev) actions, applied after the field's own.
 
 For links which editors enter, add `v.check(isSafeHref)`, with `isSafeHref` from `@acdh-oeaw/cms/schema`, to a `text`
-field: it allows relative URLs, but not `javascript:`.
+field: it allows relative URLs too, unlike a `url` field, but not `javascript:`.
 
 A `richText` field may be empty, unless you add a check with `hasRichTextContent` from `@acdh-oeaw/cms/schema`:
 

@@ -5,12 +5,14 @@ import type { SealedCodec } from "../auth/sealed.ts";
 import { type Actor, canPublish, getAuthor } from "../auth/types.ts";
 import type { Drafts } from "../drafts.ts";
 import type { AssetStorage } from "./assets.ts";
+import type { MediaEntryData } from "./collection.ts";
 import { type MediaContentType, isMediaContentType, mediaContentTypes } from "./content-types.ts";
 import type { Config } from "../schema/config.ts";
 import { slugify } from "../slug.ts";
-import type { ContentStorage, Revision } from "../storage/types.ts";
+import { type ContentStorage, type Revision, resolvePublished } from "../storage/types.ts";
 import { type EntryUsage, findUsages } from "../usages.ts";
 import {
+	EntryExistsError,
 	type WriteError,
 	type WriteResult,
 	createForbiddenError,
@@ -29,18 +31,30 @@ export class MediaInUseError extends TaggedError("MediaInUseError")<{
 
 export type MediaUsage = EntryUsage;
 
-/** Sealed into the upload url for uploads through the server, so that it accepts exactly the announced file. */
+/** What was announced with `createUpload()`. Sealed, so that nothing else can be uploaded, or completed. */
 export const UploadTokenSchema = v.object({
+	id: v.string(),
+	storage: v.string(),
 	key: v.string(),
-	contentType: v.string(),
+	filename: v.string(),
+	contentType: v.picklist(Object.keys(mediaContentTypes) as Array<MediaContentType>),
 	size: v.number(),
+	/** The email address of who started the upload, which is also what identifies authors of commits. */
+	uploadedBy: v.string(),
 });
 
 export type UploadToken = v.InferOutput<typeof UploadTokenSchema>;
 
+/** In seconds. Long enough for large files, on slow connections. */
+const uploadMaxAge = 60 * 60;
+
+/** In seconds, for direct uploads, which only have to start by then. Until it expires, the url could replace the file. */
+const uploadUrlMaxAge = 5 * 60;
+
 export interface Upload {
 	id: string;
-	key: string;
+	/** Pass this to `complete()`, once the file is uploaded. */
+	token: string;
 	/** `PUT` the file here, with the given headers. */
 	url: string;
 	headers: Record<string, string>;
@@ -60,17 +74,14 @@ export interface MediaService {
 		content: Uint8Array;
 		actor: Actor;
 	}) => Promise<Result<void, MediaUploadError>>;
-	/** Creates the media entry for an uploaded file. */
+	/** Creates the media entry for an uploaded file. Resolves with its id too. */
 	complete: (params: {
-		id: string;
-		key: string;
-		filename: string;
-		contentType: string;
+		token: string;
 		width?: number;
 		height?: number;
 		alt?: string;
 		actor: Actor;
-	}) => Promise<Result<WriteResult, MediaUploadError | WriteError>>;
+	}) => Promise<Result<WriteResult & { id: string }, MediaUploadError | WriteError>>;
 	/** Entries which reference the media entry, in their published version or a draft. */
 	findUsages: (id: string) => Promise<Array<MediaUsage>>;
 	/** Only for editors. Deletes the media entry and its file - unless it is still used. */
@@ -138,12 +149,36 @@ export function createMediaService(params: {
 		return asset;
 	}
 
+	async function readPublished(id: string): Promise<Partial<MediaEntryData> | undefined> {
+		return (await storage.read(
+			await resolvePublished(storage),
+			`${mediaCollection!.path}/${id}`,
+		)) as Partial<MediaEntryData> | undefined;
+	}
+
+	/** Uploads are only valid for who started them. */
+	async function unsealUpload(
+		token: string,
+		actor: Actor,
+	): Promise<Result<UploadToken, MediaUploadError>> {
+		const upload = await uploadTokens.unseal(token);
+
+		return upload != null && upload.uploadedBy === actor.identity.email
+			? Result.ok(upload)
+			: Result.err(
+					new MediaUploadError({
+						code: "upload-expired",
+						message: "The upload has expired. Please try again.",
+					}),
+				);
+	}
+
 	function findMediaUsages(id: string): Promise<Array<EntryUsage>> {
 		return findUsages({ config, storage, drafts }, { collection, id });
 	}
 
 	return {
-		async createUpload({ filename, contentType, size }) {
+		async createUpload({ filename, contentType, size, actor }) {
 			if (!isMediaContentType(contentType)) {
 				return Result.err(
 					new MediaUploadError({
@@ -167,35 +202,46 @@ export function createMediaService(params: {
 			const key = target.createKey(id, createFilename(filename, contentType));
 			const headers = { "content-type": contentType };
 
-			const url =
-				(await target.createUploadUrl({ key, contentType, expiresIn: 15 * 60 })) ??
-				`/api/cms/media/uploads/${await uploadTokens.seal({ key, contentType, size }, { maxAge: 15 * 60 })}`;
+			const token = await uploadTokens.seal(
+				{
+					id,
+					storage: target.name,
+					key,
+					filename,
+					contentType,
+					size,
+					uploadedBy: actor.identity.email,
+				},
+				{ maxAge: uploadMaxAge },
+			);
 
-			return Result.ok({ id, key, url, headers });
+			const url =
+				(await target.createUploadUrl({ key, contentType, expiresIn: uploadUrlMaxAge })) ??
+				`/api/cms/media/uploads/${token}`;
+
+			return Result.ok({ id, token, url, headers });
 		},
 
 		async receiveUpload({ token, content, actor }) {
-			const upload = await uploadTokens.unseal(token);
+			const unsealed = await unsealUpload(token, actor);
 
-			if (upload == null) {
-				return Result.err(
-					new MediaUploadError({
-						code: "upload-expired",
-						message: "The upload has expired. Please try again.",
-					}),
-				);
+			if (unsealed.isErr()) {
+				return unsealed;
 			}
 
-			if (content.byteLength !== upload.size) {
+			const upload = unsealed.value;
+
+			/** Files are cached forever, so they are never replaced once there is an entry. */
+			if (content.byteLength !== upload.size || (await readPublished(upload.id)) !== undefined) {
 				return Result.err(
 					new MediaUploadError({
 						code: "upload-failed",
-						message: "The file does not match the announced upload.",
+						message: "The file does not match the announced upload, or was uploaded already.",
 					}),
 				);
 			}
 
-			await getAssets(uploadTo).put({
+			await getAssets(upload.storage).put({
 				key: upload.key,
 				content,
 				contentType: upload.contentType,
@@ -205,19 +251,21 @@ export function createMediaService(params: {
 			return Result.ok(undefined);
 		},
 
-		async complete({ id, key, filename, contentType, width, height, alt = "", actor }) {
-			const target = getAssets(uploadTo);
+		async complete({ token, width, height, alt = "", actor }) {
+			const unsealed = await unsealUpload(token, actor);
 
-			/** The key must be the one `createUpload()` derived for this id - so it cannot point at another file. */
-			if (
-				!isMediaContentType(contentType) ||
-				key !== target.createKey(id, key.slice(key.lastIndexOf("/") + 1))
-			) {
-				return Result.err(
-					new MediaUploadError({ code: "upload-failed", message: "The upload is invalid." }),
-				);
+			if (unsealed.isErr()) {
+				return unsealed;
 			}
 
+			const { id, key, filename, contentType, size, storage: name } = unsealed.value;
+
+			/** Before anything else, since the file belongs to the entry then. */
+			if ((await readPublished(id)) !== undefined) {
+				return Result.err(new EntryExistsError({ message: "The upload was completed already." }));
+			}
+
+			const target = getAssets(name);
 			const stat = await target.stat(key);
 
 			if (stat == null) {
@@ -230,20 +278,25 @@ export function createMediaService(params: {
 			}
 
 			/** Presigned urls cannot limit the size, so it is checked afterwards. */
-			if (stat.size > maxSize) {
+			if (stat.size !== size) {
 				await target.delete(key);
 
 				return Result.err(
-					new MediaUploadError({
-						code: "file-too-large",
-						message: `Files must be smaller than ${formatSize(maxSize)}.`,
-					}),
+					stat.size > maxSize
+						? new MediaUploadError({
+								code: "file-too-large",
+								message: `Files must be smaller than ${formatSize(maxSize)}.`,
+							})
+						: new MediaUploadError({
+								code: "upload-failed",
+								message: "The file does not match the announced upload.",
+							}),
 				);
 			}
 
 			const [defaultLocale] = mediaCollection.translationLocales;
 
-			return writer.save({
+			const result = await writer.save({
 				target: { kind: "collection", collection, id },
 				data: {
 					/** Not translated yet, unless there is an alternative text. */
@@ -252,16 +305,18 @@ export function createMediaService(params: {
 						: { alt }),
 					filename,
 					contentType,
-					size: stat.size,
+					size,
 					...(width != null ? { width: Math.round(width) } : {}),
 					...(height != null ? { height: Math.round(height) } : {}),
-					storage: target.name,
+					storage: name,
 					key,
 				},
 				expect: { type: "absent" },
 				author: getAuthor(actor),
 				action: "upload",
 			});
+
+			return result.isOk() ? Result.ok({ ...result.value, id }) : result;
 		},
 
 		findUsages: findMediaUsages,
@@ -282,9 +337,8 @@ export function createMediaService(params: {
 				);
 			}
 
-			const path = `${mediaCollection.path}/${id}`;
-			const data = (await storage.read(revision, path)) as
-				{ storage?: string; key?: string } | undefined;
+			/** Not the version of a draft, or of the `revision` from the request, which could name another file. */
+			const file = await readPublished(id);
 			const result = await drafts.remove({
 				target: { kind: "collection", collection, id },
 				revision,
@@ -292,8 +346,13 @@ export function createMediaService(params: {
 			});
 
 			/** After the entry, so that a failure leaves an unused file behind, rather than an entry without its file. */
-			if (result.isOk() && data?.storage != null && data.key != null) {
-				await getAssets(data.storage).delete(data.key);
+			if (result.isOk() && file?.storage != null && file.key != null) {
+				const asset = getAssets(file.storage);
+
+				/** Only the file which was uploaded for this entry, even if someone changed the key in the repository. */
+				if (file.key === asset.createKey(id, file.key.slice(file.key.lastIndexOf("/") + 1))) {
+					await asset.delete(file.key);
+				}
 			}
 
 			return result;

@@ -1,6 +1,4 @@
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value != null && !Array.isArray(value);
-}
+import { isRecord } from "./is-record.ts";
 
 /** Compares json values. Ignores the order of keys, and whether optional values are missing, or `undefined`. Safe to import in the
  * browser. */

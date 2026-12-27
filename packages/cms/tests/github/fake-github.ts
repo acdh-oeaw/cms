@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { Fetch } from "../../src/storage/github/client.ts";
+import type { Fetch } from "../../src/github/client.ts";
 
 interface Commit {
 	tree: string;
@@ -18,6 +18,8 @@ export interface FakeGitHub {
 	statuses: Array<number>;
 	/** Commits files directly - `null` deletes - e.g. to simulate a push from outside the cms. Returns the commit sha. */
 	push: (branch: string, files: Record<string, string | null>) => string;
+	/** A force push to an existing commit. */
+	reset: (branch: string, sha: string) => void;
 	/** Refuses creating, updating, and deleting the branch, like branch protection or a ruleset - with a 422. */
 	protect: (branch: string) => void;
 	ref: (branch: string) => string | undefined;
@@ -316,6 +318,9 @@ export function createFakeGitHub(params: {
 		requests,
 		statuses,
 		push,
+		reset(branch, sha) {
+			refs.set(branch, sha);
+		},
 		protect(branch) {
 			protectedBranches.add(branch);
 		},

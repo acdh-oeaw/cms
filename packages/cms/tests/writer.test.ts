@@ -3,17 +3,16 @@ import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
 
 import { collection, defineConfig, fields, singleton } from "../src/schema/index.ts";
-import { createGitHubClient, createStaticTokenProvider } from "../src/storage/github/client.ts";
+import { createGitHubClient, createStaticTokenProvider } from "../src/github/client.ts";
 import { createGitHubStorage } from "../src/storage/github/storage.ts";
 import { RefNotFoundError } from "../src/storage/types.ts";
 import {
 	EntryConflictError,
 	EntryExistsError,
-	EntryNotFoundError,
-	type EntryTarget,
 	EntryValidationError,
 	createWriter,
 } from "../src/writer.ts";
+import { EntryNotFoundError, type EntryTarget } from "../src/target.ts";
 import { createFakeGitHub } from "./github/fake-github.ts";
 import { getRejection } from "./helpers.ts";
 

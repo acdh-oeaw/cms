@@ -1,24 +1,36 @@
-import type { Authorizer, Role } from "./types.ts";
-import type { GitHubClient } from "../storage/github/client.ts";
+import type { Authorizer, Identity, Role } from "./types.ts";
+import type { GitHubClient } from "../github/client.ts";
 
-/** Grants the listed logins their role, compared case-insensitively. Editors win over contributors. */
+/** A login, or the stable id at a provider: unlike a login, it stays the same, and never belongs to someone else. */
+export type AllowedUser = string | { provider: string; id: string };
+
+/**
+ * Grants the listed users their role. Editors win over contributors. Logins are compared case-insensitively, and count for
+ * any provider. Prefer ids: a login can be renamed, and then be taken by someone else.
+ */
 export function createAllowlistAuthorizer(params: {
-	editors?: ReadonlyArray<string>;
-	contributors?: ReadonlyArray<string>;
+	editors?: ReadonlyArray<AllowedUser>;
+	contributors?: ReadonlyArray<AllowedUser>;
 }): Authorizer {
-	const roles = new Map<string, Role>();
+	const { editors = [], contributors = [] } = params;
 
-	for (const login of params.contributors ?? []) {
-		roles.set(login.toLowerCase(), "contributor");
-	}
-
-	for (const login of params.editors ?? []) {
-		roles.set(login.toLowerCase(), "editor");
+	function includes(users: ReadonlyArray<AllowedUser>, identity: Identity): boolean {
+		return users.some((user) =>
+			typeof user === "string"
+				? user.toLowerCase() === identity.login.toLowerCase()
+				: user.provider === identity.provider && user.id === identity.id,
+		);
 	}
 
 	return {
 		authorize(identity) {
-			return Promise.resolve(roles.get(identity.login.toLowerCase()) ?? null);
+			const role: Role | null = includes(editors, identity)
+				? "editor"
+				: includes(contributors, identity)
+					? "contributor"
+					: null;
+
+			return Promise.resolve(role);
 		},
 	};
 }
@@ -38,7 +50,7 @@ export function createAllowAllAuthorizer(): Authorizer {
  * Grants access to github users by their role in the content repository - so access is managed where the content lives:
  * `admin` and `maintain` are editors, `write` contributors. Custom roles count by their base role, except for
  * `maintain`, which is only reported by name - custom roles based on it are contributors. Checked with the server's
- * token.
+ * token. Someone who took over the login of a signed-in user has another id, and gets no access.
  *
  * @see {@link https://docs.github.com/en/rest/collaborators/collaborators#get-repository-permissions-for-a-user}
  */
@@ -53,15 +65,20 @@ export function createGitHubRepositoryAuthorizer(client: GitHubClient): Authoriz
 			const response = await client.request<{
 				permission: "admin" | "none" | "read" | "write";
 				role_name: string;
+				user: { id: number } | null;
 			}>({
 				path: `/collaborators/${encodeURIComponent(identity.login)}/permission`,
 			});
 
-			if (response?.permission === "admin" || response?.role_name === "maintain") {
+			if (response?.user == null || String(response.user.id) !== identity.id) {
+				return null;
+			}
+
+			if (response.permission === "admin" || response.role_name === "maintain") {
 				return "editor";
 			}
 
-			return response?.permission === "write" ? "contributor" : null;
+			return response.permission === "write" ? "contributor" : null;
 		},
 	};
 }

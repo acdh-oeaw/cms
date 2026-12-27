@@ -1,19 +1,6 @@
-import type {
-	ArrayField,
-	BlocksField,
-	Field,
-	Fields,
-	ImageField,
-	ObjectField,
-	ReferenceField,
-} from "./fields.ts";
-import {
-	type RichTextField,
-	type RichTextNode,
-	getCustomNodes,
-	isTextNode,
-	parseEntryLink,
-} from "./rich-text.ts";
+import { mapFields, mapNested } from "./field-tree.ts";
+import { type Field, type Fields, isReferenceField } from "./fields.ts";
+import { type RichTextMark, parseEntryLink } from "./rich-text.ts";
 
 export interface EntryReference {
 	collection: string;
@@ -40,18 +27,11 @@ function visitFields(
 	prefix: string,
 	references: Array<EntryReference>,
 ): void {
-	if (data == null || typeof data !== "object") {
-		return;
-	}
+	mapFields(fields, data, (field, value, name) => {
+		visitValue(field, value, prefix ? `${prefix}.${name}` : name, references);
 
-	for (const [name, field] of Object.entries(fields)) {
-		visitValue(
-			field,
-			(data as Record<string, unknown>)[name],
-			prefix ? `${prefix}.${name}` : name,
-			references,
-		);
-	}
+		return value;
+	});
 }
 
 function visitValue(
@@ -60,98 +40,50 @@ function visitValue(
 	path: string,
 	references: Array<EntryReference>,
 ): void {
-	if (value == null) {
+	if (isReferenceField(field)) {
+		if (typeof value === "string" && value !== "") {
+			references.push({ collection: field.collection, id: value, path });
+		}
+
 		return;
 	}
 
-	switch (field.kind) {
-		case "image":
-		case "reference": {
-			if (typeof value === "string" && value !== "") {
-				references.push({
-					collection: (field as ImageField | ReferenceField).collection,
-					id: value,
-					path,
-				});
+	let linkIndex = 0;
+
+	mapNested(field, value, {
+		field(nested, nestedValue, key) {
+			visitValue(
+				nested,
+				nestedValue,
+				typeof key === "number" ? `${path}[${String(key)}]` : `${path}.${key}`,
+				references,
+			);
+
+			return nestedValue;
+		},
+		/** Indices count blocks in document order, which is stable enough to point an editor at a problem. */
+		block({ type, block, index, item, data }) {
+			if (block != null) {
+				visitFields(block.storedFields, data, `${path}<${type}>[${String(index)}]`, references);
 			}
-			break;
-		}
 
-		case "object": {
-			visitFields((field as ObjectField).fields, value, path, references);
-			break;
-		}
+			return item;
+		},
+		text(node) {
+			for (const mark of (node.marks ?? []) as Array<RichTextMark>) {
+				const link = mark.type === "link" ? parseEntryLink(mark.attrs?.href) : undefined;
 
-		case "array": {
-			if (Array.isArray(value)) {
-				value.forEach((item, index) => {
-					visitValue((field as ArrayField).item, item, `${path}[${String(index)}]`, references);
-				});
-			}
-			break;
-		}
-
-		case "blocks": {
-			if (Array.isArray(value)) {
-				const { blocks } = field as BlocksField;
-
-				value.forEach((item: { type: string; data: unknown }, index) => {
-					const block = blocks[item.type];
-
-					if (block != null) {
-						visitFields(
-							block.storedFields,
-							item.data,
-							`${path}<${item.type}>[${String(index)}]`,
-							references,
-						);
-					}
-				});
-			}
-			break;
-		}
-
-		case "richText": {
-			const blocks = getCustomNodes(field as RichTextField);
-			let index = 0;
-			let linkIndex = 0;
-
-			/** Indices count block nodes in document order, which is stable enough to point an editor at a problem. */
-			function visitNode(node: RichTextNode): void {
-				if (isTextNode(node)) {
-					for (const mark of node.marks ?? []) {
-						const link = mark.type === "link" ? parseEntryLink(mark.attrs?.href) : undefined;
-
-						if (link != null) {
-							references.push({
-								collection: link.collection,
-								id: link.id,
-								path: `${path}<link>[${String(linkIndex)}]`,
-							});
-							linkIndex++;
-						}
-					}
-
-					return;
+				if (link != null) {
+					references.push({
+						collection: link.collection,
+						id: link.id,
+						path: `${path}<link>[${String(linkIndex)}]`,
+					});
+					linkIndex++;
 				}
-
-				const block = blocks[node.type];
-
-				if (block != null) {
-					visitFields(
-						block.storedFields,
-						node.attrs,
-						`${path}<${node.type}>[${String(index)}]`,
-						references,
-					);
-					index++;
-				}
-
-				node.content?.forEach(visitNode);
 			}
 
-			visitNode(value as RichTextNode);
-			break;
-		}
-	}
+			return node;
+		},
+	});
 }

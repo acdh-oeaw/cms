@@ -26,13 +26,7 @@ import {
 	getLocales,
 	localize,
 } from "./schema/translations.ts";
-import {
-	type ContentStorage,
-	type Ref,
-	type Revision,
-	publishedRef,
-	resolveRef,
-} from "./storage/types.ts";
+import { type ContentStorage, type Ref, type Revision, resolveRef } from "./storage/types.ts";
 
 export interface Entry<TCollection extends string = string, TData = unknown> {
 	collection: TCollection;
@@ -185,7 +179,7 @@ export function createReader<TConfig extends Config>(params: {
 	 */
 	overlays?: ReadonlyArray<{ path: string; revision: Revision }>;
 }): Reader<TConfig> {
-	const { config, storage, ref = publishedRef, onRead, overlays = [] } = params;
+	const { config, storage, ref = storage.publishedRef, onRead, overlays = [] } = params;
 
 	const overlayRevisions = new Map(overlays.map((overlay) => [overlay.path, overlay.revision]));
 

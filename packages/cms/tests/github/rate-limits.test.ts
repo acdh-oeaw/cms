@@ -7,7 +7,7 @@ import {
 	type RateLimitStatus,
 	createGitHubClient,
 	createStaticTokenProvider,
-} from "../../src/storage/github/client.ts";
+} from "../../src/github/client.ts";
 import { RateLimitError } from "../../src/storage/types.ts";
 import { createGitHubStorage } from "../../src/storage/github/storage.ts";
 import { createTestLogger, getRejection } from "../helpers.ts";

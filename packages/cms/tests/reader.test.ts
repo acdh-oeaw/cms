@@ -47,6 +47,7 @@ function createMemoryStorage(
 
 	return {
 		name: "memory",
+		publishedRef: "main",
 		reads,
 		resolve(ref) {
 			return Promise.resolve(ref === "main" ? "r1" : undefined);

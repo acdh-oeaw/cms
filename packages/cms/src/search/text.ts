@@ -1,4 +1,6 @@
-import type { ArrayField, BlocksField, Field, Fields, ObjectField } from "../schema/fields.ts";
+import { mapFields, mapNested } from "../schema/field-tree.ts";
+import type { Field, Fields } from "../schema/fields.ts";
+import { isRecord } from "../schema/is-record.ts";
 import {
 	type RichTextBlocks,
 	type RichTextField,
@@ -31,20 +33,14 @@ interface Context {
 	skip: ReadonlySet<string>;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value != null && !Array.isArray(value);
-}
-
 function collectFields(fields: Fields, data: unknown, context: Context): void {
-	if (!isRecord(data)) {
-		return;
-	}
-
-	for (const [name, field] of Object.entries(fields)) {
+	mapFields(fields, data, (field, value, name) => {
 		if (!context.skip.has(name)) {
-			collectField(field, data[name], context);
+			collectField(field, value, context);
 		}
-	}
+
+		return value;
+	});
 }
 
 function collectField(field: Field, value: unknown, context: Context): void {
@@ -57,6 +53,7 @@ function collectField(field: Field, value: unknown, context: Context): void {
 			break;
 		}
 
+		/** Not with `mapNested()`, since the text of a paragraph belongs together. */
 		case "richText": {
 			if (isRecord(value) && Array.isArray(value.content)) {
 				collectNodes(
@@ -68,35 +65,23 @@ function collectField(field: Field, value: unknown, context: Context): void {
 			break;
 		}
 
-		case "object": {
-			collectFields((field as ObjectField).fields, value, context);
-			break;
-		}
-
-		case "array": {
-			if (Array.isArray(value)) {
-				for (const item of value) {
-					collectField((field as ArrayField).item, item, context);
-				}
-			}
-			break;
-		}
-
-		case "blocks": {
-			if (Array.isArray(value)) {
-				const { blocks } = field as BlocksField;
-
-				for (const item of value) {
-					if (isRecord(item) && typeof item.type === "string" && Object.hasOwn(blocks, item.type)) {
-						collectFields(
-							{ ...blocks[item.type]!.fields, ...blocks[item.type]!.translatedFields },
-							item.data,
-							context,
-						);
+		default: {
+			mapNested(field, value, {
+				field(nested, nestedValue, key) {
+					if (typeof key === "number" || !context.skip.has(key)) {
+						collectField(nested, nestedValue, context);
 					}
-				}
-			}
-			break;
+
+					return nestedValue;
+				},
+				block({ block, item, data }) {
+					if (block != null) {
+						collectFields({ ...block.fields, ...block.translatedFields }, data, context);
+					}
+
+					return item;
+				},
+			});
 		}
 	}
 }

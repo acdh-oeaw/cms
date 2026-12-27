@@ -6,7 +6,7 @@ import {
 	createAppTokenProvider,
 	createGitHubClient,
 	createStaticTokenProvider,
-} from "../../src/storage/github/client.ts";
+} from "../../src/github/client.ts";
 import { getRejection } from "../helpers.ts";
 
 describe("github client", () => {

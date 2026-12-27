@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { createGitHubClient, createStaticTokenProvider } from "../../src/storage/github/client.ts";
+import { createGitHubClient, createStaticTokenProvider } from "../../src/github/client.ts";
 import { createGitHubStorage } from "../../src/storage/github/storage.ts";
 import { ConflictError, RefNotFoundError } from "../../src/storage/types.ts";
 import { createFakeGitHub } from "./fake-github.ts";

@@ -286,6 +286,24 @@ test("a failed rebuild keeps serving the previous index, and retries on the next
 	expect(builds).toEqual(["1", "1"]);
 });
 
+test("keeps serving the index while the storage is down", async () => {
+	const { backend } = createFakeBackend();
+	const errors: Array<unknown> = [];
+	let isDown = false;
+	const index = createSearchIndex({
+		backend,
+		getRevision: () => (isDown ? Promise.reject(new Error("down")) : Promise.resolve("1")),
+		loadDocuments: () => Promise.resolve([]),
+		onError: (error) => errors.push(error),
+	});
+
+	await index.search(query);
+	isDown = true;
+	await index.search(query);
+
+	expect(errors).toHaveLength(1);
+});
+
 test("a failed first build fails the search, since there is no index to fall back to", async () => {
 	const { backend } = createFakeBackend();
 	const index = createSearchIndex({

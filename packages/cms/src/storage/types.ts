@@ -1,8 +1,8 @@
 import { type Result, TaggedError } from "better-result";
 
 /**
- * A named, movable pointer to a revision - a git branch in the github adapter. `main` holds published content, drafts
- * live on their own refs.
+ * A named, movable pointer to a revision - a git branch in the github adapter. One holds the published content, see
+ * `ContentStorage`, and drafts live on their own refs.
  */
 export type Ref = string;
 
@@ -11,8 +11,6 @@ export type Ref = string;
  * by revision, so that all reads of a request see the same snapshot, and so that adapters can cache reads forever.
  */
 export type Revision = string;
-
-export const publishedRef: Ref = "main";
 
 export interface Author {
 	name: string;
@@ -56,6 +54,8 @@ export class RateLimitError extends TaggedError("RateLimitError")<{
  */
 export interface ContentStorage {
 	readonly name: string;
+	/** The ref with the published content, which must exist, e.g. `main`. */
+	readonly publishedRef: Ref;
 	/** Resolves a ref to the revision it currently points to, or `undefined` if the ref does not exist. */
 	resolve: (ref: Ref) => Promise<Revision | undefined>;
 	/** Reads the `index.json` of an entry directory, or `undefined` if there is none. */
@@ -100,4 +100,11 @@ export async function resolveRef(
 	}
 
 	return revision;
+}
+
+/** The current revision of the published content. */
+export function resolvePublished(
+	storage: Pick<ContentStorage, "publishedRef" | "resolve">,
+): Promise<Revision> {
+	return resolveRef(storage, storage.publishedRef);
 }

@@ -1,15 +1,12 @@
 import * as v from "valibot";
 
 import {
-	type ArrayField,
 	type BlocksField,
 	EntryIdSchema,
-	type Field,
 	type Fields,
 	type FieldsSchema,
 	type InferFields,
 	type InferLocalizedFields,
-	type ObjectField,
 	type TranslatedData,
 	createDefaultValue,
 	createFieldsSchema,
@@ -20,9 +17,10 @@ import {
 	translationsKey,
 	withLocales,
 } from "./fields.ts";
+import { forEachField } from "./field-tree.ts";
 import { createMessage } from "./messages.ts";
-import { type RichTextField, getCustomNodes } from "./rich-text.ts";
-import { mediaCollectionName } from "../media/collection.ts";
+import type { RichTextField } from "./rich-text.ts";
+import { mediaCollectionName } from "../media/collection-name.ts";
 import { findMissingBlockTranslations } from "./translate-blocks.ts";
 
 /** Augmented by apps, so that `preview` knows the names of the locales, since it is defined before the config is. */
@@ -477,51 +475,6 @@ function completeAll<T extends Readonly<Record<string, AnyCollection | AnySingle
 			return [name, { ...item, ...deriveFromFields(fields, translatedFields, locales) }];
 		}),
 	) as T;
-}
-
-/**
- * Visits every field, including the fields nested in objects, arrays, blocks, and rich text blocks. The field path uses
- * `[]` for array items, and `<block>` for the fields of a block.
- */
-export function forEachField(
-	fields: Fields,
-	visit: (field: Field, path: string) => void,
-	prefix = "",
-): void {
-	for (const [name, field] of Object.entries(fields)) {
-		const path = prefix ? `${prefix}.${name}` : name;
-
-		visitField(field, path, visit);
-	}
-}
-
-function visitField(field: Field, path: string, visit: (field: Field, path: string) => void): void {
-	visit(field, path);
-
-	switch (field.kind) {
-		case "object": {
-			forEachField((field as ObjectField).fields, visit, path);
-			break;
-		}
-
-		case "array": {
-			visitField((field as ArrayField).item, `${path}[]`, visit);
-			break;
-		}
-
-		case "blocks":
-		case "richText": {
-			const blocks =
-				field.kind === "richText"
-					? getCustomNodes(field as RichTextField)
-					: (field as BlocksField).blocks;
-
-			for (const [type, block] of Object.entries(blocks)) {
-				forEachField(block.storedFields, visit, `${path}<${type}>`);
-			}
-			break;
-		}
-	}
 }
 
 /** The same rules as for the fields of an entry. */

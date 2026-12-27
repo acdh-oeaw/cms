@@ -126,8 +126,7 @@ export async function uploadMedia(
 	contentType: MediaContentType,
 ): Promise<ApiResult<Option>> {
 	const created = await send<{
-		id: string;
-		key: string;
+		token: string;
 		url: string;
 		headers: Record<string, string>;
 	}>("/api/cms/media/uploads", "POST", { filename: file.name, contentType, size: file.size });
@@ -136,7 +135,7 @@ export async function uploadMedia(
 		return created;
 	}
 
-	const { id, key, url, headers } = created.data;
+	const { token, url, headers } = created.data;
 
 	const uploaded = await fetch(url, { method: "PUT", headers, body: file });
 
@@ -145,10 +144,7 @@ export async function uploadMedia(
 	}
 
 	return send<Option>("/api/cms/media", "POST", {
-		id,
-		key,
-		filename: file.name,
-		contentType,
+		token,
 		...(await getDimensions(file)),
 	});
 }

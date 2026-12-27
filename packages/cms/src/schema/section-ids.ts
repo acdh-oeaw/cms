@@ -1,15 +1,6 @@
 import type { AnyCollection, AnySingleton } from "./config.ts";
-import {
-	type ArrayField,
-	type Block,
-	type BlocksField,
-	type Field,
-	type Fields,
-	type ObjectField,
-	type TranslatedBlock,
-	translationsKey,
-} from "./fields.ts";
-import type { RichTextField } from "./rich-text.ts";
+import { mapFields, mapNested } from "./field-tree.ts";
+import { type Field, type Fields, translationsKey } from "./fields.ts";
 
 /**
  * Sections, i.e. the items of `blocks` fields, have an id, which they keep when they are moved, or edited. The admin ui
@@ -19,111 +10,43 @@ import type { RichTextField } from "./rich-text.ts";
 /** Returns the id a section should have. Sections of different languages, i.e. scopes, may have the same ids. */
 type GetId = (id: string | undefined, scope: string) => string;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value != null && !Array.isArray(value);
+function mapEntry(fields: Fields, data: unknown, getId: GetId, scope: string): unknown {
+	return mapFields(fields, data, (field, value, name) =>
+		mapValue(field, value, getId, scope, name),
+	);
 }
 
-function mapFields(fields: Fields, data: unknown, getId: GetId, scope: string): unknown {
-	if (!isRecord(data)) {
-		return data;
-	}
+function mapValue(
+	field: Field,
+	value: unknown,
+	getId: GetId,
+	scope: string,
+	name?: number | string,
+): unknown {
+	const isTranslations = name === translationsKey && field.kind === "object";
 
-	const result = { ...data };
+	return mapNested(field, value, {
+		field: (nested, nestedValue, key) =>
+			mapValue(nested, nestedValue, getId, isTranslations ? String(key) : scope, key),
+		block({ kind, block, item, data }) {
+			const mapData = (): unknown =>
+				block != null ? mapEntry(block.storedFields, data, getId, scope) : data;
 
-	for (const [name, field] of Object.entries(fields)) {
-		if (result[name] == null) {
-			continue;
-		}
-
-		if (name === translationsKey && field.kind === "object" && isRecord(result[name])) {
-			const translations = { ...result[name] };
-
-			for (const [locale, translation] of Object.entries((field as ObjectField).fields)) {
-				if (translations[locale] != null) {
-					translations[locale] = mapValue(translation, translations[locale], getId, locale);
-				}
+			/** Blocks in rich text have no id, but may have sections. */
+			if (kind === "node") {
+				return { ...item, attrs: mapData() };
 			}
 
-			result[name] = translations;
-		} else {
-			result[name] = mapValue(field, result[name], getId, scope);
-		}
-	}
+			const { id, data: _, ...rest } = item;
 
-	return result;
-}
-
-function mapValue(field: Field, value: unknown, getId: GetId, scope: string): unknown {
-	switch (field.kind) {
-		case "object": {
-			return mapFields((field as ObjectField).fields, value, getId, scope);
-		}
-
-		case "array": {
-			return Array.isArray(value)
-				? value.map((item) => mapValue((field as ArrayField).item, item, getId, scope))
-				: value;
-		}
-
-		case "blocks": {
-			return Array.isArray(value)
-				? value.map((item) => mapSection((field as BlocksField).blocks, item, getId, scope))
-				: value;
-		}
-
-		case "richText": {
-			const { blocks, inlineBlocks } = field as RichTextField;
-
-			return mapNode({ ...blocks, ...inlineBlocks }, value, getId, scope);
-		}
-
-		default: {
-			return value;
-		}
-	}
-}
-
-function mapSection(
-	blocks: Readonly<Record<string, Block | TranslatedBlock>>,
-	item: unknown,
-	getId: GetId,
-	scope: string,
-): unknown {
-	if (!isRecord(item) || typeof item.type !== "string") {
-		return item;
-	}
-
-	const { id, data, ...rest } = item;
-	const block = Object.hasOwn(blocks, item.type) ? blocks[item.type] : undefined;
-
-	return {
-		id: getId(typeof id === "string" && id !== "" ? id : undefined, scope),
-		...rest,
-		data: block != null ? mapFields(block.storedFields, data, getId, scope) : data,
-	};
-}
-
-/** Blocks in rich text have no id, but may have sections. */
-function mapNode(
-	blocks: Readonly<Record<string, Block>>,
-	node: unknown,
-	getId: GetId,
-	scope: string,
-): unknown {
-	if (!isRecord(node)) {
-		return node;
-	}
-
-	if (typeof node.type === "string" && Object.hasOwn(blocks, node.type)) {
-		return {
-			...node,
-			attrs: mapFields(blocks[node.type]!.storedFields, node.attrs, getId, scope),
-		};
-	}
-
-	return Array.isArray(node.content)
-		? { ...node, content: node.content.map((child) => mapNode(blocks, child, getId, scope)) }
-		: node;
+			/** Its own id comes before those of the sections in it. */
+			return {
+				id: getId(typeof id === "string" && id !== "" ? id : undefined, scope),
+				...rest,
+				data: mapData(),
+			};
+		},
+	});
 }
 
 /** Short, since it is only unique in an entry. `crypto.randomUUID()` is not available without https. */
@@ -141,7 +64,7 @@ export function createSectionId(): string {
 export function addSectionIds(descriptor: AnyCollection | AnySingleton, data: unknown): unknown {
 	const existing = new Set<string>();
 
-	mapFields(
+	mapEntry(
 		descriptor.storedFields,
 		data,
 		(id = "") => {
@@ -154,7 +77,7 @@ export function addSectionIds(descriptor: AnyCollection | AnySingleton, data: un
 
 	const used = new Map<string, Set<string>>();
 
-	return mapFields(
+	return mapEntry(
 		descriptor.storedFields,
 		data,
 		(id, scope) => {

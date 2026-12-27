@@ -57,6 +57,10 @@ export function getIssueMessage(reason: IssueReason): string {
 			return "Select one of the options.";
 		}
 
+		case "read-only": {
+			return "Cannot be changed.";
+		}
+
 		case "required": {
 			return "Required.";
 		}

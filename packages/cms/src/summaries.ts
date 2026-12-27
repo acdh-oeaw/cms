@@ -1,14 +1,15 @@
 import * as v from "valibot";
 
 import type { Cms } from "./cms.ts";
-import { type Draft, getDraftRef } from "./drafts.ts";
+import type { Draft } from "./drafts.ts";
 import { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
 import type { AnyCollection, AnySingleton } from "./schema/config.ts";
 import { type Fields, isReferenceField } from "./schema/fields.ts";
 import { forEachField } from "./schema/index.ts";
 import type { RichTextField } from "./schema/rich-text.ts";
 import { getEntryLocales, getFieldValue, isTranslatable } from "./schema/translations.ts";
-import { type Revision, publishedRef, resolveRef } from "./storage/types.ts";
+import { type Revision, resolvePublished } from "./storage/types.ts";
+import { type EntryTarget, getTargetKey } from "./target.ts";
 import type { EntryUsage } from "./usages.ts";
 
 /**
@@ -47,7 +48,7 @@ export function getSingleton(cms: Cms, name: string | undefined): AnySingleton |
 }
 
 export function getLatestRevision(cms: Cms): Promise<Revision> {
-	return resolveRef(cms.storage, publishedRef);
+	return resolvePublished(cms.storage);
 }
 
 export function getEntryLabel(
@@ -115,7 +116,8 @@ export async function listEntrySummaries(
 }
 
 export interface UsageSummary {
-	href: string;
+	/** The admin ui knows where it is edited, see `getEntryUrl()`. */
+	target: EntryTarget;
 	label: string;
 	/** Only used in the draft of the entry. */
 	isDraft: boolean;
@@ -127,18 +129,18 @@ export async function describeUsages(
 	usages: ReadonlyArray<EntryUsage>,
 ): Promise<Array<UsageSummary>> {
 	const published = new Set(
-		usages.filter((usage) => !usage.isDraft).map((usage) => getDraftRef(usage.target)),
+		usages.filter((usage) => !usage.isDraft).map((usage) => getTargetKey(usage.target)),
 	);
-	const targets = new Map(usages.map((usage) => [getDraftRef(usage.target), usage.target]));
+	const targets = new Map(usages.map((usage) => [getTargetKey(usage.target), usage.target]));
 
 	const summaries = await Promise.all(
-		[...targets].map(async ([ref, target]): Promise<UsageSummary> => {
-			const isDraft = !published.has(ref);
+		[...targets].map(async ([key, target]): Promise<UsageSummary> => {
+			const isDraft = !published.has(key);
 
 			if (target.kind === "singleton") {
 				return {
+					target,
 					isDraft,
-					href: `/admin/singletons/${target.singleton}`,
 					label: cms.config.singletons[target.singleton]!.label,
 				};
 			}
@@ -147,8 +149,8 @@ export async function describeUsages(
 			const entry = await cms.drafts.load(target);
 
 			return {
+				target,
 				isDraft,
-				href: `/admin/collections/${target.collection}/entries/${target.id}`,
 				label: `${collection.label}: ${getEntryLabel(collection, target.id, entry.published.data ?? entry.draft?.data)}`,
 			};
 		}),

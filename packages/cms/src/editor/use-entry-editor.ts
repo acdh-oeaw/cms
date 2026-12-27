@@ -258,7 +258,12 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 	const isDirty = JSON.stringify(data) !== savedData.current;
 	const isBusy = status.type === "busy";
 
-	const entryLocales = getEntryLocales(config, descriptor, data);
+	/** Keeps its identity until a translation is added, or removed, see `issues`. */
+	const entryLocalesKey = JSON.stringify(getEntryLocales(config, descriptor, data));
+	const entryLocales = useMemo(
+		() => JSON.parse(entryLocalesKey) as Array<string>,
+		[entryLocalesKey],
+	);
 	const publishedLocales = getEntryLocales(config, descriptor, publishedData);
 	/** Only makes a difference with other languages. */
 	const canSelectPublishLocale =
@@ -553,7 +558,8 @@ export function useEntryEditor(options: EntryEditorOptions): EntryEditor {
 				}
 
 				case "publish": {
-					setHasDraft(false);
+					/** Only if deleting it failed. It can be discarded, or published again. */
+					setHasDraft(body.hasDraft);
 					setIsPublished(true);
 					setPublishedData(data);
 					setIsReviewRequested(false);

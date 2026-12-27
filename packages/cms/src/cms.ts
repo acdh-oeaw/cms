@@ -7,14 +7,14 @@ import { type MediaEntryData, getMediaUrl, mediaCollectionName } from "./media/c
 import { isRasterImage } from "./media/content-types.ts";
 import type { ImageOptions, ImageService, ImageSource } from "./media/images.ts";
 import { createRepositoryAssetStorage } from "./media/repository.ts";
-import { type MediaService, createMediaService } from "./media/service.ts";
+import { type MediaService, UploadTokenSchema, createMediaService } from "./media/service.ts";
 import { createSharpImageService } from "./media/transform.ts";
 import { type Reader, createReader } from "./reader.ts";
 import type { InvalidateTags } from "./request.ts";
 import type { Config } from "./schema/config.ts";
 import { type SearchIndex, type SearchOptions, createSearchIndex } from "./search/index.ts";
 import type { SearchQuery, SearchResults } from "./search/types.ts";
-import { type ContentStorage, publishedRef, resolveRef } from "./storage/types.ts";
+import { type ContentStorage, resolvePublished } from "./storage/types.ts";
 import type { ContentWebhook } from "./webhooks/types.ts";
 
 export interface AssetsOptions {
@@ -140,7 +140,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		);
 	}
 
-	const drafts = createDrafts({ config, storage });
+	const drafts = createDrafts({ config, storage, logger: getLogger({ logger }) });
 
 	let auth: Auth | undefined;
 	let media: MediaService | undefined;
@@ -184,7 +184,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		return createSearchIndex({
 			backend,
 			alwaysStale,
-			getRevision: () => resolveRef(storage, publishedRef),
+			getRevision: () => resolvePublished(storage),
 			loadDocuments: (revision) => loadDocuments(createReader({ config, storage, revision })),
 			onError: logSearchError,
 		});
@@ -222,7 +222,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 				collection: mediaCollectionName,
 				assets,
 				uploadTo,
-				uploadTokens: getAuth().uploadTokens,
+				uploadTokens: getAuth().createCodec("upload", UploadTokenSchema),
 				maxSize: maxUploadSize,
 			});
 

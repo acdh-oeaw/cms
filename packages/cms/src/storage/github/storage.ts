@@ -1,9 +1,9 @@
 import { Result } from "better-result";
 
-import { createPromiseCache } from "../../lru.ts";
+import { createPromiseCache, createSizedPromiseCache } from "../../lru.ts";
 import { assertValidRef } from "../ref.ts";
 import { createBlobLoader } from "./blob-loader.ts";
-import { GitHubApiError, type GitHubClient } from "./client.ts";
+import { GitHubApiError, type GitHubClient } from "../../github/client.ts";
 import {
 	type Author,
 	ConflictError,
@@ -15,10 +15,11 @@ import {
 
 export interface GitHubStorage extends ContentStorage {
 	/**
-	 * Records the new revision of a ref, e.g. from a push webhook. Must be called before invalidating cached pages, so
-	 * that re-rendered pages do not read the previous revision for up to `refTtl`.
+	 * Records a push to a ref, e.g. from a webhook - unless the ref is known to have moved on since,
+	 * since webhooks may arrive late, or again. Must be called before invalidating cached pages, so that re-rendered
+	 * pages do not read the previous revision for up to `refTtl`.
 	 */
-	setRevision: (ref: Ref, revision: Revision) => void;
+	recordPush: (ref: Ref, push: { before: Revision; after: Revision }) => Promise<void>;
 	/** Paths of all files which were added, changed, or removed between two revisions, sorted. */
 	diff: (from: Revision, to: Revision) => Promise<Array<string>>;
 }
@@ -59,6 +60,9 @@ function refPath(ref: Ref, endpoint: "ref" | "refs"): string {
 		.join("/")}`;
 }
 
+/** Revisions come from requests too, but only shas are immutable - trees of e.g. branches must not be cached. */
+const shaPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
 /**
  * Github documents 409 and 422 for failed ref writes, but not which status - or message - it answers with when the ref
  * is not where the write expected it, and which when it refuses the write, e.g. because of branch protection, or a
@@ -81,6 +85,8 @@ function isRefWriteFailure(error: unknown): error is GitHubApiError {
  */
 export function createGitHubStorage(params: {
 	client: GitHubClient;
+	/** The branch with the published content, `main` by default. */
+	branch?: string;
 	/**
 	 * Recorded as committer, while the editor is recorded as author. Github uses the author as committer when this is not
 	 * set.
@@ -94,14 +100,18 @@ export function createGitHubStorage(params: {
 	refTtl?: number;
 	maxCachedTrees?: number;
 	maxCachedBlobs?: number;
+	/** Of other files than entries, e.g. uploaded images, in bytes. 64mb by default. */
+	maxFileCacheSize?: number;
 	now?: () => number;
 }): GitHubStorage {
 	const {
 		client,
+		branch = "main",
 		committer,
 		refTtl = 10_000,
 		maxCachedTrees = 20,
 		maxCachedBlobs = 5000,
+		maxFileCacheSize = 64 * 1024 * 1024,
 		now = Date.now,
 	} = params;
 
@@ -114,9 +124,19 @@ export function createGitHubStorage(params: {
 	const refs = new Map<Ref, { state: Promise<RefState>; expiresAt: number }>();
 	const trees = createPromiseCache<Tree>({ max: maxCachedTrees });
 	const blobs = createPromiseCache<string>({ max: maxCachedBlobs });
+	const files = createSizedPromiseCache<Uint8Array>({
+		maxSize: maxFileCacheSize,
+		getSize: (content) => content.byteLength,
+	});
 	const loadBlob = createBlobLoader(client);
 
+	assertValidRef(branch);
+
 	function getTree(revision: Revision): Promise<Tree> {
+		if (!shaPattern.test(revision)) {
+			return Promise.reject(new Error(`Revision "${revision}" does not exist.`));
+		}
+
 		return trees.get(revision, async () => {
 			const response = await client.request<GitTreeResponse>({
 				path: `/git/trees/${encodeURIComponent(revision)}?recursive=1`,
@@ -131,17 +151,17 @@ export function createGitHubStorage(params: {
 				throw new Error(`Tree of revision "${revision}" is too large to be fetched at once.`);
 			}
 
-			const files = new Map<string, string>();
+			const paths = new Map<string, string>();
 			const sizes = new Map<string, number>();
 
 			for (const item of response.tree) {
 				if (item.type === "blob") {
-					files.set(item.path, item.sha);
+					paths.set(item.path, item.sha);
 					sizes.set(item.sha, item.size ?? 0);
 				}
 			}
 
-			return { sha: response.sha, files, sizes };
+			return { sha: response.sha, files: paths, sizes };
 		});
 	}
 
@@ -153,6 +173,15 @@ export function createGitHubStorage(params: {
 
 	function setRevision(ref: Ref, revision: Revision): void {
 		refs.set(ref, { state: Promise.resolve({ revision }), expiresAt: now() + knownRefTtl });
+	}
+
+	async function getMergeBase(a: Revision, b: Revision): Promise<Revision | undefined> {
+		/** `per_page=1` keeps the response small - only the merge base is needed, not the commits in between. */
+		const response = await client.request<{ merge_base_commit: { sha: string } }>({
+			path: `/compare/${encodeURIComponent(a)}...${encodeURIComponent(b)}?per_page=1`,
+		});
+
+		return response?.merge_base_commit.sha;
 	}
 
 	/** Reads a ref past the cache, which is dropped - e.g. after a failed write. */
@@ -167,7 +196,45 @@ export function createGitHubStorage(params: {
 	return {
 		name: "github",
 
-		setRevision,
+		publishedRef: branch,
+
+		async recordPush(ref, { before, after }) {
+			const known = (await refs.get(ref)?.state.catch(() => undefined))?.revision;
+
+			if (known === after) {
+				return;
+			}
+
+			let latest = after;
+
+			try {
+				const head = await fetchRevision(ref);
+
+				/** Github may still answer with an earlier revision. Anything else is newer, e.g. after a force push. */
+				if (
+					head != null &&
+					head !== after &&
+					head !== before &&
+					(await getMergeBase(after, head)) !== head
+				) {
+					latest = head;
+				}
+
+				/** What this process committed itself, which github may not answer with yet either. */
+				if (
+					known != null &&
+					known !== latest &&
+					known !== before &&
+					(await getMergeBase(latest, known)) === latest
+				) {
+					latest = known;
+				}
+			} catch {
+				/** The push itself is still the best guess, and `refTtl` bounds how long a wrong one is used. */
+			}
+
+			setRevision(ref, latest);
+		},
 
 		resolve(ref) {
 			const cached = refs.get(ref);
@@ -228,9 +295,11 @@ export function createGitHubStorage(params: {
 			const tree = await getTree(revision);
 			const sha = tree.files.get(path);
 
-			/** Not cached: binary files may be large, and are cached by http and imgproxy instead. */
+			/** Anyone can request uploaded files, and must not use up the rate limit which editing depends on. */
 			return sha != null
-				? client.request<Uint8Array>({ path: `/git/blobs/${sha}`, raw: "bytes" })
+				? files.get(sha, () =>
+						client.request<Uint8Array>({ path: `/git/blobs/${sha}`, raw: "bytes" }),
+					)
 				: undefined;
 		},
 
@@ -365,6 +434,8 @@ export function createGitHubStorage(params: {
 		},
 
 		async createRef(ref, revision) {
+			assertValidRef(ref);
+
 			try {
 				await client.request({
 					method: "POST",
@@ -407,14 +478,7 @@ export function createGitHubStorage(params: {
 			});
 		},
 
-		async getMergeBase(a, b) {
-			/** `per_page=1` keeps the response small - only the merge base is needed, not the commits in between. */
-			const response = await client.request<{ merge_base_commit: { sha: string } }>({
-				path: `/compare/${encodeURIComponent(a)}...${encodeURIComponent(b)}?per_page=1`,
-			});
-
-			return response?.merge_base_commit.sha;
-		},
+		getMergeBase,
 
 		async diff(from, to) {
 			const [before, after] = await Promise.all([getTree(from), getTree(to)]);

@@ -6,7 +6,7 @@ import { createDrafts } from "../src/drafts.ts";
 import { getLocaleVersion } from "../src/schema/publish-locale.ts";
 import { addSectionIds } from "../src/schema/section-ids.ts";
 import { block, collection, defineConfig, fields } from "../src/schema/public.ts";
-import { createGitHubClient, createStaticTokenProvider } from "../src/storage/github/client.ts";
+import { createGitHubClient, createStaticTokenProvider } from "../src/github/client.ts";
 import { createGitHubStorage } from "../src/storage/github/storage.ts";
 import { createFakeGitHub } from "./github/fake-github.ts";
 

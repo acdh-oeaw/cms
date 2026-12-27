@@ -11,6 +11,7 @@ export function createMemoryStorage(files: Readonly<Record<string, unknown>> = {
 
 	return {
 		name: "memory",
+		publishedRef: "main",
 		resolve: (ref) => Promise.resolve(refs.get(ref)),
 		read: (revision, path) => Promise.resolve(revisions.get(revision)?.get(path)),
 		readFile: () => Promise.resolve(undefined),

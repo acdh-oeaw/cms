@@ -50,7 +50,8 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
 | Webhooks        | `webhooks` | `ContentWebhook`             | `./webhooks/github`, served at `/api/webhooks/<name>`               |
 
 - **Content storage** versions JSON documents and files: named refs point to immutable revisions, and commits detect
-  conflicts. Throw a `RateLimitError` when the backend asks to slow down, so that editors are told when to try again,
+  conflicts. `publishedRef` is the one with the published content: `main`, or the `branch` option of the GitHub storage.
+  Refs and revisions can come from requests, so refuse anything which is not one, e.g. refs with `..` segments. Throw a `RateLimitError` when the backend asks to slow down, so that editors are told when to try again,
   and a `RefNotFoundError` for commits to a ref which does not exist.
 - **Asset storage**: without `assets`, files are stored in the repository, next to their media entry. To store new ones
   elsewhere, see [below](#storing-files-in-s3).
@@ -60,6 +61,8 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
   outside of the dev server. The role is checked by `cms.drafts` and `cms.getMedia()`, where content is changed, so it
   also applies to e.g. a server action of the app, which passes the session as `actor`. Scripts have no session, and use
   `{ role: "system", identity: { name, email } }`, which may do everything.
+- **Who has access** is best listed by ID, i.e. `{ provider: "github", id: "583231" }`, in
+  `createAllowlistAuthorizer()`: a login can be renamed, and then be taken by someone else.
 - **Webhooks** announce changes which were not made in the admin UI. With GitHub storage, add `createGitHubWebhook()` for
   push events. Otherwise, pages stay outdated after a push, until their cache expires.
 
@@ -153,7 +156,7 @@ createCms({
 ```
 
 Browsers upload directly to the bucket, which needs a CORS rule for this: allow `PUT`, with a `content-type` header, from
-the origin of the site.
+the origin of the site. The URL for an upload is valid for 5 minutes, during which its file can be uploaded again.
 
 ## Redirects
 
@@ -171,5 +174,5 @@ not passed to `createCms()`, but calls it. One for another framework provides th
   a `Response`.
 - **Content**: `cms.createReader({ onRead })` calls `onRead` with the tags to add to whatever is cached, and
   `cms.createPreviewReader(drafts)` reads drafts, whose results must never be cached.
-- **Admin UI**: pages load their data with the functions in `src/admin/pages.ts`, and render it with the React components
-  in `src/admin/views`. These are internal, so an adapter has to be part of this package, like `src/astro` and `src/next`.
+- **Admin UI**: pages load their data with the functions in `@acdh-oeaw/cms/admin/pages`, and render it with the React
+  components in `@acdh-oeaw/cms/admin/views`, or with [others](custom-ui.md).

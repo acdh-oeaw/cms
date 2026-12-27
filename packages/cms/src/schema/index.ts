@@ -22,7 +22,6 @@ export {
 	type CollectionName,
 	type Config,
 	defineConfig,
-	forEachField,
 	type InferEntry,
 	type InferStoredEntry,
 	type InferUntranslatedEntry,
@@ -34,6 +33,7 @@ export {
 	singleton,
 	type SingletonName,
 } from "./config.ts";
+export { forEachField } from "./field-tree.ts";
 export { block, EntryIdSchema, isReferenceField, optional, readOnly } from "./fields.ts";
 export type { RichTextDocument, RichTextElementNode, RichTextNode } from "./rich-text.ts";
 
