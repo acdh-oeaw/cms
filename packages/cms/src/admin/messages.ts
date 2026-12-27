@@ -1,7 +1,7 @@
 import type { Locales } from "../schema/config.ts";
 import type { IssueReason } from "../schema/messages.ts";
-import type { EntryEditorError, EntryEditorResult } from "../editor/use-entry-editor.ts";
-import type { MediaUploadError } from "../editor/use-media-uploads.ts";
+import type { EntryEditorError, EntryEditorResult } from "../editor/entry-editor.ts";
+import type { MediaUploadError } from "../editor/media-uploads.ts";
 import type { NavigationItem, NavigationSection } from "./options.ts";
 import type { PageTitle, SignInError } from "./page-props.ts";
 

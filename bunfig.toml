@@ -30,6 +30,8 @@ rules = { "no-restricted-imports" = [
 		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
 		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
+		{ regex = "^(react($|-|/)|@tiptap/react|lucide-react|tailwind-|vue($|/)|@vue/|svelte|solid-js)", message = "Only the admin ui, `src/react`, and adapters may depend on a ui framework." },
+		{ regex = "^(\\.\\.?/)+(admin/|react/|views/)*(components|views|react)/", message = "Only the admin ui, `src/react`, and adapters may depend on components." },
 	] },
 ] }
 
@@ -67,7 +69,7 @@ rules = { "no-restricted-imports" = [
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
 		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
 		{ regex = "^(node|bun):", message = "The admin ui runs in the browser." },
-		{ regex = "^(\\.\\./)+(?!\\.\\./|admin/|components/|editor/|schema/|ui/|views/|(messages|options|slug|urls)\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The admin ui may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
+		{ regex = "^(\\.\\./)+(?!\\.\\./|admin/|components/|editor/|react/|schema/|ui/|views/|(messages|options|slug|urls)\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The admin ui may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
 	] },
 ] }
 
@@ -81,8 +83,20 @@ rules = { "no-restricted-imports" = [
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
 		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
 		{ regex = "^(node|bun):", message = "The editor runs in the browser." },
-		{ regex = "^(lucide-react|react-aria-components|tailwind-)", message = "The editor has no ui." },
-		{ regex = "^\\.\\./(?!schema/|slug\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The editor has no ui, and may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
+		{ regex = "^(react($|-|/)|@tiptap/react|lucide-react|tailwind-|vue($|/)|@vue/|svelte|solid-js)", message = "Only the admin ui, `src/react`, and adapters may depend on a ui framework." },
+		{ regex = "^(\\.\\.?/)+(admin/|react/|views/)*(components|views|react)/", message = "Only the admin ui, `src/react`, and adapters may depend on components." },
+		{ regex = "^\\.\\./(?!schema/|slug\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The editor may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
+	] },
+] }
+
+# Hooks which connect the editor to react, and nothing else: everything they do is in `src/editor`.
+[[lint.overrides]]
+files = ["packages/cms/src/react/**/*.{ts,tsx}"]
+rules = { "no-restricted-imports" = [
+	"error",
+	{ patterns = [
+		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
+		{ regex = "^(?!react$|\\./|\\.\\./editor/)", message = "These hooks may only depend on react, and the editor." },
 	] },
 ] }
 

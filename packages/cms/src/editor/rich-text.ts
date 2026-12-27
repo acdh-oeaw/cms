@@ -1,12 +1,10 @@
-import { type Editor, Extension, type Extensions, Node } from "@tiptap/core";
+import { type Editor, Extension, type Extensions, Node, type NodeViewRenderer } from "@tiptap/core";
 import { Code as CodeExtension } from "@tiptap/extension-code";
 import { Subscript as SubscriptExtension } from "@tiptap/extension-subscript";
 import { Superscript as SuperscriptExtension } from "@tiptap/extension-superscript";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { Selection, TextSelection } from "@tiptap/pm/state";
-import { ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
-import type { ComponentType } from "react";
 
 import type { Block } from "../schema/fields.ts";
 import { type RichTextField, isAllowedLink, parseEntryLink } from "../schema/rich-text.ts";
@@ -15,12 +13,7 @@ import { PastedTables } from "./pasted-tables.ts";
 /**
  * Custom blocks are atom nodes - not editable as rich text - whose attributes hold the block's field values.
  */
-function createBlockNode(
-	name: string,
-	block: Block,
-	view: ComponentType<ReactNodeViewProps>,
-	inline = false,
-): Node {
+function createBlockNode(name: string, block: Block, view: NodeViewRenderer, inline = false): Node {
 	const defaults = block.defaultValue() as Record<string, unknown>;
 	const tag = inline ? "span" : "div";
 
@@ -67,7 +60,7 @@ function createBlockNode(
 		},
 
 		addNodeView() {
-			return ReactNodeViewRenderer(view);
+			return view;
 		},
 	});
 }
@@ -124,14 +117,15 @@ const cellConfig = {
 };
 
 /**
- * The extensions for tiptap's `useEditor()`, which only allow what the field allows. The `views` render the custom blocks,
- * and edit their attributes, with `updateAttributes()`. The block is in the `options` of their `extension`.
+ * The extensions for tiptap's editor, which only allow what the field allows. The `views` render the custom blocks, and
+ * edit their attributes, with `updateAttributes()`. The block is in the `options` of their `extension`. Create them with
+ * tiptap's adapter for the framework, e.g. with `ReactNodeViewRenderer()`, or `VueNodeViewRenderer()`.
  */
 export function createRichTextExtensions(
 	field: RichTextField,
 	views: {
-		block: ComponentType<ReactNodeViewProps>;
-		inlineBlock: ComponentType<ReactNodeViewProps>;
+		block: NodeViewRenderer;
+		inlineBlock: NodeViewRenderer;
 	},
 ): Extensions {
 	const marks = new Set(field.marks);

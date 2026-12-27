@@ -1,12 +1,13 @@
 # An admin UI of your own
 
-The admin UI is built on parts which have no components, so that apps can build another one, e.g. with a different
-component library:
+The admin UI is built on parts which have no components, and do not depend on a UI framework, so that apps can build
+another one, with a different component library, or framework:
 
 | Import                       | Runs           | For                                                                   |
 | ---------------------------- | -------------- | --------------------------------------------------------------------- |
 | `@acdh-oeaw/cms/admin/pages` | on the server  | the data for each page, and for the navigation                        |
 | `@acdh-oeaw/cms/editor`      | in the browser | the state of the editor, uploads, rich text, and a client for the API |
+| `@acdh-oeaw/cms/react`       | in the browser | hooks for the state of the editor, and uploads                        |
 
 To only change how the admin UI looks, or to add pages to it, see [admin pages of your own](admin-ui.md).
 
@@ -62,13 +63,14 @@ shows how to connect the CMS to another framework:
 
 ## Editor
 
-`useEntryEditor()` keeps track of what is edited, validates it, saves and publishes it, and merges changes of others:
+`createEntryEditorStore()` keeps track of what is edited, validates it, saves and publishes it, and merges changes of
+others. In React, use it with `useEntryEditor()`:
 
 ```tsx
 "use client";
 
 import type { EditorProps } from "@acdh-oeaw/cms/admin/pages";
-import { useEntryEditor } from "@acdh-oeaw/cms/editor";
+import { useEntryEditor } from "@acdh-oeaw/cms/react";
 
 import { config } from "./config.ts";
 
@@ -108,10 +110,35 @@ export function Editor(props: EditorProps) {
   `editor.descriptor.translatedFields`, and their values below `["translations", editor.locale]`.
 - Show `editor.issues` once `editor.showIssues` is set.
 - Fields which keep their own state, like rich text editors, need `editor.version`, and the locale, in their `key`.
-- Ask for confirmation before `editor.run("delete")`, or `"discard"`. The hook does not.
+- Ask for confirmation before `editor.run("delete")`, or `"discard"`. The editor does not.
 
-For rich text fields, pass `createRichTextExtensions()` to `useEditor()` of `@tiptap/react`, so that only what the field
-allows can be entered. `useMediaUploads()` uploads files, and `createEntryClient()` calls the API without the hook.
+With other frameworks, use the store itself. It has the same functions, `getState()` for everything else, which returns the
+same object until something changes, and `subscribe()`. Call `connect()` while the editor is shown, to warn before unsaved
+changes are lost, and to save with Ctrl+S. For example in Vue:
+
+```ts
+import { createEntryEditorStore } from "@acdh-oeaw/cms/editor";
+import { onScopeDispose, shallowRef } from "vue";
+
+export function useEntryEditor(options: Parameters<typeof createEntryEditorStore>[0]) {
+	const editor = createEntryEditorStore(options);
+	const state = shallowRef(editor.getState());
+
+	onScopeDispose(
+		editor.subscribe(() => {
+			state.value = editor.getState();
+		}),
+	);
+	onScopeDispose(editor.connect());
+
+	return { editor, state };
+}
+```
+
+For rich text fields, pass `createRichTextExtensions()` to the editor of tiptap, so that only what the field allows can be
+entered. Its second argument renders custom blocks: create the views with tiptap's package for the framework, e.g. with
+`ReactNodeViewRenderer()`. `createMediaUploadsStore()` uploads files, with `useMediaUploads()` for React, and
+`createEntryClient()` calls the API without the store.
 
 ## Texts
 

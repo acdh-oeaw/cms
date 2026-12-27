@@ -1,0 +1,452 @@
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import * as v from "valibot";
+
+import {
+	type EntryEditorOptions,
+	type EntryEditorStore,
+	createEntryEditorStore,
+} from "../../src/editor/entry-editor.ts";
+import { collection, defineConfig, fields, singleton } from "../../src/schema/public.ts";
+
+const config = defineConfig({
+	locales: { en: { label: "English" }, de: { label: "Deutsch" } },
+	collections: {
+		people: collection({
+			label: "People",
+			path: "content/people",
+			slug: { from: "name" },
+			fields: {
+				name: fields.text({ label: "Name", validation: [v.minLength(1)] }),
+				role: fields.text({ label: "Role" }),
+			},
+			preview: ({ id }) => `/people/${id}`,
+		}),
+		news: collection({
+			label: "News",
+			path: "content/news",
+			slug: { from: "title" },
+			fields: { date: fields.text({ label: "Date" }) },
+			translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
+			preview: ({ id, locale }) => `/${locale}/news/${id}`,
+		}),
+	},
+	singletons: {
+		home: singleton({
+			label: "Home",
+			path: "content/home",
+			fields: { title: fields.text({ label: "Title" }) },
+		}),
+	},
+});
+
+const originalWindow = globalThis.window;
+const fetchSpy = spyOn(globalThis, "fetch");
+
+let navigation: Array<string>;
+let listeners: Map<string, (event: unknown) => void>;
+let storage: Map<string, string>;
+
+/** Only what the editor uses. There is no dom, and no framework. */
+function openPage(url: string): void {
+	const location = {
+		href: `https://example.org${url}`,
+		get search() {
+			return new URL(this.href).search;
+		},
+		assign: (url: string) => navigation.push(url),
+		reload: () => navigation.push("reload"),
+	};
+
+	globalThis.window = {
+		location,
+		history: {
+			state: null,
+			replaceState(_state: unknown, _title: string, url: URL) {
+				location.href = url.href;
+			},
+		},
+		sessionStorage: {
+			getItem: (key: string) => storage.get(key) ?? null,
+			setItem: (key: string, value: string) => storage.set(key, value),
+			removeItem: (key: string) => storage.delete(key),
+		},
+		addEventListener: (type: string, listener: (event: unknown) => void) =>
+			listeners.set(type, listener),
+		removeEventListener: (type: string) => listeners.delete(type),
+	} as unknown as typeof globalThis.window;
+}
+
+beforeEach(() => {
+	navigation = [];
+	listeners = new Map();
+	storage = new Map();
+	openPage("/admin");
+});
+
+afterEach(() => {
+	fetchSpy.mockReset();
+	globalThis.window = originalWindow;
+});
+
+const jane = { name: "Jane", role: "Editor" };
+
+function edit(options: Partial<EntryEditorOptions> = {}): EntryEditorStore {
+	return createEntryEditorStore({
+		config,
+		target: { kind: "collection", collection: "people", id: "jane" },
+		revision: "a",
+		initialData: jane,
+		hasDraft: false,
+		isPublished: true,
+		publishedData: jane,
+		isReviewRequested: false,
+		referenceOptions: {},
+		canPublish: true,
+		...options,
+	});
+}
+
+function editNews(options: Partial<EntryEditorOptions> = {}): EntryEditorStore {
+	const data = {
+		date: "2026",
+		translations: { en: { title: "Hello" }, de: { title: "Hallo" } },
+	};
+
+	return edit({
+		target: { kind: "collection", collection: "news", id: "hello" },
+		initialData: data,
+		publishedData: data,
+		...options,
+	});
+}
+
+function getRequest(index = 0): { url: string; method: string; body: unknown } {
+	const [url, init] = fetchSpy.mock.calls[index]!;
+
+	return {
+		url: url as string,
+		method: init!.method!,
+		body: JSON.parse(init!.body as string) as unknown,
+	};
+}
+
+test("tells subscribers about changes, and keeps everything else the same", () => {
+	const editor = edit();
+	const before = editor.getState();
+	let calls = 0;
+	const unsubscribe = editor.subscribe(() => {
+		calls += 1;
+	});
+
+	expect(editor.getState()).toBe(before);
+	expect(before.isDirty).toBe(false);
+
+	editor.setValue(["role"], "Author");
+
+	const after = editor.getState();
+	expect(calls).toBe(1);
+	expect(after).not.toBe(before);
+	expect(after.isDirty).toBe(true);
+	expect(after.getValue(["role"])).toBe("Author");
+	expect(after.issues).toBe(before.issues);
+	expect(after.entryLocales).toBe(before.entryLocales);
+
+	editor.setValue(["role"], "Editor");
+	expect(editor.getState().isDirty).toBe(false);
+
+	unsubscribe();
+	editor.setValue(["role"], "Author");
+	expect(calls).toBe(2);
+});
+
+test("saves a draft, and goes on with its revision", async () => {
+	fetchSpy.mockResolvedValue(Response.json({ revision: "b" }));
+
+	const editor = edit();
+	expect(editor.getState().previewUrl).toBeUndefined();
+
+	editor.setValue(["role"], "Author");
+	const saved = editor.run("save");
+	expect(editor.getState().status).toEqual({ type: "busy", action: "save" });
+
+	/** Is not saved, and must not be lost either. */
+	editor.setValue(["role"], "Publisher");
+	await saved;
+
+	expect(getRequest()).toEqual({
+		url: "/api/cms/collections/people/entries/jane/draft",
+		method: "PUT",
+		body: { data: { name: "Jane", role: "Author" }, revision: "a" },
+	});
+	expect(editor.getState()).toMatchObject({
+		data: { name: "Jane", role: "Publisher" },
+		isDirty: true,
+		hasDraft: true,
+		siteUrl: "/people/jane",
+		previewUrl: "/people/jane?preview",
+		status: { type: "done", result: { action: "save", isIncomplete: false, isMerged: false } },
+	});
+
+	fetchSpy.mockResolvedValue(Response.json({ revision: "c" }));
+	await editor.run("save");
+	expect(getRequest(1).body).toMatchObject({ revision: "b" });
+	expect(editor.getState().isDirty).toBe(false);
+});
+
+test("runs one action at a time", async () => {
+	fetchSpy.mockResolvedValue(Response.json({ revision: "b" }));
+
+	const editor = edit();
+	await Promise.all([editor.run("save"), editor.run("save")]);
+
+	expect(fetchSpy).toHaveBeenCalledTimes(1);
+});
+
+test("saves incomplete drafts, but does not publish them", async () => {
+	fetchSpy.mockResolvedValue(Response.json({ revision: "b" }));
+
+	const editor = edit();
+	editor.setValue(["name"], "");
+	expect(editor.getState().showIssues).toBe(false);
+
+	await editor.run("publish");
+	expect(fetchSpy).not.toHaveBeenCalled();
+	expect(editor.getState()).toMatchObject({
+		showIssues: true,
+		status: { type: "error", error: { code: "invalid-fields" } },
+	});
+	expect([...editor.getState().issues.keys()]).toEqual(["name"]);
+
+	await editor.run("save");
+	expect(editor.getState().status).toMatchObject({
+		type: "done",
+		result: { action: "save", isIncomplete: true },
+	});
+});
+
+test("merges changes of others, and keeps what was entered while saving", async () => {
+	fetchSpy.mockResolvedValue(
+		Response.json({
+			revision: "b",
+			merged: {
+				data: { name: "Jane Doe", role: "Editor" },
+				publishedData: jane,
+				isReviewRequested: true,
+			},
+		}),
+	);
+
+	const editor = edit();
+	const saved = editor.run("save");
+	editor.setValue(["role"], "Author");
+	await saved;
+
+	expect(editor.getState()).toMatchObject({
+		data: { name: "Jane Doe", role: "Author" },
+		version: 1,
+		isDirty: true,
+		isReviewRequested: true,
+		status: { type: "done", result: { isMerged: true } },
+	});
+});
+
+test("saves changes before requesting a review, unless they were merged with others", async () => {
+	const editor = edit({ canPublish: false });
+	editor.setValue(["role"], "Author");
+
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "b" }));
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "c" }));
+	await editor.run("review");
+
+	expect(getRequest(0).url).toEndWith("/draft");
+	expect(getRequest(1)).toMatchObject({ method: "POST", body: { revision: "b" } });
+	expect(getRequest(1).url).toEndWith("/review");
+	expect(editor.getState()).toMatchObject({ isReviewRequested: true, isDirty: false });
+
+	const merged = edit({ canPublish: false });
+	merged.setValue(["role"], "Author");
+
+	fetchSpy.mockClear();
+	fetchSpy.mockResolvedValueOnce(
+		Response.json({ revision: "b", merged: { data: jane, isReviewRequested: false } }),
+	);
+	await merged.run("review");
+
+	expect(fetchSpy).toHaveBeenCalledTimes(1);
+	expect(merged.getState().status).toEqual({
+		type: "error",
+		error: { code: "merged-before-review" },
+	});
+});
+
+test("shows issues and errors of the server, and when it cannot be reached", async () => {
+	const editor = edit();
+
+	fetchSpy.mockResolvedValueOnce(
+		Response.json(
+			{ code: "invalid-entry", issues: [{ path: "role", reason: { code: "required" } }] },
+			{ status: 422 },
+		),
+	);
+	await editor.run("publish");
+	expect([...editor.getState().issues.keys()]).toEqual(["role"]);
+	expect(editor.getState().status).toMatchObject({ error: { code: "invalid-entry" } });
+
+	fetchSpy.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+	await editor.run("publish");
+	expect(editor.getState().issues.size).toBe(0);
+	expect(editor.getState().status).toEqual({ type: "error", error: { code: "network" } });
+});
+
+test("derives the id of new entries from the title, and opens them once saved", async () => {
+	fetchSpy.mockResolvedValue(Response.json({ revision: "b" }));
+
+	const editor = edit({
+		target: { kind: "collection", collection: "people" },
+		initialData: { name: "", role: "" },
+		isPublished: false,
+		publishedData: undefined,
+	});
+	expect(editor.getState()).toMatchObject({ id: "", title: undefined, isNew: true });
+
+	await editor.run("save");
+	expect(editor.getState().status).toEqual({ type: "error", error: { code: "missing-id" } });
+
+	editor.setValue(["name"], "Jane Doe");
+	expect(editor.getState()).toMatchObject({ id: "jane-doe", title: "Jane Doe" });
+
+	editor.setId("jane");
+	expect(editor.getState().id).toBe("jane");
+	editor.setId(undefined);
+	expect(editor.getState().id).toBe("jane-doe");
+
+	await editor.run("save");
+	expect(navigation).toEqual(["/admin/collections/people/entries/jane-doe"]);
+	expect(editor.getState().isDirty).toBe(false);
+});
+
+test("deletes published entries, and discards drafts of others", async () => {
+	fetchSpy.mockResolvedValueOnce(Response.json({}));
+	fetchSpy.mockResolvedValueOnce(Response.json({}));
+
+	await edit().run("delete");
+	expect(getRequest().url).toBe("/api/cms/collections/people/entries/jane");
+
+	await edit({ isPublished: false, hasDraft: true }).run("delete");
+	expect(getRequest(1).url).toBe("/api/cms/collections/people/entries/jane/draft");
+
+	expect(navigation).toEqual(["/admin/collections/people", "/admin/collections/people"]);
+	expect(edit({ canPublish: false }).getState().canDelete).toBe(false);
+	expect(edit({ canPublish: false, isPublished: false }).getState().canDelete).toBe(true);
+});
+
+test("edits one language, and keeps it in the url", () => {
+	openPage("/admin/collections/news/entries/hello?locale=de");
+
+	const editor = editNews();
+	expect(editor.getState()).toMatchObject({
+		locale: "de",
+		entryLocales: ["en", "de"],
+		siteUrl: "/de/news/hello",
+		backUrl: "/admin/collections/news?locale=de",
+	});
+
+	editor.compareWith("en");
+	expect(editor.getState().compareLocale).toBe("en");
+	expect(editNews().getState().compareLocale).toBe("en");
+
+	editor.selectLocale("en");
+	expect(window.location.search).toBe("?locale=en");
+	/** Not next to itself. */
+	expect(editor.getState().compareLocale).toBeUndefined();
+
+	editor.removeTranslation();
+	expect(editor.getState().entryLocales).toEqual(["de"]);
+	editor.addTranslation("de");
+	expect(editor.getState().getValue(["translations", "en", "title"])).toBe("Hallo");
+
+	editor.setValue(["translations", "de", "title"], "Servus");
+	editor.copyField(["translations", "en", "title"], ["translations", "de", "title"]);
+	expect(editor.getState().getValue(["translations", "en", "title"])).toBe("Servus");
+	expect(editor.getState().copies).toEqual({ "translations.en.title": 1 });
+});
+
+test("starts new entries in the requested language", () => {
+	openPage("/admin/collections/news/new?locale=de");
+
+	const editor = editNews({
+		target: { kind: "collection", collection: "news" },
+		initialData: { date: "", translations: { en: { title: "" } } },
+		isPublished: false,
+		publishedData: undefined,
+	});
+
+	expect(editor.getState()).toMatchObject({ locale: "de", entryLocales: ["de"], isDirty: false });
+});
+
+test("shows the language with an issue, and publishes the others without it", async () => {
+	fetchSpy.mockResolvedValue(Response.json({ revision: "b", hasDraft: true }));
+
+	const editor = editNews();
+	editor.setValue(["translations", "en", "title"], "Hi");
+	editor.setValue(["translations", "de", "title"], "");
+	expect(editor.getState()).toMatchObject({ locale: "en", canPublishLocale: true });
+
+	await editor.run("publish");
+	expect(fetchSpy).not.toHaveBeenCalled();
+	expect(editor.getState()).toMatchObject({
+		locale: "de",
+		status: { error: { code: "invalid-fields", publishableLocale: "en" } },
+	});
+
+	editor.selectLocale("en");
+	editor.setValue(["date"], "2027");
+	expect(editor.getSharedChanges()).toEqual({ sharedChanges: ["Date"], hasNewSections: false });
+
+	await editor.run("publish-locale");
+	expect(getRequest().body).toMatchObject({ locale: "en" });
+	expect(editor.getState()).toMatchObject({
+		hasDraft: true,
+		status: { type: "done", result: { action: "publish-locale", locale: "en" } },
+	});
+	expect(editor.getSharedChanges().sharedChanges).toEqual([]);
+});
+
+test("warns before changes are lost, and saves with the keyboard, while connected", async () => {
+	fetchSpy.mockResolvedValue(Response.json({ revision: "b" }));
+
+	const editor = edit();
+	const disconnect = editor.connect();
+	let prevented = 0;
+	const event = {
+		ctrlKey: true,
+		key: "s",
+		preventDefault() {
+			prevented += 1;
+		},
+	};
+
+	listeners.get("beforeunload")!(event);
+	expect(prevented).toBe(0);
+
+	editor.setValue(["role"], "Author");
+	listeners.get("beforeunload")!(event);
+	expect(prevented).toBe(1);
+
+	listeners.get("keydown")!(event);
+	expect(prevented).toBe(2);
+	expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+	disconnect();
+	expect(listeners.size).toBe(0);
+});
+
+test("edits singletons", () => {
+	const editor = edit({
+		target: { kind: "singleton", singleton: "home" },
+		initialData: { title: "Welcome" },
+		publishedData: { title: "Welcome" },
+	});
+
+	expect(editor.getState()).toMatchObject({ title: "Home", canDelete: false, backUrl: "/admin" });
+});

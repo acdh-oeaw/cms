@@ -1,5 +1,5 @@
 import type { EditorTarget } from "../editor/client.ts";
-import type { EntryEditorOptions } from "../editor/use-entry-editor.ts";
+import type { EntryEditorOptions } from "../editor/entry-editor.ts";
 import type { EntrySummary, ReferenceOption, UsageSummary } from "../summaries.ts";
 import type { Brand } from "./options.ts";
 
