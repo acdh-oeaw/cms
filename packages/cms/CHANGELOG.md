@@ -1,5 +1,11 @@
 # @acdh-oeaw/cms
 
+## 0.3.1
+
+### Patch Changes
+
+- [#46](https://github.com/acdh-oeaw/cms/pull/46) [`c0189c3`](https://github.com/acdh-oeaw/cms/commit/c0189c3c7ef16be2c9b2d683f4ee4541503674fd) Thanks [@stefanprobst](https://github.com/stefanprobst)! - label the drop zone of the media library in english, independent of the browser's language
+
 ## 0.3.0
 
 ### Minor Changes
