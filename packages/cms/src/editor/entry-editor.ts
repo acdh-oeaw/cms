@@ -13,11 +13,13 @@ import {
 	removeTranslation,
 } from "../schema/translations.ts";
 import { slugify } from "../slug.ts";
+import type { ReviewSummary } from "../summaries.ts";
 import {
 	type ApiError,
 	type ApiResult,
 	type EditorTarget,
 	type PublishedEntry,
+	type ReviewedDraft,
 	type SavedDraft,
 	createEntryClient,
 } from "./client.ts";
@@ -48,19 +50,28 @@ export interface EntryEditorOptions {
 	referenceOptions: Record<string, Array<Option>>;
 	/** Whether the user may publish, and delete published entries - contributors only save drafts. */
 	canPublish: boolean;
-	/** Whether someone asked for the draft to be reviewed - and published. */
-	isReviewRequested: boolean;
+	/** Set if someone asked for the draft to be reviewed - and published. */
+	review?: ReviewSummary;
 	/** Where the "back" link, and deleting, lead. Defaults to the collection's entry list. */
 	listUrl?: string;
 }
 
 export type EntryAction =
-	"delete" | "discard" | "publish" | "publish-locale" | "review" | "save" | "withdraw-review";
+	| "approve"
+	| "delete"
+	| "discard"
+	| "publish"
+	| "publish-locale"
+	| "request-changes"
+	/** Requests a review. */
+	| "review"
+	| "save"
+	| "withdraw-review";
 
 /** What was done. Deleting, and discarding, leave the page instead. */
 export type EntryEditorResult = { at: Date } & (
 	| { action: "publish-locale"; locale: string }
-	| { action: "publish" | "review" | "withdraw-review" }
+	| { action: "approve" | "publish" | "request-changes" | "review" | "withdraw-review" }
 	| {
 			action: "save";
 			/** Whether the draft cannot be published yet. */
@@ -131,8 +142,9 @@ export interface EntryEditorState {
 	isNew: boolean;
 	hasDraft: boolean;
 	isPublished: boolean;
-	isReviewRequested: boolean;
-	/** Whether the user may publish. Others can request a review. */
+	/** `undefined` unless a review was requested. */
+	review: ReviewSummary | undefined;
+	/** Whether the user may publish, and decide on reviews. Others can request one. */
 	canPublish: boolean;
 	canDelete: boolean;
 	/** Whether the current language can be published without the others. */
@@ -163,9 +175,9 @@ export interface EntryEditorActions {
 	getSharedChanges: () => { sharedChanges: ReadonlyArray<string>; hasNewSections: boolean };
 	/**
 	 * Saves, publishes, etc. Validates first, and never throws: see `status` for the result. Does nothing while another
-	 * action is running.
+	 * action is running. Only `request-changes` needs a `note`, which says what to change.
 	 */
-	run: (action: EntryAction) => Promise<void>;
+	run: (action: EntryAction, options?: { note?: string }) => Promise<void>;
 	selectLocale: (locale: string) => void;
 	compareWith: (locale: string | undefined) => void;
 	/** Adds a translation to the current language: empty, or as a copy of the one to `source`. */
@@ -196,7 +208,7 @@ interface InternalState {
 	hasDraft: boolean;
 	isPublished: boolean;
 	publishedData: unknown;
-	isReviewRequested: boolean;
+	review: ReviewSummary | undefined;
 	status: EntryEditorStatus;
 	showIssues: boolean;
 	serverIssues: ReadonlyArray<Pick<Issue, "path" | "reason">>;
@@ -251,7 +263,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		hasDraft: options.hasDraft,
 		isPublished: options.isPublished,
 		publishedData: options.publishedData,
-		isReviewRequested: options.isReviewRequested,
+		review: options.review,
 		status: { type: "idle" },
 		showIssues: false,
 		serverIssues: [],
@@ -351,7 +363,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			isNew,
 			hasDraft,
 			isPublished,
-			isReviewRequested: state.isReviewRequested,
+			review: state.review,
 			canPublish,
 			/** An entry which was never published only exists as a draft, so deleting it discards the draft - which anyone may. */
 			canDelete: target.kind === "collection" && !isNew && (canPublish || !isPublished),
@@ -403,8 +415,23 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 	function handleError(error: ApiError): void {
 		update({
 			serverIssues: error.code === "invalid-entry" ? [...error.issues] : [],
+			/** Not all actions validate first, e.g. approving. */
+			...(error.code === "invalid-entry" ? { showIssues: true } : {}),
 			status: { type: "error", error },
 		});
+	}
+
+	/** The approval of a draft ends when `data` is saved, unless nothing changed. The server does the same. */
+	function getReviewAfterChange(data: unknown): ReviewSummary | undefined {
+		const { review, savedJson } = store.getState();
+
+		if (review?.status !== "approved" || JSON.stringify(data) === savedJson) {
+			return review;
+		}
+
+		const { requestedBy, requestedAt } = review;
+
+		return { status: "requested", requestedBy, requestedAt };
 	}
 
 	/** Goes on with what was saved, i.e. `data`. */
@@ -413,7 +440,12 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		{ revision, merged }: SavedDraft,
 	): Partial<InternalState> {
 		if (merged == null) {
-			return { revision, hasDraft: true, savedJson: JSON.stringify(data) };
+			return {
+				revision,
+				hasDraft: true,
+				savedJson: JSON.stringify(data),
+				review: getReviewAfterChange(data),
+			};
 		}
 
 		const current = store.getState();
@@ -430,11 +462,11 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			mergeCount: current.mergeCount + 1,
 			isPublished: merged.publishedData !== undefined,
 			publishedData: merged.publishedData,
-			isReviewRequested: merged.isReviewRequested,
+			review: merged.review,
 		};
 	}
 
-	async function run(action: EntryAction): Promise<void> {
+	async function run(action: EntryAction, { note = "" }: { note?: string } = {}): Promise<void> {
 		const { id, idIssues, isBusy, isDirty, canPublishLocale } = getState();
 
 		if (isBusy) {
@@ -503,7 +535,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		function request(
 			action: Exclude<EntryAction, "save">,
 			base: string,
-		): Promise<ApiResult<Partial<PublishedEntry>>> {
+		): Promise<ApiResult<Partial<PublishedEntry & ReviewedDraft>>> {
 			switch (action) {
 				case "publish": {
 					return client.publish({ data, revision: base });
@@ -515,6 +547,14 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 				case "review": {
 					return client.requestReview({ revision: base });
+				}
+
+				case "approve": {
+					return client.approve({ revision: base });
+				}
+
+				case "request-changes": {
+					return client.requestChanges({ revision: base, note });
 				}
 
 				case "withdraw-review": {
@@ -532,6 +572,9 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 				}
 			}
 		}
+
+		/** After publishing one language, before what was saved changes below. */
+		const remainingReview = getReviewAfterChange(data);
 
 		try {
 			let base = revision;
@@ -571,10 +614,10 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			}
 
 			/**
-			 * Nothing to lose anymore - no warning when navigating away below. Withdrawing does not save changes, and what was
-			 * saved in an existing draft can include changes of someone else, see below.
+			 * Nothing to lose anymore - no warning when navigating away below. Withdrawing, and deciding on, a review does not
+			 * save changes, and what was saved in an existing draft can include changes of someone else, see below.
 			 */
-			if (isNew || (action !== "withdraw-review" && action !== "save")) {
+			if (isNew || !["approve", "request-changes", "save", "withdraw-review"].includes(action)) {
 				update({ savedJson: JSON.stringify(data) });
 			}
 
@@ -601,7 +644,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 				return;
 			}
 
-			const body = result.data as PublishedEntry & SavedDraft;
+			const body = result.data as PublishedEntry & ReviewedDraft & SavedDraft;
 			const at = new Date();
 			const changes = { revision: body.revision, showIssues: false };
 
@@ -619,10 +662,12 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 					break;
 				}
 
+				case "approve":
+				case "request-changes":
 				case "review": {
 					update({
 						...changes,
-						isReviewRequested: true,
+						review: body.review,
 						status: { type: "done", result: { action, at } },
 					});
 					break;
@@ -631,7 +676,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 				case "withdraw-review": {
 					update({
 						...changes,
-						isReviewRequested: false,
+						review: undefined,
 						status: { type: "done", result: { action, at } },
 					});
 					break;
@@ -644,7 +689,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 						hasDraft: body.hasDraft,
 						isPublished: true,
 						publishedData: data,
-						isReviewRequested: false,
+						review: undefined,
 						status: { type: "done", result: { action, at } },
 					});
 					break;
@@ -656,7 +701,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 						hasDraft: body.hasDraft,
 						isPublished: true,
 						publishedData: localeVersion!.data,
-						isReviewRequested: store.getState().isReviewRequested && body.hasDraft,
+						review: body.hasDraft ? remainingReview : undefined,
 						status: { type: "done", result: { action, at, locale: locale! } },
 					});
 					break;

@@ -20,6 +20,8 @@ import type {
 	SignInError,
 } from "./page-props.ts";
 import {
+	type ReviewSummary,
+	getReviewSummary,
 	getCollection,
 	getEntryLabel,
 	getLatestRevision,
@@ -86,6 +88,18 @@ export function loadLogin(
 	};
 }
 
+/** What editors have to act on goes first. */
+const reviewOrder: ReadonlyArray<ReviewSummary["status"] | undefined> = [
+	"requested",
+	"approved",
+	"changes-requested",
+	undefined,
+];
+
+function getReviewOrder(review: ReviewSummary | undefined): number {
+	return reviewOrder.indexOf(review?.status);
+}
+
 export async function loadDashboard(
 	cms: Cms,
 	session: Session | undefined,
@@ -114,13 +128,12 @@ export async function loadDashboard(
 		return { name, label: singleton.label };
 	});
 
-	/** Drafts which are ready for review first, so that editors find them. */
 	const drafts = (
 		await Promise.all(
 			allDrafts.map(async (draft) => {
-				const [data, reviewRequest] = await Promise.all([
+				const [data, review] = await Promise.all([
 					cms.storage.read(draft.revision, draft.path),
-					cms.drafts.getReviewRequest(draft.revision),
+					cms.drafts.getReview(draft),
 				]);
 
 				if (draft.target.kind === "singleton") {
@@ -130,7 +143,7 @@ export async function loadDashboard(
 						href: getEntryUrl(draft.target),
 						label: getSingleton(cms, draft.target.singleton)?.label ?? draft.target.singleton,
 						section: undefined,
-						reviewRequest,
+						review: getReviewSummary(review),
 					};
 				}
 
@@ -143,11 +156,11 @@ export async function loadDashboard(
 					href: getEntryUrl(draft.target),
 					label: getEntryLabel(collection, draft.target.id, data),
 					section: collection.label,
-					reviewRequest,
+					review: getReviewSummary(review),
 				};
 			}),
 		)
-	).toSorted((a, b) => Number(b.reviewRequest != null) - Number(a.reviewRequest != null));
+	).toSorted((a, b) => getReviewOrder(a.review) - getReviewOrder(b.review));
 
 	return {
 		type: "ok",
@@ -155,18 +168,7 @@ export async function loadDashboard(
 		props: {
 			collections,
 			singletons,
-			drafts: drafts.map(({ reviewRequest, ...draft }) => {
-				return {
-					...draft,
-					review:
-						reviewRequest != null
-							? {
-									requestedBy: reviewRequest.requestedBy.name,
-									requestedAt: reviewRequest.requestedAt,
-								}
-							: undefined,
-				};
-			}),
+			drafts,
 		},
 	};
 }
@@ -262,7 +264,6 @@ export async function loadNewEntry(
 			isPublished: false,
 			publishedData: undefined,
 			canPublish: canPublish(session),
-			isReviewRequested: false,
 			referenceOptions: await loadReferenceOptions(cms, collection.storedFields, revision),
 		},
 	};
@@ -307,7 +308,7 @@ export async function loadEntry(
 			isPublished: published.data !== undefined,
 			publishedData: published.data,
 			canPublish: canPublish(session),
-			isReviewRequested: draft?.reviewRequest != null,
+			review: getReviewSummary(draft?.review),
 			referenceOptions: await loadReferenceOptions(
 				cms,
 				collection.storedFields,
@@ -348,7 +349,7 @@ export async function loadSingleton(
 			isPublished: published.data !== undefined,
 			publishedData: published.data,
 			canPublish: canPublish(session),
-			isReviewRequested: draft?.reviewRequest != null,
+			review: getReviewSummary(draft?.review),
 			referenceOptions: await loadReferenceOptions(cms, singleton.storedFields, published.revision),
 		},
 	};
@@ -422,7 +423,7 @@ export async function loadMediaEntry(
 				isPublished: published.data !== undefined,
 				publishedData: published.data,
 				canPublish: canPublish(session),
-				isReviewRequested: draft?.reviewRequest != null,
+				review: getReviewSummary(draft?.review),
 				referenceOptions: {},
 				listUrl: "/admin/media",
 			},

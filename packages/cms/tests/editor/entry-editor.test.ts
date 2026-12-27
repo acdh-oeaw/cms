@@ -90,6 +90,12 @@ afterEach(() => {
 
 const jane = { name: "Jane", role: "Editor" };
 
+const requestedReview = {
+	status: "requested",
+	requestedBy: "Con",
+	requestedAt: "2026-10-19T12:00:00.000Z",
+} as const;
+
 function edit(options: Partial<EntryEditorOptions> = {}): EntryEditorStore {
 	return createEntryEditorStore({
 		config,
@@ -99,7 +105,6 @@ function edit(options: Partial<EntryEditorOptions> = {}): EntryEditorStore {
 		hasDraft: false,
 		isPublished: true,
 		publishedData: jane,
-		isReviewRequested: false,
 		referenceOptions: {},
 		canPublish: true,
 		...options,
@@ -231,7 +236,7 @@ test("merges changes of others, and keeps what was entered while saving", async 
 			merged: {
 				data: { name: "Jane Doe", role: "Editor" },
 				publishedData: jane,
-				isReviewRequested: true,
+				review: requestedReview,
 			},
 		}),
 	);
@@ -245,7 +250,7 @@ test("merges changes of others, and keeps what was entered while saving", async 
 		data: { name: "Jane Doe", role: "Author" },
 		version: 1,
 		isDirty: true,
-		isReviewRequested: true,
+		review: requestedReview,
 		status: { type: "done", result: { isMerged: true } },
 	});
 });
@@ -255,21 +260,19 @@ test("saves changes before requesting a review, unless they were merged with oth
 	editor.setValue(["role"], "Author");
 
 	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "b" }));
-	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "c" }));
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "c", review: requestedReview }));
 	await editor.run("review");
 
 	expect(getRequest(0).url).toEndWith("/draft");
 	expect(getRequest(1)).toMatchObject({ method: "POST", body: { revision: "b" } });
 	expect(getRequest(1).url).toEndWith("/review");
-	expect(editor.getState()).toMatchObject({ isReviewRequested: true, isDirty: false });
+	expect(editor.getState()).toMatchObject({ review: requestedReview, isDirty: false });
 
 	const merged = edit({ canPublish: false });
 	merged.setValue(["role"], "Author");
 
 	fetchSpy.mockClear();
-	fetchSpy.mockResolvedValueOnce(
-		Response.json({ revision: "b", merged: { data: jane, isReviewRequested: false } }),
-	);
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "b", merged: { data: jane } }));
 	await merged.run("review");
 
 	expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -277,6 +280,41 @@ test("saves changes before requesting a review, unless they were merged with oth
 		type: "error",
 		error: { code: "merged-before-review" },
 	});
+});
+
+test("approves drafts, until they are changed, and requests changes", async () => {
+	const approved = {
+		...requestedReview,
+		status: "approved",
+		decidedBy: "Ed",
+		decidedAt: "2026-10-19T13:00:00.000Z",
+	} as const;
+	const editor = edit({ hasDraft: true, review: requestedReview });
+
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "b", review: approved }));
+	await editor.run("approve");
+	expect(getRequest(0)).toMatchObject({ method: "POST", body: { revision: "a" } });
+	expect(getRequest(0).url).toEndWith("/review/approve");
+	expect(editor.getState().review).toEqual(approved);
+
+	/** Nothing changed. */
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "c" }));
+	await editor.run("save");
+	expect(editor.getState().review).toEqual(approved);
+
+	editor.setValue(["role"], "Author");
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "d" }));
+	await editor.run("save");
+	expect(editor.getState().review).toEqual(requestedReview);
+
+	const sentBack = { ...approved, status: "changes-requested", note: "Add a link." } as const;
+	/** Unsaved changes stay. */
+	editor.setValue(["role"], "Editor");
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "e", review: sentBack }));
+	await editor.run("request-changes", { note: "Add a link." });
+	expect(getRequest(3).url).toEndWith("/review/request-changes");
+	expect(getRequest(3).body).toEqual({ revision: "d", note: "Add a link." });
+	expect(editor.getState()).toMatchObject({ review: sentBack, isDirty: true });
 });
 
 test("shows issues and errors of the server, and when it cannot be reached", async () => {

@@ -10,7 +10,7 @@ export type EntryTarget =
 	{ kind: "collection"; collection: string; id: string } | { kind: "singleton"; singleton: string };
 
 export class EntryNotFoundError extends TaggedError("EntryNotFoundError")<{
-	readonly code: "no-draft" | "not-found";
+	readonly code: "no-draft" | "no-review" | "not-found";
 	readonly message: string;
 }> {}
 

@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 import type { Cms } from "./cms.ts";
-import type { Draft } from "./drafts.ts";
+import type { Draft, Review } from "./drafts.ts";
 import { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
 import type { AnyCollection, AnySingleton } from "./schema/config.ts";
 import { type Fields, isReferenceField } from "./schema/fields.ts";
@@ -25,6 +25,47 @@ export interface EntrySummary {
 	status: "changed" | "draft" | "published";
 	/** Labels of the locales the entry is not translated to. Empty for collections without translated fields. */
 	missingTranslations: Array<string>;
+}
+
+/** A review for display: without email addresses. */
+export interface ReviewSummary {
+	/** `requested` until an editor decides, and again when the draft changes after it was approved. */
+	status: Review["status"];
+	requestedBy: string;
+	/** An iso date-time. */
+	requestedAt: string;
+	/** Who approved the draft, or requested changes, and when. */
+	decidedBy?: string;
+	decidedAt?: string;
+	/** What to change. */
+	note?: string;
+}
+
+export function getReviewSummary(review: Review | undefined): ReviewSummary | undefined {
+	if (review == null) {
+		return undefined;
+	}
+
+	const { status, requestedBy, requestedAt } = review;
+	const summary = { status, requestedBy: requestedBy.name, requestedAt };
+
+	switch (review.status) {
+		case "approved": {
+			const { by, at } = review.decision;
+
+			return { ...summary, decidedBy: by.name, decidedAt: at };
+		}
+
+		case "changes-requested": {
+			const { by, at, note } = review.decision;
+
+			return { ...summary, decidedBy: by.name, decidedAt: at, note };
+		}
+
+		case "requested": {
+			return summary;
+		}
+	}
 }
 
 export interface ReferenceOption {

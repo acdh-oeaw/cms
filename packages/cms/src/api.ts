@@ -107,6 +107,8 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 		return {
 			[`${path}/draft`]: { PUT: handle("saveDraft"), DELETE: handle("discardDraft") },
 			[`${path}/review`]: { POST: handle("requestReview"), DELETE: handle("withdrawReview") },
+			[`${path}/review/approve`]: { POST: handle("approve") },
+			[`${path}/review/request-changes`]: { POST: handle("requestChanges") },
 			[`${path}/publish`]: { POST: handle("publish") },
 		};
 	}

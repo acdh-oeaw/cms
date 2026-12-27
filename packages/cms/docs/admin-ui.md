@@ -111,6 +111,7 @@ import { createEntryClient } from "@acdh-oeaw/cms/editor";
 const client = createEntryClient(draft.target);
 
 await client.requestReview({ revision: draft.revision }); // returns the new revision, for the next change
+await client.requestChanges({ revision, note: "Please add a link." }); // or `approve()`, only for editors
 await client.publish({ revision }); // without `data`, publishes the draft as it was saved
 ```
 

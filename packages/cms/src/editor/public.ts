@@ -17,6 +17,8 @@ export {
 export type { IssueReason } from "../schema/messages.ts";
 export { type TextLanguage, getTextLanguage } from "./language.ts";
 export type { Option } from "./options.ts";
+export { maxReviewNoteLength } from "../review-note.ts";
+export type { ReviewSummary } from "../summaries.ts";
 export { type BlockStorage, createRichTextExtensions } from "./rich-text.ts";
 export {
 	type EntryAction,

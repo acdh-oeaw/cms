@@ -1,9 +1,9 @@
 "use client";
 
 import { Badge, Button, Note } from "@acdh-oeaw/cms/admin/components";
-import { formatDateTime, getErrorMessage } from "@acdh-oeaw/cms/admin/messages";
+import { getErrorMessage, getReviewDescription } from "@acdh-oeaw/cms/admin/messages";
 import type { DashboardProps } from "@acdh-oeaw/cms/admin/pages";
-import { type ApiResult, createEntryClient } from "@acdh-oeaw/cms/editor";
+import { type ApiResult, createEntryClient, maxReviewNoteLength } from "@acdh-oeaw/cms/editor";
 import { type ReactNode, useState } from "react";
 import {
 	Dialog,
@@ -14,6 +14,9 @@ import {
 	I18nProvider,
 	Modal,
 	ModalOverlay,
+	TextArea,
+	TextField,
+	Label,
 	isTextDropItem,
 	useDragAndDrop,
 } from "react-aria-components";
@@ -21,7 +24,8 @@ import {
 import styles from "./board.module.css";
 
 type Draft = DashboardProps["drafts"][number];
-type ColumnId = "draft" | "published" | "review";
+type Review = NonNullable<Draft["review"]>;
+type ColumnId = "approved" | "draft" | "published" | "review";
 
 interface CardItem {
 	id: string;
@@ -43,26 +47,58 @@ interface Column {
 /** Cards carry the column they are from as their type, so that other columns can tell whether to accept them. */
 const getDragType = (column: ColumnId): string => `application/x-cms-board-${column}`;
 
+/** Drafts which were sent back are drafts again, with a note. */
+const columns: Readonly<Record<Review["status"], ColumnId>> = {
+	approved: "approved",
+	"changes-requested": "draft",
+	requested: "review",
+};
+
+function getColumn(review: Review | undefined): ColumnId {
+	return review != null ? columns[review.status] : "draft";
+}
+
 function getColumns(canPublish: boolean): Array<Column> {
 	return [
-		{ id: "draft", label: "Draft", empty: "No drafts.", accepts: ["review"] },
-		{ id: "review", label: "In review", empty: "Nothing to review.", accepts: ["draft"] },
+		{ id: "draft", label: "Draft", empty: "No drafts.", accepts: ["review", "approved"] },
+		{
+			id: "review",
+			label: "In review",
+			empty: "Nothing to review.",
+			accepts: ["draft", "approved"],
+		},
+		{
+			id: "approved",
+			label: "Approved",
+			empty: canPublish ? "Drop a reviewed draft here." : "Only editors can approve.",
+			accepts: canPublish ? ["review"] : [],
+		},
 		{
 			id: "published",
 			label: "Published",
 			empty: canPublish ? "Drop a draft here to publish it." : "Only editors can publish.",
-			accepts: canPublish ? ["draft", "review"] : [],
+			accepts: canPublish ? ["draft", "review", "approved"] : [],
 		},
 	];
 }
 
-function move(card: CardItem, column: ColumnId): Promise<ApiResult<{ revision: string }>> {
+function move(
+	card: CardItem,
+	column: ColumnId,
+	note: string,
+): Promise<ApiResult<{ revision: string; review?: Review }>> {
 	const client = createEntryClient(card.draft.target);
 	const { revision } = card;
 
 	switch (column) {
+		case "approved": {
+			return client.approve({ revision });
+		}
+
 		case "draft": {
-			return client.withdrawReview({ revision });
+			return note !== ""
+				? client.requestChanges({ revision, note })
+				: client.withdrawReview({ revision });
 		}
 
 		case "published": {
@@ -81,6 +117,7 @@ function getMoveError(card: CardItem, error: Parameters<typeof getErrorMessage>[
 	switch (error.code) {
 		case "entry-changed":
 		case "no-draft":
+		case "no-review":
 		case "publish-conflict": {
 			return `“${label}” was changed by someone else in the meantime. Reload the page to see the latest version.`;
 		}
@@ -109,7 +146,7 @@ export function Board(props: BoardProps): ReactNode {
 			return {
 				id: draft.href,
 				draft,
-				column: draft.review != null ? "review" : "draft",
+				column: getColumn(draft.review),
 				revision: draft.revision,
 				isPending: false,
 			};
@@ -118,24 +155,26 @@ export function Board(props: BoardProps): ReactNode {
 	const [error, setError] = useState<string>();
 	/** Publishing changes the website, so it has to be confirmed. */
 	const [confirming, setConfirming] = useState<CardItem>();
+	/** Sending a draft back can include a note on what to change. */
+	const [returning, setReturning] = useState<CardItem>();
+	const [note, setNote] = useState("");
 
 	function update(id: string, changes: Partial<CardItem>): void {
 		setCards((cards) => cards.map((card) => (card.id === id ? { ...card, ...changes } : card)));
 	}
 
-	async function moveCard(card: CardItem, column: ColumnId): Promise<void> {
+	async function moveCard(card: CardItem, column: ColumnId, note = ""): Promise<void> {
 		setError(undefined);
 		/** Shown right away, and moved back if it fails. */
 		update(card.id, { column, isPending: true });
 
-		const result = await move(card, column).catch(() => {
+		const result = await move(card, column, note).catch(() => {
 			return { ok: false, error: { code: "network" } } as const;
 		});
 
 		if (result.ok) {
 			update(card.id, {
-				/** Who requested a review before does not apply anymore. */
-				draft: { ...card.draft, review: undefined },
+				draft: { ...card.draft, review: result.data.review },
 				revision: result.data.revision,
 				isPending: false,
 			});
@@ -154,6 +193,9 @@ export function Board(props: BoardProps): ReactNode {
 
 		if (column === "published") {
 			setConfirming(card);
+		} else if (column === "draft" && canPublish) {
+			setNote("");
+			setReturning(card);
 		} else {
 			void moveCard(card, column);
 		}
@@ -207,6 +249,53 @@ export function Board(props: BoardProps): ReactNode {
 								}}
 							>
 								Publish
+							</Button>
+						</div>
+					</Dialog>
+				</Modal>
+			</ModalOverlay>
+
+			<ModalOverlay
+				className={styles.overlay!}
+				isOpen={returning != null}
+				onOpenChange={() => {
+					setReturning(undefined);
+				}}
+			>
+				<Modal className={styles.modal!}>
+					<Dialog className={styles.dialog!}>
+						<Heading slot="title" className={styles.dialogTitle!}>
+							{`Move “${returning?.draft.label ?? ""}” back to draft?`}
+						</Heading>
+						<TextField
+							value={note}
+							onChange={setNote}
+							maxLength={maxReviewNoteLength}
+							autoFocus={true}
+							className={styles.field!}
+						>
+							<Label>What should be changed? (optional)</Label>
+							<TextArea className={styles.textArea!} rows={3} />
+						</TextField>
+						<div className={styles.actions}>
+							<Button
+								intent="outline"
+								onPress={() => {
+									setReturning(undefined);
+								}}
+							>
+								Cancel
+							</Button>
+							<Button
+								onPress={() => {
+									setReturning(undefined);
+
+									if (returning != null) {
+										void moveCard(returning, "draft", note.trim());
+									}
+								}}
+							>
+								{note.trim() !== "" ? "Request changes" : "Move to draft"}
 							</Button>
 						</div>
 					</Dialog>
@@ -286,11 +375,14 @@ function BoardColumn(props: BoardColumnProps): ReactNode {
 						<div className={styles.content}>
 							<span className={styles.label}>{card.draft.label}</span>
 							<span className={styles.details}>{card.draft.section ?? "Site"}</span>
-							{column.id === "review" && card.draft.review != null && (
+							{!card.isPending && card.draft.review != null && (
 								/** In the time zone of the server, which the browser may not be in when hydrating. */
 								<span className={styles.details} suppressHydrationWarning={true}>
-									{`Requested by ${card.draft.review.requestedBy}, ${formatDateTime(card.draft.review.requestedAt)}`}
+									{getReviewDescription(card.draft.review)}
 								</span>
+							)}
+							{!card.isPending && card.draft.review?.note != null && (
+								<span className={styles.note}>{card.draft.review.note}</span>
 							)}
 						</div>
 					</GridListItem>

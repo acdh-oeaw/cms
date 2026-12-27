@@ -140,6 +140,8 @@ describe("ids which are not valid", () => {
 
 	test.each(ids)("are not found, whatever is done with %s", async (id) => {
 		const { github, send } = setup();
+		/** Contributors are refused before the id is checked. */
+		const editor = setup({ authorizer: { authorize: () => Promise.resolve("editor") } });
 		const revision = github.ref("main")!;
 		const path = `/api/cms/collections/news/entries/${id}`;
 
@@ -148,11 +150,17 @@ describe("ids which are not valid", () => {
 			await send("DELETE", `${path}/draft`, { revision }),
 			await send("POST", `${path}/review`, { revision }),
 			await send("DELETE", `${path}/review`, { revision }),
+			await editor.send("POST", `${path}/review/approve`, { revision }),
+			await editor.send("POST", `${path}/review/request-changes`, { revision, note: "No." }),
 		];
 
-		expect(responses.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
+		expect(responses.map(({ status }) => status)).toEqual([404, 404, 404, 404, 404, 404]);
 		expect(github.ref("main")).toBe(revision);
-		expect(github.requests.filter((request) => !request.startsWith("GET "))).toEqual([]);
+		expect(
+			[...github.requests, ...editor.github.requests].filter(
+				(request) => !request.startsWith("GET "),
+			),
+		).toEqual([]);
 	});
 
 	test("the storage itself refuses refs, and revisions, which lead elsewhere", async () => {

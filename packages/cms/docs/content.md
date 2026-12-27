@@ -340,6 +340,22 @@ If two people edit the same version of an entry, e.g. in different languages, th
 those of the first one when they save a draft. Only if both changed the same field, one of them has to reload. The items
 of `array` fields, and the paragraphs of rich text, are not merged separately.
 
+### Reviews
+
+Whoever cannot publish can request a review of a draft. An editor then approves it, or requests changes, with a note which
+is shown above the draft. The review is part of the draft, and has one of these statuses:
+
+| Status              | Until                                                                  |
+| ------------------- | ---------------------------------------------------------------------- |
+| `requested`         | an editor decides                                                      |
+| `changes-requested` | a review is requested again, also while the draft is changed           |
+| `approved`          | the content of the draft changes. The status is `requested` again then |
+
+An approval is information for editors, not a requirement: they can publish drafts without one, and contributors cannot
+publish with one. The review goes away when the draft is published, or discarded.
+
+### Branches
+
 Published content is on the `main` branch. With GitHub storage, drafts are on branches of their own: do not merge or
 delete these by hand. With filesystem storage, drafts are in `.cms/`, which should be ignored by Git.
 

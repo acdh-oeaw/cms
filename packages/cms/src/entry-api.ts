@@ -1,3 +1,4 @@
+import type { Result } from "better-result";
 import * as v from "valibot";
 
 import { type ApiErrorBody, createErrorResponse } from "./api-errors.ts";
@@ -6,8 +7,10 @@ import type { Cms } from "./cms.ts";
 import { mediaCollectionName } from "./media/collection.ts";
 import type { RequestContext } from "./request.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
-import { describeUsages } from "./summaries.ts";
+import { maxReviewNoteLength } from "./review-note.ts";
+import { describeUsages, getReviewSummary } from "./summaries.ts";
 import { findUsages } from "./usages.ts";
+import type { Revision } from "./storage/types.ts";
 import type { EntryTarget } from "./target.ts";
 import type { WriteError } from "./writer.ts";
 
@@ -78,6 +81,11 @@ const PublishBodySchema = v.object({
 
 const RevisionBodySchema = v.object({ revision: RevisionSchema });
 
+const RequestChangesBodySchema = v.object({
+	revision: RevisionSchema,
+	note: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(maxReviewNoteLength)),
+});
+
 type EntryHandler = (
 	context: RequestContext,
 	params: { target: EntryTarget; session: Session },
@@ -92,10 +100,29 @@ export function createEntryHandlers(cms: Cms): {
 	discardDraft: EntryHandler;
 	requestReview: EntryHandler;
 	withdrawReview: EntryHandler;
+	approve: EntryHandler;
+	requestChanges: EntryHandler;
 	publish: EntryHandler;
 	remove: EntryHandler;
 } {
 	const { drafts } = cms;
+
+	/** With the review, since the admin ui does not know e.g. the name of who is signed in. */
+	async function toReviewResponse(
+		target: EntryTarget,
+		result: Result<Revision, WriteError>,
+	): Promise<Response> {
+		if (result.isErr()) {
+			return toErrorResponse(result.error);
+		}
+
+		const revision = result.value;
+
+		return Response.json({
+			revision,
+			review: getReviewSummary(await drafts.getReview({ target, revision })),
+		});
+	}
 
 	return {
 		async saveDraft(context, { target, session }) {
@@ -131,7 +158,7 @@ export function createEntryHandlers(cms: Cms): {
 				merged: {
 					data: mergedData,
 					publishedData: published.data,
-					isReviewRequested: draft?.reviewRequest != null,
+					review: getReviewSummary(draft?.review),
 				},
 			});
 		},
@@ -166,9 +193,32 @@ export function createEntryHandlers(cms: Cms): {
 				actor: session,
 			});
 
-			return result.isOk()
-				? Response.json({ revision: result.value })
-				: toErrorResponse(result.error);
+			return toReviewResponse(target, result);
+		},
+
+		async approve(context, { target, session }) {
+			const body = await parseBody(context.request, RevisionBodySchema);
+
+			if ("response" in body) {
+				return body.response;
+			}
+
+			const { revision } = body.data;
+
+			return toReviewResponse(target, await drafts.approve({ target, revision, actor: session }));
+		},
+
+		async requestChanges(context, { target, session }) {
+			const body = await parseBody(context.request, RequestChangesBodySchema);
+
+			if ("response" in body) {
+				return body.response;
+			}
+
+			return toReviewResponse(
+				target,
+				await drafts.requestChanges({ target, ...body.data, actor: session }),
+			);
 		},
 
 		async withdrawReview(context, { target, session }) {

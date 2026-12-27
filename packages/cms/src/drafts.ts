@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 import { Result } from "better-result";
@@ -7,13 +8,13 @@ import { type Actor, canPublish, getAuthor } from "./auth/types.ts";
 import type { Logger } from "./logger.ts";
 import type { Config } from "./schema/config.ts";
 import { type MergeConflict, mergeChanges } from "./schema/merge.ts";
+import { isRecord } from "./schema/is-record.ts";
 import { getLocaleVersion } from "./schema/publish-locale.ts";
 import { findReadOnlyChanges, hasReadOnlyFields } from "./schema/read-only.ts";
 import { addSectionIds } from "./schema/section-ids.ts";
 import { getEntryLocales, isTranslatable } from "./schema/translations.ts";
 import {
 	type Author,
-	type Change,
 	type ContentStorage,
 	type Ref,
 	type Revision,
@@ -67,10 +68,10 @@ export function parseDraftRef(ref: Ref): EntryTarget | undefined {
 }
 
 /**
- * Where a draft's review request is kept: in the draft itself, so that it lasts while the draft is saved again, and
+ * Where a draft's review is kept: in the draft itself, so that it lasts while the draft is saved again, and
  * goes away with the draft when it is published, or discarded. Outside of `content/`, so it never belongs to an entry.
  */
-const reviewRequestPath = ".cms/review";
+const reviewPath = ".cms/review";
 
 /**
  * Where a draft keeps which published version it is based on, once one of its languages was published: the draft goes
@@ -80,17 +81,84 @@ const publishedBasePath = ".cms/base";
 
 const PublishedBaseSchema = v.object({ revision: v.string() });
 
+export interface ReviewDecision {
+	by: Author;
+	/** An iso date-time. */
+	at: string;
+}
+
 /** Someone asked editors to review - and publish - a draft, e.g. a contributor, who cannot publish themselves. */
-export interface ReviewRequest {
+export type Review = {
 	requestedBy: Author;
 	/** An iso date-time. */
 	requestedAt: string;
+} & (
+	| { status: "approved"; decision: ReviewDecision }
+	/** Until a review is requested again. */
+	| { status: "changes-requested"; decision: ReviewDecision & { note: string } }
+	/** Not decided yet, or changed since it was approved. */
+	| { status: "requested" }
+);
+
+const AuthorSchema = v.object({ name: v.string(), email: v.string() });
+
+/** As stored. Without a decision, a review was only requested. */
+const StoredReviewSchema = v.object({
+	requestedBy: AuthorSchema,
+	requestedAt: v.string(),
+	decision: v.optional(
+		v.variant("status", [
+			v.object({
+				status: v.literal("approved"),
+				by: AuthorSchema,
+				at: v.string(),
+				/** Of what was approved, see `getContentHash()`. */
+				contentHash: v.string(),
+			}),
+			v.object({
+				status: v.literal("changes-requested"),
+				by: AuthorSchema,
+				at: v.string(),
+				note: v.string(),
+			}),
+		]),
+	),
+});
+
+type StoredReview = v.InferOutput<typeof StoredReviewSchema>;
+
+/**
+ * Identifies the content of an entry, independent of the order of keys. An approval is only for the content which was
+ * reviewed, however it is changed afterwards. Not the revision, since not all storages have a history.
+ */
+function getContentHash(data: unknown): string {
+	const json = JSON.stringify(data, (_key, value: unknown) =>
+		isRecord(value)
+			? Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1)))
+			: value,
+	);
+
+	return createHash("sha256").update(json).digest("hex");
 }
 
-const ReviewRequestSchema = v.object({
-	requestedBy: v.object({ name: v.string(), email: v.string() }),
-	requestedAt: v.string(),
-});
+function toReview(stored: StoredReview, data: unknown): Review {
+	const { requestedBy, requestedAt, decision } = stored;
+	const request = { requestedBy, requestedAt };
+
+	if (decision == null) {
+		return { ...request, status: "requested" };
+	}
+
+	const { by, at } = decision;
+
+	if (decision.status === "changes-requested") {
+		return { ...request, status: decision.status, decision: { by, at, note: decision.note } };
+	}
+
+	return decision.contentHash === getContentHash(data)
+		? { ...request, status: decision.status, decision: { by, at } }
+		: { ...request, status: "requested" };
+}
 
 export interface Draft {
 	target: EntryTarget;
@@ -102,7 +170,7 @@ export interface Draft {
 
 export interface EntryVersions {
 	published: { revision: Revision; data: unknown };
-	draft?: { revision: Revision; data: unknown; reviewRequest?: ReviewRequest };
+	draft?: { revision: Revision; data: unknown; review?: Review };
 }
 
 export interface SaveResult extends WriteResult {
@@ -148,16 +216,34 @@ export interface Drafts {
 		actor: Actor;
 		locale?: string;
 	}) => Promise<Result<PublishResult, WriteError>>;
-	/** The review request of a draft, by the draft's revision. */
-	getReviewRequest: (revision: Revision) => Promise<ReviewRequest | undefined>;
+	/** The review of a draft, if one was requested. `revision` is the draft's. */
+	getReview: (params: { target: EntryTarget; revision: Revision }) => Promise<Review | undefined>;
 	/**
 	 * Asks for the draft to be reviewed, unless it is incomplete, or someone else changed it since `revision`. Resolves
-	 * with the new revision.
+	 * with the new revision. Replaces an earlier decision, e.g. after the requested changes were made.
 	 */
 	requestReview: (params: {
 		target: EntryTarget;
 		revision: Revision;
 		actor: Actor;
+		now?: Date;
+	}) => Promise<Result<Revision, WriteError>>;
+	/**
+	 * Only for editors. Approves the draft, if a review was requested. The approval ends when the content changes. It only
+	 * is information: editors can publish drafts without one, and contributors cannot publish with one.
+	 */
+	approve: (params: {
+		target: EntryTarget;
+		revision: Revision;
+		actor: Actor;
+		now?: Date;
+	}) => Promise<Result<Revision, WriteError>>;
+	/** Only for editors. Sends the draft back, if a review was requested, with a note on what to change. */
+	requestChanges: (params: {
+		target: EntryTarget;
+		revision: Revision;
+		actor: Actor;
+		note: string;
 		now?: Date;
 	}) => Promise<Result<Revision, WriteError>>;
 	/** Withdraws the draft's review request, unless someone else changed the draft since `revision`. */
@@ -270,21 +356,63 @@ export function createDrafts(params: {
 		}
 	}
 
-	async function getReviewRequest(revision: Revision): Promise<ReviewRequest | undefined> {
-		const data = await storage.read(revision, reviewRequestPath);
+	async function readStoredReview(revision: Revision): Promise<StoredReview | undefined> {
+		const data = await storage.read(revision, reviewPath);
 
-		return v.is(ReviewRequestSchema, data) ? data : undefined;
+		return v.is(StoredReviewSchema, data) ? data : undefined;
 	}
 
-	/** Commits a change to the review request on top of the draft, which must not have changed since `revision`. */
-	async function updateReviewRequest(params: {
+	/** `path` is the one of the entry. */
+	async function loadReview(revision: Revision, path: string): Promise<Review | undefined> {
+		const stored = await readStoredReview(revision);
+
+		return stored != null ? toReview(stored, await storage.read(revision, path)) : undefined;
+	}
+
+	/** Adds a decision to the review which was requested. */
+	function decide(
+		params: { target: EntryTarget; revision: Revision; actor: Actor },
+		action: "approve" | "request-changes",
+		getDecision: (by: Author, data: unknown) => NonNullable<StoredReview["decision"]>,
+	): Promise<Result<Revision, WriteError>> {
+		const { target, revision, actor } = params;
+
+		if (!canPublish(actor)) {
+			return Promise.resolve(Result.err(createForbiddenError()));
+		}
+
+		const author = getAuthor(actor);
+
+		return updateReview({
+			target,
+			revision,
+			author,
+			action,
+			getReview: (current, data) =>
+				current != null
+					? Result.ok({ ...current, decision: getDecision(author, data) })
+					: Result.err(
+							new EntryNotFoundError({
+								code: "no-review",
+								message: "No review was requested for this draft.",
+							}),
+						),
+		});
+	}
+
+	/** Commits a change to the review on top of the draft, which must not have changed since `revision`. */
+	async function updateReview(params: {
 		target: EntryTarget;
 		revision: Revision;
 		author: Author;
-		change: Change;
-		action: "request-review" | "withdraw-review";
+		/** The new review, or `null` to delete it. */
+		getReview: (
+			current: StoredReview | undefined,
+			data: unknown,
+		) => Result<StoredReview | null, WriteError>;
+		action: "approve" | "request-changes" | "request-review" | "withdraw-review";
 	}): Promise<Result<Revision, WriteError>> {
-		const { target, revision, author, change, action } = params;
+		const { target, revision, author, getReview, action } = params;
 		const resolved = resolveTarget(config, target);
 
 		if (resolved.isErr()) {
@@ -310,7 +438,7 @@ export function createDrafts(params: {
 		const { descriptor, path, getLabel } = resolved.value;
 		const data = await storage.read(draftHead, path);
 
-		if (action === "request-review") {
+		if (action === "approve" || action === "request-review") {
 			const validated = validate(descriptor.schema, data);
 
 			if (validated.isErr()) {
@@ -318,10 +446,20 @@ export function createDrafts(params: {
 			}
 		}
 
+		const review = getReview(await readStoredReview(draftHead), data);
+
+		if (review.isErr()) {
+			return review;
+		}
+
 		const result = await storage.commit({
 			ref,
 			expectedRevision: draftHead,
-			changes: [change],
+			changes: [
+				review.value != null
+					? { type: "put", path: reviewPath, data: review.value }
+					: { type: "delete", path: reviewPath },
+			],
 			message: config.commitMessage({
 				action,
 				label: getLabel(data),
@@ -495,7 +633,7 @@ export function createDrafts(params: {
 						? {
 								revision: draft,
 								data: await storage.read(draft, path),
-								reviewRequest: await getReviewRequest(draft),
+								review: await loadReview(draft, path),
 							}
 						: undefined,
 			};
@@ -648,18 +786,40 @@ export function createDrafts(params: {
 				: result;
 		},
 
-		getReviewRequest,
+		getReview({ target, revision }) {
+			const resolved = resolveTarget(config, target);
+
+			return resolved.isOk()
+				? loadReview(revision, resolved.value.path)
+				: Promise.resolve(undefined);
+		},
 
 		requestReview({ target, revision, actor, now = new Date() }) {
 			const author = getAuthor(actor);
-			const data = { requestedBy: author, requestedAt: now.toISOString() } satisfies ReviewRequest;
 
-			return updateReviewRequest({
+			return updateReview({
 				target,
 				revision,
 				author,
-				change: { type: "put", path: reviewRequestPath, data },
+				getReview: () => Result.ok({ requestedBy: author, requestedAt: now.toISOString() }),
 				action: "request-review",
+			});
+		},
+
+		approve({ now = new Date(), ...params }) {
+			return decide(params, "approve", (by, data) => {
+				return {
+					status: "approved",
+					by,
+					at: now.toISOString(),
+					contentHash: getContentHash(data),
+				};
+			});
+		},
+
+		requestChanges({ now = new Date(), note, ...params }) {
+			return decide(params, "request-changes", (by) => {
+				return { status: "changes-requested", by, at: now.toISOString(), note };
 			});
 		},
 
@@ -673,16 +833,16 @@ export function createDrafts(params: {
 			/** Nothing to withdraw - e.g. someone else withdrew it already. */
 			if (
 				(await storage.resolve(getDraftRef(resolved.value))) === revision &&
-				(await getReviewRequest(revision)) == null
+				(await readStoredReview(revision)) == null
 			) {
 				return Result.ok(revision);
 			}
 
-			return updateReviewRequest({
+			return updateReview({
 				target,
 				revision,
 				author: getAuthor(actor),
-				change: { type: "delete", path: reviewRequestPath },
+				getReview: () => Result.ok(null),
 				action: "withdraw-review",
 			});
 		},

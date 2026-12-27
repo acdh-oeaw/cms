@@ -1,6 +1,6 @@
 import type { EditorTarget } from "../editor/client.ts";
 import type { EntryEditorOptions } from "../editor/entry-editor.ts";
-import type { EntrySummary, ReferenceOption, UsageSummary } from "../summaries.ts";
+import type { EntrySummary, ReferenceOption, ReviewSummary, UsageSummary } from "../summaries.ts";
 import type { Revision } from "../storage/types.ts";
 import type { EntryTarget } from "../target.ts";
 import type { Brand } from "./options.ts";
@@ -32,8 +32,8 @@ export interface DashboardProps {
 		label: string;
 		/** The label of the collection. `undefined` for singletons. */
 		section?: string;
-		/** Set when the draft is ready for review. With an iso date-time. */
-		review?: { requestedBy: string; requestedAt: string };
+		/** Set when a review was requested. */
+		review?: ReviewSummary;
 	}>;
 }
 
@@ -69,4 +69,4 @@ export interface MediaEntryProps {
 	editor: EditorProps;
 }
 
-export type { EditorTarget, EntrySummary, ReferenceOption, UsageSummary };
+export type { EditorTarget, EntrySummary, ReferenceOption, ReviewSummary, UsageSummary };

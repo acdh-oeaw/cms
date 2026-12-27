@@ -57,7 +57,7 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
   elsewhere, see [below](#storing-files-in-s3).
 - **Auth** is split in two: a provider establishes who someone is, with a redirect flow, and an authorizer decides on
   every request whether they are a `contributor`, who can save drafts, upload media, and request reviews, or an
-  `editor`, who can also publish and delete. Mark your own with `developmentOnly` if they let anyone in: these are refused
+  `editor`, who can also decide on [reviews](content.md#reviews), publish, and delete. Mark your own with `developmentOnly` if they let anyone in: these are refused
   outside of the dev server. The role is checked by `cms.drafts` and `cms.getMedia()`, where content is changed, so it
   also applies to e.g. a server action of the app, which passes the session as `actor`. Scripts have no session, and use
   `{ role: "system", identity: { name, email } }`, which may do everything.

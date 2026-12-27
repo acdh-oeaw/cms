@@ -39,7 +39,7 @@ export default function BoardPage(): ReactNode {
 			<title>Board | Example CMS</title>
 			<PageHeader
 				title="Board"
-				description="Move drafts between columns to request a review, or to publish them."
+				description="Move drafts between columns to review, and publish them."
 			/>
 			<Suspense fallback={<PageLoader />}>
 				<DraftsBoard />
