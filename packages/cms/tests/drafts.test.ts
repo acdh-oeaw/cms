@@ -25,6 +25,7 @@ const config = defineConfig({
 });
 
 const author = { name: "Jane Doe", email: "jane@example.org" };
+const actor = { role: "editor", identity: author } as const;
 const a = { kind: "collection", collection: "news", id: "a" } as const;
 const b = { kind: "collection", collection: "news", id: "b" } as const;
 const draftOfA = "cms/drafts/collections/news/a";
@@ -66,7 +67,7 @@ describe("drafts", () => {
 		const published = (await drafts.load(a)).published.revision;
 
 		const saved = (
-			await drafts.save({ target: a, data: { title: "A2" }, revision: published, author })
+			await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor })
 		).unwrap();
 
 		expect(github.ref(draftOfA)).toBe(saved.revision);
@@ -87,14 +88,14 @@ describe("drafts", () => {
 		const { drafts, file } = setup();
 		const published = (await drafts.load(a)).published.revision;
 		const first = (
-			await drafts.save({ target: a, data: { title: "A2" }, revision: published, author })
+			await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor })
 		).unwrap();
 
 		const second = await drafts.save({
 			target: a,
 			data: { title: "A3" },
 			revision: first.revision,
-			author,
+			actor,
 		});
 		expect(second.isOk()).toBe(true);
 		expect(file(draftOfA, "a")).toEqual({ title: "A3" });
@@ -104,7 +105,7 @@ describe("drafts", () => {
 			target: a,
 			data: { title: "A4" },
 			revision: first.revision,
-			author,
+			actor,
 		});
 		expect(stale.isErr() && EntryConflictError.is(stale.error)).toBe(true);
 		expect(file(draftOfA, "a")).toEqual({ title: "A3" });
@@ -119,7 +120,7 @@ describe("drafts", () => {
 			target: a,
 			data: { title: "A2" },
 			revision: published,
-			author,
+			actor,
 		});
 
 		expect(result.isErr() && EntryConflictError.is(result.error)).toBe(true);
@@ -130,7 +131,7 @@ describe("drafts", () => {
 		const { github, drafts, file } = setup();
 		const published = (await drafts.load(a)).published.revision;
 		const draft = (
-			await drafts.save({ target: a, data: { title: "A2" }, revision: published, author })
+			await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor })
 		).unwrap();
 		github.push("main", { "content/news/other/index.json": JSON.stringify({ title: "Other" }) });
 
@@ -138,7 +139,7 @@ describe("drafts", () => {
 			target: a,
 			data: { title: "A3" },
 			revision: draft.revision,
-			author,
+			actor,
 		});
 
 		expect(result.isOk()).toBe(true);
@@ -154,7 +155,7 @@ describe("drafts", () => {
 		const { github, drafts, file } = setup();
 		const published = (await drafts.load(a)).published.revision;
 		const draft = (
-			await drafts.save({ target: a, data: { title: "A2" }, revision: published, author })
+			await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor })
 		).unwrap();
 		github.push("main", { "content/news/a/index.json": JSON.stringify({ title: "Changed" }) });
 
@@ -162,7 +163,7 @@ describe("drafts", () => {
 			target: a,
 			data: { title: "A2" },
 			revision: draft.revision,
-			author,
+			actor,
 		});
 
 		expect(result.isErr() && EntryConflictError.is(result.error)).toBe(true);
@@ -178,7 +179,7 @@ describe("drafts", () => {
 			target: a,
 			data: { title: "A2" },
 			revision: published,
-			author,
+			actor,
 		});
 
 		expect(result.isOk()).toBe(true);
@@ -191,7 +192,7 @@ describe("drafts", () => {
 		const published = (await drafts.load(b)).published.revision;
 
 		const draft = (
-			await drafts.save({ target: b, data: { title: "B" }, revision: published, author })
+			await drafts.save({ target: b, data: { title: "B" }, revision: published, actor })
 		).unwrap();
 		expect(file("main", "b")).toBeUndefined();
 		expect((await drafts.load(b)).published.data).toBeUndefined();
@@ -200,7 +201,7 @@ describe("drafts", () => {
 			target: b,
 			data: { title: "B" },
 			revision: draft.revision,
-			author,
+			actor,
 		});
 		expect(result.isOk()).toBe(true);
 		expect(file("main", "b")).toEqual({ title: "B" });
@@ -213,12 +214,12 @@ describe("drafts", () => {
 		/** ... while someone else publishes "b". */
 		github.push("main", { "content/news/b/index.json": JSON.stringify({ title: "Taken" }) });
 
-		const draft = await drafts.save({ target: b, data: { title: "B" }, revision: loaded, author });
+		const draft = await drafts.save({ target: b, data: { title: "B" }, revision: loaded, actor });
 		const published = await drafts.publish({
 			target: b,
 			data: { title: "B" },
 			revision: loaded,
-			author,
+			actor,
 		});
 
 		expect(draft.isErr() && EntryExistsError.is(draft.error)).toBe(true);
@@ -229,17 +230,19 @@ describe("drafts", () => {
 		const { github, drafts } = setup();
 		const published = (await drafts.load(a)).published.revision;
 		const first = (
-			await drafts.save({ target: a, data: { title: "A2" }, revision: published, author })
+			await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor })
 		).unwrap();
 		const second = (
-			await drafts.save({ target: a, data: { title: "A3" }, revision: first.revision, author })
+			await drafts.save({ target: a, data: { title: "A3" }, revision: first.revision, actor })
 		).unwrap();
 
-		const stale = await drafts.discard({ target: a, revision: first.revision });
+		const stale = await drafts.discard({ target: a, revision: first.revision, actor });
 		expect(stale.isErr()).toBe(true);
 		expect(github.ref(draftOfA)).toBe(second.revision);
 
-		expect((await drafts.discard({ target: a, revision: second.revision })).isOk()).toBe(true);
+		expect((await drafts.discard({ target: a, revision: second.revision, actor })).isOk()).toBe(
+			true,
+		);
 		expect(github.ref(draftOfA)).toBeUndefined();
 	});
 
@@ -248,11 +251,11 @@ describe("drafts", () => {
 		const now = new Date("2026-10-19T12:00:00Z");
 		const published = (await drafts.load(a)).published.revision;
 		const draft = (
-			await drafts.save({ target: a, data: { title: "A2" }, revision: published, author })
+			await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor })
 		).unwrap();
 
 		const requested = (
-			await drafts.requestReview({ target: a, revision: draft.revision, author, now })
+			await drafts.requestReview({ target: a, revision: draft.revision, actor, now })
 		).unwrap();
 
 		const reviewRequest = { requestedBy: author, requestedAt: "2026-10-19T12:00:00.000Z" };
@@ -268,18 +271,18 @@ describe("drafts", () => {
 		expect(github.file("main", ".cms/review/index.json")).toBeUndefined();
 
 		const saved = (
-			await drafts.save({ target: a, data: { title: "A3" }, revision: requested, author })
+			await drafts.save({ target: a, data: { title: "A3" }, revision: requested, actor })
 		).unwrap();
 		expect(await drafts.getReviewRequest(saved.revision)).toEqual(reviewRequest);
 
 		const withdrawn = (
-			await drafts.withdrawReview({ target: a, revision: saved.revision, author })
+			await drafts.withdrawReview({ target: a, revision: saved.revision, actor })
 		).unwrap();
 		expect(await drafts.getReviewRequest(withdrawn)).toBeUndefined();
 		expect((await drafts.load(a)).draft?.data).toEqual({ title: "A3" });
 
 		/** Withdrawing again changes nothing. */
-		expect((await drafts.withdrawReview({ target: a, revision: withdrawn, author })).unwrap()).toBe(
+		expect((await drafts.withdrawReview({ target: a, revision: withdrawn, actor })).unwrap()).toBe(
 			withdrawn,
 		);
 		expect(github.ref(draftOfA)).toBe(withdrawn);
@@ -289,25 +292,25 @@ describe("drafts", () => {
 		const { github, drafts, file } = setup();
 		const published = (await drafts.load(a)).published.revision;
 
-		const missing = await drafts.requestReview({ target: a, revision: published, author });
+		const missing = await drafts.requestReview({ target: a, revision: published, actor });
 		expect(missing.isErr() && EntryNotFoundError.is(missing.error)).toBe(true);
 
 		const first = (
-			await drafts.save({ target: a, data: { title: "A2" }, revision: published, author })
+			await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor })
 		).unwrap();
 		const second = (
-			await drafts.save({ target: a, data: { title: "A3" }, revision: first.revision, author })
+			await drafts.save({ target: a, data: { title: "A3" }, revision: first.revision, actor })
 		).unwrap();
 
-		const stale = await drafts.requestReview({ target: a, revision: first.revision, author });
+		const stale = await drafts.requestReview({ target: a, revision: first.revision, actor });
 		expect(stale.isErr() && EntryConflictError.is(stale.error)).toBe(true);
 
 		const requested = (
-			await drafts.requestReview({ target: a, revision: second.revision, author })
+			await drafts.requestReview({ target: a, revision: second.revision, actor })
 		).unwrap();
 		expect(
 			(
-				await drafts.publish({ target: a, data: { title: "A3" }, revision: requested, author })
+				await drafts.publish({ target: a, data: { title: "A3" }, revision: requested, actor })
 			).isOk(),
 		).toBe(true);
 
@@ -320,22 +323,20 @@ describe("drafts", () => {
 		const { github, drafts, file } = setup();
 		const published = (await drafts.load(a)).published.revision;
 		const draft = (
-			await drafts.save({ target: a, data: { title: "A2" }, revision: published, author })
+			await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor })
 		).unwrap();
 
-		expect((await drafts.remove({ target: a, revision: draft.revision, author })).isOk()).toBe(
-			true,
-		);
+		expect((await drafts.remove({ target: a, revision: draft.revision, actor })).isOk()).toBe(true);
 		expect(file("main", "a")).toBeUndefined();
 		expect(github.ref(draftOfA)).toBeUndefined();
 
 		const main = (await drafts.load(b)).published.revision;
 		const draftOfB = (
-			await drafts.save({ target: b, data: { title: "B" }, revision: main, author })
+			await drafts.save({ target: b, data: { title: "B" }, revision: main, actor })
 		).unwrap();
 		const commits = github.ref("main");
 
-		expect((await drafts.remove({ target: b, revision: draftOfB.revision, author })).isOk()).toBe(
+		expect((await drafts.remove({ target: b, revision: draftOfB.revision, actor })).isOk()).toBe(
 			true,
 		);
 		expect(github.ref("cms/drafts/collections/news/b")).toBeUndefined();
@@ -346,8 +347,8 @@ describe("drafts", () => {
 	test("previews read drafts instead of published entries, including new ones", async () => {
 		const { storage, drafts } = setup();
 		const published = (await drafts.load(a)).published.revision;
-		await drafts.save({ target: a, data: { title: "A2" }, revision: published, author });
-		await drafts.save({ target: b, data: { title: "B" }, revision: published, author });
+		await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor });
+		await drafts.save({ target: b, data: { title: "B" }, revision: published, actor });
 
 		const list = await drafts.list();
 		const preview = createReader({
@@ -386,10 +387,10 @@ describe("drafts with filesystem storage", () => {
 
 		const published = (await drafts.load(a)).published.revision;
 		const draft = (
-			await drafts.save({ target: a, data: { title: "A2" }, revision: published, author })
+			await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor })
 		).unwrap();
 		const newDraft = (
-			await drafts.save({ target: b, data: { title: "B" }, revision: published, author })
+			await drafts.save({ target: b, data: { title: "B" }, revision: published, actor })
 		).unwrap();
 
 		expect(await read("a")).toEqual({ title: "A" });
@@ -409,12 +410,14 @@ describe("drafts with filesystem storage", () => {
 
 		expect(
 			(
-				await drafts.publish({ target: a, data: { title: "A2" }, revision: draft.revision, author })
+				await drafts.publish({ target: a, data: { title: "A2" }, revision: draft.revision, actor })
 			).isOk(),
 		).toBe(true);
 		expect(await read("a")).toEqual({ title: "A2" });
 
-		expect((await drafts.discard({ target: b, revision: newDraft.revision })).isOk()).toBe(true);
+		expect((await drafts.discard({ target: b, revision: newDraft.revision, actor })).isOk()).toBe(
+			true,
+		);
 		expect(await drafts.list()).toEqual([]);
 		expect(await Bun.file(path.join(root, "content/news/b/index.json")).exists()).toBe(false);
 	});
@@ -428,16 +431,16 @@ describe("drafts with filesystem storage", () => {
 
 		const published = (await drafts.load(a)).published.revision;
 		const draft = (
-			await drafts.save({ target: a, data: { title: "A2" }, revision: published, author })
+			await drafts.save({ target: a, data: { title: "A2" }, revision: published, actor })
 		).unwrap();
 
 		const requested = (
-			await drafts.requestReview({ target: a, revision: draft.revision, author })
+			await drafts.requestReview({ target: a, revision: draft.revision, actor })
 		).unwrap();
 		expect((await drafts.getReviewRequest(requested))?.requestedBy).toEqual(author);
 
 		const withdrawn = (
-			await drafts.withdrawReview({ target: a, revision: requested, author })
+			await drafts.withdrawReview({ target: a, revision: requested, actor })
 		).unwrap();
 		expect(await drafts.getReviewRequest(withdrawn)).toBeUndefined();
 		expect((await drafts.load(a)).draft?.data).toEqual({ title: "A2" });

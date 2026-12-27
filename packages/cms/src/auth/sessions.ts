@@ -23,11 +23,6 @@ export interface Session extends SessionCookie {
 	role: Role;
 }
 
-/** Publishing - and deleting published entries - changes the website, which contributors may not. */
-export function canPublish(session: Session | undefined): boolean {
-	return session?.role === "editor";
-}
-
 const OAuthStateSchema = v.object({
 	state: v.string(),
 	codeVerifier: v.string(),

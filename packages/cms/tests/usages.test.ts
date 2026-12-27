@@ -49,6 +49,7 @@ const config = defineConfig({
 });
 
 const author = { name: "Ed", email: "ed@example.org" };
+const actor = { role: "editor", identity: author } as const;
 
 function news(title: string, options: { authors?: Array<string>; links?: Array<string> } = {}) {
 	const { authors = [], links = [] } = options;
@@ -93,7 +94,7 @@ async function setup() {
 	): Promise<void> {
 		const { published, draft } = await cms.drafts.load(target);
 		const revision = draft?.revision ?? published.revision;
-		const result = await cms.drafts[action]({ target, data, revision, author });
+		const result = await cms.drafts[action]({ target, data, revision, actor });
 
 		expect(result.isOk()).toBe(true);
 	}

@@ -7,7 +7,8 @@ import { CollectionView } from "../../admin/views/collection.tsx";
 import AdminLayout from "../components/admin-layout.astro";
 import { toResponse } from "../page-result.ts";
 
-const result = await loadCollection(cms, Astro.params.collection!, {
+const result = await loadCollection(cms, Astro.locals.session, {
+	collection: Astro.params.collection!,
 	locale: Astro.url.searchParams.get("locale"),
 });
 

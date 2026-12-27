@@ -31,6 +31,7 @@ const config = defineConfig({
 
 const secret = "s".repeat(32);
 const author = { name: "A", email: "a@example.org" };
+const actor = { role: "editor", identity: author } as const;
 
 function createMemoryAssets(name: string): AssetStorage & { files: Map<string, Uint8Array> } {
 	const files = new Map<string, Uint8Array>();
@@ -93,11 +94,12 @@ test("works with custom implementations of every layer", async () => {
 			filename: "a.png",
 			contentType: "image/png",
 			size: content.byteLength,
+			actor,
 		})
 	).unwrap();
 	const token = upload.url.slice("/api/cms/media/uploads/".length);
 
-	(await media.receiveUpload({ token, content, author })).unwrap();
+	(await media.receiveUpload({ token, content, actor })).unwrap();
 
 	const { revision } = (
 		await media.complete({
@@ -105,7 +107,7 @@ test("works with custom implementations of every layer", async () => {
 			key: upload.key,
 			filename: "a.png",
 			contentType: "image/png",
-			author,
+			actor,
 		})
 	).unwrap();
 
@@ -116,7 +118,7 @@ test("works with custom implementations of every layer", async () => {
 		Buffer.from(`memory://${upload.key}`).toString("base64url"),
 	);
 
-	(await media.remove({ id: upload.id, revision, author })).unwrap();
+	(await media.remove({ id: upload.id, revision, actor })).unwrap();
 
 	expect(assets.files.size).toBe(0);
 	expect(await cms.createReader().list("media")).toEqual([]);

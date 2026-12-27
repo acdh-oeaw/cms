@@ -160,7 +160,9 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 		"/api/cms/media": {
 			POST: (context, _params, session) => completeUpload(cms, context, { session }),
 		},
-		"/api/cms/media/uploads": { POST: (context) => createUpload(cms, context) },
+		"/api/cms/media/uploads": {
+			POST: (context, _params, session) => createUpload(cms, context, { session }),
+		},
 		"/api/cms/media/uploads/:token": {
 			PUT: (context, params, session) =>
 				receiveUpload(cms, context, { token: params.token!, session }),

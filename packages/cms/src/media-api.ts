@@ -3,7 +3,7 @@ import * as v from "valibot";
 import { createErrorResponse } from "./api-errors.ts";
 import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
-import { getAuthor, parseBody, toErrorResponse } from "./entry-api.ts";
+import { parseBody, toErrorResponse } from "./entry-api.ts";
 import { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
 import { isImage, isRasterImage } from "./media/content-types.ts";
 import type { MediaUploadError } from "./media/service.ts";
@@ -29,14 +29,18 @@ const CreateUploadBodySchema = v.object({
 });
 
 /** Starts an upload: responds with where to `PUT` the file - directly to s3, or to `receiveUpload()`. */
-export async function createUpload(cms: Cms, context: RequestContext): Promise<Response> {
+export async function createUpload(
+	cms: Cms,
+	context: RequestContext,
+	params: { session: Session },
+): Promise<Response> {
 	const body = await parseBody(context.request, CreateUploadBodySchema);
 
 	if ("response" in body) {
 		return body.response;
 	}
 
-	const result = await cms.getMedia().createUpload(body.data);
+	const result = await cms.getMedia().createUpload({ ...body.data, actor: params.session });
 
 	return result.isOk() ? Response.json(result.value) : toUploadErrorResponse(cms, result.error);
 }
@@ -60,7 +64,7 @@ export async function receiveUpload(
 	const result = await cms.getMedia().receiveUpload({
 		token: params.token,
 		content: new Uint8Array(await context.request.arrayBuffer()),
-		author: getAuthor(params.session),
+		actor: params.session,
 	});
 
 	return result.isOk()
@@ -89,7 +93,7 @@ export async function completeUpload(
 		return body.response;
 	}
 
-	const result = await cms.getMedia().complete({ ...body.data, author: getAuthor(params.session) });
+	const result = await cms.getMedia().complete({ ...body.data, actor: params.session });
 
 	if (result.isErr()) {
 		return result.error._tag === "MediaUploadError"

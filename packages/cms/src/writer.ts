@@ -49,8 +49,20 @@ export class EntryConflictError extends TaggedError("EntryConflictError")<{
 	readonly fields?: ReadonlyArray<MergeConflict>;
 }> {}
 
+/** Only editors can publish, or delete published entries. */
+export class ForbiddenError extends TaggedError("ForbiddenError")<{
+	readonly message: string;
+}> {}
+
+export const createForbiddenError = (): ForbiddenError =>
+	new ForbiddenError({ message: "Only editors can publish, or delete published entries." });
+
 export type WriteError =
-	EntryConflictError | EntryExistsError | EntryNotFoundError | EntryValidationError;
+	| ForbiddenError
+	| EntryConflictError
+	| EntryExistsError
+	| EntryNotFoundError
+	| EntryValidationError;
 
 export interface WriteResult {
 	revision: Revision;

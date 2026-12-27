@@ -1,24 +1,14 @@
 import * as v from "valibot";
 
 import { type ApiErrorBody, createErrorResponse } from "./api-errors.ts";
-import { type Session, canPublish } from "./auth/sessions.ts";
+import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { mediaCollectionName } from "./media/collection.ts";
 import type { RequestContext } from "./request.ts";
 import { EntryIdSchema } from "./schema/fields.ts";
-import type { Author } from "./storage/types.ts";
 import { describeUsages } from "./summaries.ts";
 import { findUsages } from "./usages.ts";
 import type { EntryTarget, WriteError } from "./writer.ts";
-
-export function getAuthor(session: Session): Author {
-	return { name: session.identity.name, email: session.identity.email };
-}
-
-/** For contributors, who may not publish - the admin ui does not offer it to them either. */
-function forbidden(): Response {
-	return createErrorResponse({ code: "forbidden" }, { status: 403 });
-}
 
 /** Parses a json request body, or returns a 400 response. */
 export async function parseBody<TSchema extends v.GenericSchema>(
@@ -41,6 +31,10 @@ function getErrorBody(error: WriteError): ApiErrorBody {
 			return { code: "invalid-entry", issues: error.issues };
 		}
 
+		case "ForbiddenError": {
+			return { code: "forbidden" };
+		}
+
 		case "EntryExistsError": {
 			return { code: "already-exists" };
 		}
@@ -58,6 +52,7 @@ function getErrorBody(error: WriteError): ApiErrorBody {
 }
 
 const errorStatus = {
+	ForbiddenError: 403,
 	EntryValidationError: 422,
 	EntryNotFoundError: 404,
 	EntryConflictError: 409,
@@ -111,7 +106,7 @@ export function createEntryHandlers(cms: Cms): {
 				target,
 				data: body.data.data,
 				revision: body.data.revision,
-				author: getAuthor(session),
+				actor: session,
 			});
 
 			if (result.isErr()) {
@@ -138,7 +133,7 @@ export function createEntryHandlers(cms: Cms): {
 			});
 		},
 
-		async discardDraft(context, { target }) {
+		async discardDraft(context, { target, session }) {
 			const body = await parseBody(context.request, RevisionBodySchema);
 
 			if ("response" in body) {
@@ -147,6 +142,7 @@ export function createEntryHandlers(cms: Cms): {
 
 			const result = await drafts.discard({
 				target,
+				actor: session,
 				revision: body.data.revision,
 			});
 
@@ -164,7 +160,7 @@ export function createEntryHandlers(cms: Cms): {
 			const result = await drafts.requestReview({
 				target,
 				revision: body.data.revision,
-				author: getAuthor(session),
+				actor: session,
 			});
 
 			return result.isOk()
@@ -182,7 +178,7 @@ export function createEntryHandlers(cms: Cms): {
 			const result = await drafts.withdrawReview({
 				target,
 				revision: body.data.revision,
-				author: getAuthor(session),
+				actor: session,
 			});
 
 			return result.isOk()
@@ -191,10 +187,6 @@ export function createEntryHandlers(cms: Cms): {
 		},
 
 		async publish(context, { target, session }) {
-			if (!canPublish(session)) {
-				return forbidden();
-			}
-
 			const body = await parseBody(context.request, PublishBodySchema);
 
 			if ("response" in body) {
@@ -206,7 +198,7 @@ export function createEntryHandlers(cms: Cms): {
 				data: body.data.data,
 				locale: body.data.locale,
 				revision: body.data.revision,
-				author: getAuthor(session),
+				actor: session,
 			});
 
 			if (result.isErr()) {
@@ -224,23 +216,19 @@ export function createEntryHandlers(cms: Cms): {
 		},
 
 		async remove(context, { target, session }) {
-			if (!canPublish(session)) {
-				return forbidden();
-			}
-
 			const body = await parseBody(context.request, RevisionBodySchema);
 
 			if ("response" in body) {
 				return body.response;
 			}
 
-			const author = getAuthor(session);
-
 			/** Media is checked for usages, and its file deleted too. */
 			const result =
 				target.kind === "collection" && target.collection === mediaCollectionName
-					? await cms.getMedia().remove({ id: target.id, revision: body.data.revision, author })
-					: await drafts.remove({ target, revision: body.data.revision, author });
+					? await cms
+							.getMedia()
+							.remove({ id: target.id, revision: body.data.revision, actor: session })
+					: await drafts.remove({ target, revision: body.data.revision, actor: session });
 
 			if (result.isErr()) {
 				return result.error._tag === "MediaInUseError"

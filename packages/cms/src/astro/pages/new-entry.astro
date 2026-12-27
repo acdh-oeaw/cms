@@ -7,7 +7,9 @@ import AdminLayout from "../components/admin-layout.astro";
 import { EntryEditor } from "../components/entry-editor.tsx";
 import { toResponse } from "../page-result.ts";
 
-const result = await loadNewEntry(cms, Astro.params.collection!, Astro.locals.session);
+const result = await loadNewEntry(cms, Astro.locals.session, {
+	collection: Astro.params.collection!,
+});
 
 if (result.type !== "ok") {
 	return toResponse(result);

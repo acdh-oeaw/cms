@@ -1,3 +1,5 @@
+import type { Author } from "../storage/types.ts";
+
 /** Who signed in. Used as commit author, so `name` and `email` must always be set. */
 export interface Identity {
 	provider: string;
@@ -11,6 +13,24 @@ export interface Identity {
 
 /** Contributors save and discard drafts, and upload media. Editors also publish, and delete published entries. */
 export type Role = "contributor" | "editor";
+
+/**
+ * Who changes content: a signed-in user, i.e. a `Session`, or trusted code of the app, e.g. a script, with the role
+ * `system`, which may do everything. The identity is the author of the change.
+ */
+export interface Actor {
+	role: Role | "system";
+	identity: Pick<Identity, "email" | "name">;
+}
+
+export function getAuthor(actor: Actor): Author {
+	return { name: actor.identity.name, email: actor.identity.email };
+}
+
+/** Publishing - and deleting published entries - changes the website, which contributors may not. */
+export function canPublish(actor: Pick<Actor, "role"> | undefined): boolean {
+	return actor?.role === "editor" || actor?.role === "system";
+}
 
 /**
  * Signs users in via a redirect flow, e.g. oauth: the user is redirected to `createAuthorizationUrl()`, and returns to

@@ -142,6 +142,7 @@ describe("merging changes", () => {
 
 describe("saving drafts", () => {
 	const author = { name: "Jane Doe", email: "jane@example.org" };
+	const actor = { role: "editor", identity: author } as const;
 	const target = { kind: "collection", collection: "pages", id: "a" } as const;
 
 	async function setup() {
@@ -160,9 +161,9 @@ describe("saving drafts", () => {
 			drafts,
 			revision,
 			save: (change: object, since = revision) =>
-				drafts.save({ target, data: { ...base, ...change }, revision: since, author }),
+				drafts.save({ target, data: { ...base, ...change }, revision: since, actor }),
 			publish: (change: object, since = revision) =>
-				drafts.publish({ target, data: { ...base, ...change }, revision: since, author }),
+				drafts.publish({ target, data: { ...base, ...change }, revision: since, actor }),
 		};
 	}
 

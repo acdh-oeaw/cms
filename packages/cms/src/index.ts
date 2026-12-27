@@ -2,8 +2,14 @@
 
 export { apiPaths, createApiHandler } from "./api.ts";
 export type { Auth, AuthOptions, Session } from "./auth/sessions.ts";
-export { canPublish } from "./auth/sessions.ts";
-export type { AuthProvider, Authorizer, Identity, Role } from "./auth/types.ts";
+export {
+	type Actor,
+	type AuthProvider,
+	type Authorizer,
+	type Identity,
+	type Role,
+	canPublish,
+} from "./auth/types.ts";
 export { cacheTags, getInvalidationTags } from "./cache.ts";
 export { type AssetsOptions, type Cms, type CmsOptions, createCms } from "./cms.ts";
 export type { Draft, Drafts, EntryVersions, ReviewRequest } from "./drafts.ts";

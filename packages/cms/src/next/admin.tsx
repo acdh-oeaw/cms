@@ -141,26 +141,26 @@ export function createAdminPage(
 
 	async function renderPage(
 		path: ReadonlyArray<string>,
-		session: Session,
+		session: Session | undefined,
 		searchParams: AdminPageProps["searchParams"],
 	): Promise<ReactNode> {
 		const [section, name, ...rest] = path;
 		const editor = (props: EditorProps): ReactNode => <EntryEditor {...props} />;
 
 		if (section == null) {
-			return render(loadDashboard(cms), (props) => <DashboardView {...props} />);
+			return render(loadDashboard(cms, session), (props) => <DashboardView {...props} />);
 		}
 
 		if (section === "media" && rest.length === 0) {
 			return name == null
-				? render(loadMediaLibrary(cms), (props, title) => (
+				? render(loadMediaLibrary(cms, session), (props, title) => (
 						<>
 							<PageHeader title={title} description={getFileCount(props.media.length)} />
 							<MediaUploader />
 							<MediaGrid media={props.media} />
 						</>
 					))
-				: render(loadMediaEntry(cms, name, session), (props) => (
+				: render(loadMediaEntry(cms, session, { id: name }), (props) => (
 						<>
 							<MediaDetails {...props.details} />
 							<EntryEditor {...props.editor} />
@@ -169,7 +169,7 @@ export function createAdminPage(
 		}
 
 		if (section === "singletons" && name != null && rest.length === 0) {
-			return render(loadSingleton(cms, name, session), editor);
+			return render(loadSingleton(cms, session, { singleton: name }), editor);
 		}
 
 		if (section === "collections" && name != null) {
@@ -177,17 +177,20 @@ export function createAdminPage(
 				const { locale } = await searchParams;
 
 				return render(
-					loadCollection(cms, name, { locale: typeof locale === "string" ? locale : null }),
+					loadCollection(cms, session, {
+						collection: name,
+						locale: typeof locale === "string" ? locale : null,
+					}),
 					(props) => <CollectionView {...props} />,
 				);
 			}
 
 			if (rest.length === 1 && rest[0] === "new") {
-				return render(loadNewEntry(cms, name, session), editor);
+				return render(loadNewEntry(cms, session, { collection: name }), editor);
 			}
 
 			if (rest.length === 2 && rest[0] === "entries") {
-				return render(loadEntry(cms, { collection: name, id: rest[1]! }, session), editor);
+				return render(loadEntry(cms, session, { collection: name, id: rest[1]! }), editor);
 			}
 		}
 
@@ -207,14 +210,9 @@ export function createAdminPage(
 				}
 			}
 
-			return render(loadLogin(cms, { brand, searchParams, session }), (view) => (
+			return render(loadLogin(cms, session, { brand, searchParams }), (view) => (
 				<LoginView {...view} />
 			));
-		}
-
-		/** Checked here too, in case the proxy does not run. */
-		if (session == null) {
-			redirect(`/admin/login?returnTo=${encodeURIComponent(`/admin/${path.join("/")}`)}`);
 		}
 
 		return renderPage(path, session, props.searchParams);

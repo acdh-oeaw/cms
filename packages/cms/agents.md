@@ -34,8 +34,9 @@ the config, so run the type checker after every change to it. Do not import from
    those of other routes, with `id.validation`.
 6. **Render images and rich text with the components of this package.** Do not build `/media` URLs by hand, use
    `cms.getImageUrl()`. Pass a component for every custom block of a rich text field, a missing one throws.
-7. **Do not weaken auth.** The API and the admin UI check sessions themselves. Pages and API routes you add elsewhere do
-   not: check the session with `getSession(cms)` in Next.js, or `cms.getAuth().getSession(cookies)`. The development
+7. **Do not weaken auth.** The API and the functions which load admin pages check sessions themselves, and `cms.drafts`
+   and `cms.getMedia()` check the role of the `actor` who changes something: pass the session, and `role: "system"` only
+   in scripts. Reading drafts with `cms.drafts` is not checked. In pages and API routes you add, check the session with `getSession(cms)` in Next.js, or `cms.getAuth().getSession(cookies)`. The development
    provider signs in anyone, and is refused outside of the dev server on purpose - do not work around this.
 8. **Everything returned by a query may be missing.** `entry()` and `singleton()` return `undefined`, `entries()`
    leaves out IDs without an entry, and a referenced entry may have been deleted. With a locale, an entry may also exist
