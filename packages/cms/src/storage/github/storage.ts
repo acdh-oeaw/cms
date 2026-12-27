@@ -1,6 +1,7 @@
 import { Result } from "better-result";
 
 import { createPromiseCache } from "../../lru.ts";
+import { assertValidRef } from "../ref.ts";
 import { createBlobLoader } from "./blob-loader.ts";
 import { GitHubApiError, type GitHubClient } from "./client.ts";
 import {
@@ -50,6 +51,8 @@ interface GitShaResponse {
  * exists. Updating uses the plural.
  */
 function refPath(ref: Ref, endpoint: "ref" | "refs"): string {
+	assertValidRef(ref);
+
 	return `/git/${endpoint}/heads/${ref
 		.split("/")
 		.map((segment) => encodeURIComponent(segment))

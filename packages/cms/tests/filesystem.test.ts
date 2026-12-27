@@ -22,6 +22,17 @@ describe("filesystem storage", () => {
 		await rm(root, { force: true, recursive: true });
 	});
 
+	test("rejects refs which lead to another directory", async () => {
+		await storage.createRef("cms/drafts/a", "working-tree");
+
+		for (const ref of ["cms/drafts/..", "../../..", "cms//drafts", "."]) {
+			// oxlint-disable-next-line no-await-in-loop
+			expect(String(await getRejection(storage.deleteRef(ref)))).toContain("is not valid");
+		}
+
+		expect(await storage.listRefs("cms/")).toHaveLength(1);
+	});
+
 	test("only resolves the main ref", async () => {
 		expect(await storage.resolve("main")).toBeString();
 		expect(await storage.resolve("draft/news/foo")).toBeUndefined();
