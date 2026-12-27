@@ -1,0 +1,144 @@
+.board {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: 1rem;
+	margin-block-start: 1rem;
+}
+
+.column {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background-color: var(--muted);
+	padding: 0.75rem;
+	min-block-size: 20rem;
+}
+
+.columnTitle {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin: 0;
+	font-weight: 600;
+	font-size: 0.875rem;
+}
+
+.cards {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 0.5rem;
+	border-radius: var(--radius);
+	outline: 2px solid transparent;
+	outline-offset: 2px;
+
+	&[data-focus-visible] {
+		outline-color: var(--ring);
+	}
+
+	&[data-drop-target] {
+		outline-color: var(--primary);
+		background-color: var(--primary-subtle);
+	}
+}
+
+.empty {
+	margin: 0;
+	padding: 2rem 0.5rem;
+	color: var(--muted-fg);
+	font-size: 0.875rem;
+	text-align: center;
+}
+
+.card {
+	display: flex;
+	gap: 0.5rem;
+	cursor: pointer;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background-color: var(--card);
+	padding: 0.75rem;
+	color: var(--card-fg);
+	font-size: 0.875rem;
+
+	&[data-hovered] {
+		border-color: var(--input);
+	}
+
+	&[data-focus-visible] {
+		outline: 2px solid var(--ring);
+		outline-offset: 1px;
+	}
+
+	&[data-dragging],
+	&[data-pending] {
+		opacity: 0.5;
+	}
+}
+
+.handle {
+	flex-shrink: 0;
+	cursor: grab;
+	border: 0;
+	border-radius: 0.25rem;
+	background: none;
+	padding: 0 0.25rem;
+	color: var(--muted-fg);
+
+	&[data-focus-visible] {
+		outline: 2px solid var(--ring);
+	}
+}
+
+.content {
+	display: grid;
+	min-inline-size: 0;
+}
+
+.label {
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+
+.details {
+	color: var(--muted-fg);
+	font-size: 0.75rem;
+}
+
+.overlay {
+	display: grid;
+	position: fixed;
+	place-items: center;
+	z-index: 50;
+	inset: 0;
+	background-color: rgb(0 0 0 / 40%);
+	padding: 1rem;
+}
+
+.modal {
+	border-radius: var(--radius);
+	background-color: var(--bg);
+	max-inline-size: 28rem;
+	color: var(--fg);
+}
+
+.dialog {
+	display: grid;
+	gap: 1rem;
+	outline: none;
+	padding: 1.5rem;
+}
+
+.dialogTitle {
+	margin: 0;
+	font-weight: 600;
+	font-size: 1.125rem;
+}
+
+.actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+}

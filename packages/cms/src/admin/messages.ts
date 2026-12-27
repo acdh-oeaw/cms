@@ -149,7 +149,7 @@ export function getErrorMessage(
 		}
 
 		case "no-draft": {
-			return "There is no draft to review. Save a draft first.";
+			return "There is no draft of this entry. Save a draft first.";
 		}
 
 		case "not-found": {

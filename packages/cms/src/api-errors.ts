@@ -17,7 +17,7 @@ export type ApiErrorBody =
 	| { code: "invalid-request" }
 	/** Someone else changed the same fields. */
 	| { code: "merge-conflict"; fields: ReadonlyArray<MergeConflict> }
-	/** Only drafts can be reviewed. */
+	/** Only drafts can be reviewed, or published without sending the data. */
 	| { code: "no-draft" }
 	| { code: "not-found" }
 	| { code: "not-signed-in" }

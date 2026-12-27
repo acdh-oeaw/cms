@@ -69,7 +69,8 @@ export interface EntryClient {
 	requestReview: (params: { revision: string }) => Promise<ApiResult<{ revision: string }>>;
 	withdrawReview: (params: { revision: string }) => Promise<ApiResult<{ revision: string }>>;
 	publish: (params: {
-		data: unknown;
+		/** Leave it out to publish the draft with this `revision` as it was saved, e.g. from a list of drafts. */
+		data?: unknown;
 		revision: string;
 		/** Publishes only this language. */
 		locale?: string;

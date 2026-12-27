@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { loadDashboard } from "../src/admin/pages.ts";
 import { createApiHandler } from "../src/api.ts";
 import { createAllowlistAuthorizer } from "../src/auth/authorizers.ts";
 import type { AuthProvider } from "../src/auth/types.ts";
@@ -147,6 +148,32 @@ test("lets contributors save drafts, but only editors publish and delete", async
 	expect((await editor.send("POST", ...publish)).status).toBe(200);
 	expect(await cms.createReader().list("news")).toEqual([{ collection: "news", id: "a", data }]);
 	expect(invalidated).toEqual(["cms:collection:news", "cms:entry:news:a"]);
+});
+
+test("publishes what the dashboard lists, without sending the data", async () => {
+	const { cms, createBrowser } = setup();
+	const { send, signIn } = createBrowser();
+	await signIn("ed");
+	await send("PUT", `${entry}/draft`, { data: { title: "A" }, revision: "0" });
+
+	const session = {
+		role: "editor",
+		identity: { provider: "custom", id: "ed", login: "ed", name: "ed", email: "ed" },
+	} as const;
+	const page = await loadDashboard(cms, session);
+	const [draft] = page.type === "ok" ? page.props.drafts : [];
+
+	expect(draft).toMatchObject({
+		target: { kind: "collection", collection: "news", id: "a" },
+		label: "A",
+	});
+
+	const { revision } = draft!;
+
+	expect((await send("POST", `${entry}/review`, { revision: "outdated" })).status).toBe(409);
+	expect((await send("POST", `${entry}/publish`, { revision })).status).toBe(200);
+	expect(await cms.createReader().list("news")).toMatchObject([{ id: "a", data: { title: "A" } }]);
+	expect((await send("POST", `${entry}/publish`, { revision })).status).toBe(404);
 });
 
 test("signs in and out", async () => {

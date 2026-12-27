@@ -209,6 +209,31 @@ describe("drafts", () => {
 		expect(github.ref(draftOfA)).toBeUndefined();
 	});
 
+	test("publishing without data publishes the draft as it was saved", async () => {
+		const { github, drafts, file } = setup();
+		const { revision } = (await drafts.load(a)).published;
+
+		const missing = await drafts.publish({ target: a, revision, actor });
+		expect(missing.isErr() && EntryNotFoundError.is(missing.error)).toBe(true);
+
+		const first = (
+			await drafts.save({ target: a, data: { title: "A2" }, revision, actor })
+		).unwrap();
+		const second = (
+			await drafts.save({ target: a, data: { title: "A3" }, revision: first.revision, actor })
+		).unwrap();
+
+		/** Someone saved the draft again since it was listed. */
+		const outdated = await drafts.publish({ target: a, revision: first.revision, actor });
+		expect(outdated.isErr() && outdated.error).toMatchObject({ code: "entry-changed" });
+		expect(file("main", "a")).toEqual({ title: "A" });
+
+		const result = await drafts.publish({ target: a, revision: second.revision, actor });
+		expect(result.isOk()).toBe(true);
+		expect(file("main", "a")).toEqual({ title: "A3" });
+		expect(github.ref(draftOfA)).toBeUndefined();
+	});
+
 	test("new entries can be drafted, and published", async () => {
 		const { drafts, file } = setup();
 		const published = (await drafts.load(b)).published.revision;

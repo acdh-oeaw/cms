@@ -125,6 +125,8 @@ export async function loadDashboard(
 
 				if (draft.target.kind === "singleton") {
 					return {
+						target: draft.target,
+						revision: draft.revision,
 						href: getEntryUrl(draft.target),
 						label: getSingleton(cms, draft.target.singleton)?.label ?? draft.target.singleton,
 						section: undefined,
@@ -136,6 +138,8 @@ export async function loadDashboard(
 				const collection = cms.config.collections[draft.target.collection]!;
 
 				return {
+					target: draft.target,
+					revision: draft.revision,
 					href: getEntryUrl(draft.target),
 					label: getEntryLabel(collection, draft.target.id, data),
 					section: collection.label,
