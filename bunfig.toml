@@ -52,3 +52,21 @@ rules = { "no-restricted-imports" = [
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
 	] },
 ] }
+
+# The admin ui runs in the browser, and only talks to the server with props, and the api. So it may use its types, but no
+# code, except for modules which work in both.
+[[lint.overrides]]
+files = [
+	"packages/cms/src/admin/{components,views}/**/*.{ts,tsx}",
+	"packages/cms/src/components/**/*.{ts,tsx}",
+]
+rules = { "no-restricted-imports" = [
+	"error",
+	{ patterns = [
+		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
+		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
+		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
+		{ regex = "^(node|bun):", message = "The admin ui runs in the browser." },
+		{ regex = "^(\\.\\./)+(?!\\.\\./|admin/|components/|schema/|ui/|views/|(options|slug)\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The admin ui may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
+	] },
+] }

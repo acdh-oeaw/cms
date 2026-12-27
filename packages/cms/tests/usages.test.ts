@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { describeUsages } from "../src/admin/server.ts";
+import { describeUsages } from "../src/summaries.ts";
 import { createAllowlistAuthorizer } from "../src/auth/authorizers.ts";
 import { createDevelopmentAuthProvider } from "../src/auth/providers/development.ts";
 import { createCms } from "../src/cms.ts";

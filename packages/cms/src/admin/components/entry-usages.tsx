@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { Text } from "./ui/text.tsx";
 import { UsageList } from "./usage-list.tsx";
-import type { UsageSummary } from "../server.ts";
+import type { UsageSummary } from "../../summaries.ts";
 
 /** Warns about other entries which use the entry, before it is deleted. Only loaded then, since it reads many entries. */
 export function EntryUsages(props: { entryUrl: string }): ReactNode {

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Badge } from "./ui/badge.tsx";
 import { TextLink } from "./ui/text.tsx";
-import type { UsageSummary } from "../server.ts";
+import type { UsageSummary } from "../../summaries.ts";
 
 export function UsageList(props: {
 	usages: ReadonlyArray<UsageSummary>;

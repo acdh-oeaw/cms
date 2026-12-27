@@ -7,7 +7,7 @@ import { Card } from "../components/ui/card.tsx";
 import { Heading } from "../components/ui/heading.tsx";
 import { Text } from "../components/ui/text.tsx";
 import { UsageList } from "../components/usage-list.tsx";
-import type { UsageSummary } from "../server.ts";
+import type { UsageSummary } from "../../summaries.ts";
 
 export interface MediaDetailsProps {
 	contentType: string;

@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-import { describeUsages } from "./admin/server.ts";
+import { describeUsages } from "./summaries.ts";
 import { type Session, canPublish } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { mediaCollectionName } from "./media/collection.ts";
