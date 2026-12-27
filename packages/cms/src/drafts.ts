@@ -575,6 +575,12 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 		},
 
 		async withdrawReview({ target, revision, actor }) {
+			const resolved = resolveTarget(config, target);
+
+			if (resolved.isErr()) {
+				return resolved;
+			}
+
 			/** Nothing to withdraw - e.g. someone else withdrew it already. */
 			if (
 				(await storage.resolve(getDraftRef(target))) === revision &&
@@ -593,6 +599,12 @@ export function createDrafts(params: { config: Config; storage: ContentStorage }
 		},
 
 		async discard({ target, revision }) {
+			const resolved = resolveTarget(config, target);
+
+			if (resolved.isErr()) {
+				return resolved;
+			}
+
 			const ref = getDraftRef(target);
 			const draftHead = await storage.resolve(ref);
 

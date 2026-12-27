@@ -62,6 +62,27 @@ test("draft refs round-trip", () => {
 });
 
 describe("drafts", () => {
+	test("ids which are not valid never reach another branch", async () => {
+		const { github, drafts } = setup();
+		const revision = github.ref("main")!;
+
+		for (const id of ["../../../../main", "..", "a/b"]) {
+			const target = { ...a, id };
+
+			for (const result of [
+				// oxlint-disable-next-line no-await-in-loop
+				await drafts.discard({ target, revision, actor }),
+				// oxlint-disable-next-line no-await-in-loop
+				await drafts.withdrawReview({ target, revision, actor }),
+			]) {
+				expect(result.isErr() && EntryNotFoundError.is(result.error)).toBe(true);
+			}
+		}
+
+		expect(github.ref("main")).toBe(revision);
+		expect(github.requests).toEqual([]);
+	});
+
 	test("saving creates a draft, and leaves the published version alone", async () => {
 		const { github, drafts, file } = setup();
 		const published = (await drafts.load(a)).published.revision;
