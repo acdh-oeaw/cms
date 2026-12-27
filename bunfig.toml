@@ -1,11 +1,10 @@
+[fmt]
+printWidth = 100
+sortPackageJson = { sortScripts = true }
+useTabs = true
+
 [install]
-exact = true
-
-[run]
-bun = true
-
-[test]
-root = "."
+minimumReleaseAge = "1d"
 
 [lint]
 # typeAware = true
@@ -14,11 +13,6 @@ root = "."
 "eqeqeq" = ["error", "smart"]
 # Named props interfaces are fine, even if they add nothing yet.
 "@typescript-eslint/no-empty-object-type" = ["error", { allowInterfaces = "always" }]
-
-[fmt]
-printWidth = 100
-useTabs = true
-sortPackageJson = true
 
 # `#/` imports are kept as-is in the published files and do not resolve for consumers, so the published library must use
 # relative imports. And only the adapter for a framework may import it, so that the core works without.
@@ -104,3 +98,9 @@ rules = { "no-restricted-imports" = [
 [[lint.overrides]]
 files = ["apps/example-nuxt/**/*.{ts,vue}"]
 rules = { "react-hooks/rules-of-hooks" = "off" }
+
+[run]
+bun = true
+
+[test]
+root = "."

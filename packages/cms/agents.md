@@ -1,6 +1,6 @@
 # Using `@acdh-oeaw/cms`
 
-For coding agents, and anyone in a hurry: what to know before changing an app which uses this package. A Git-based CMS:
+For coding agents, and anyone in a hurry: what to know before changing an app which uses this package. A modular CMS:
 content is JSON, validated by a typed schema, and edited in an admin UI at `/admin`.
 
 Read what you need from `node_modules/@acdh-oeaw/cms/`, which matches the installed version:
