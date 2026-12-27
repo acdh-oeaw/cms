@@ -1,6 +1,6 @@
 /**
  * For admin uis with components of their own: the state of the editor, uploads, and the client for the api. Runs in the
- * browser. The data for all pages is loaded with `@acdh-oeaw/cms/admin/pages`, on the server.
+ * browser, with any framework: `@acdh-oeaw/cms/react` has hooks for react. The data for all pages is loaded with `@acdh-oeaw/cms/admin/pages`, on the server.
  */
 
 export * from "./client.ts";
@@ -21,10 +21,22 @@ export { type BlockStorage, createRichTextExtensions } from "./rich-text.ts";
 export {
 	type EntryAction,
 	type EntryEditor,
+	type EntryEditorActions,
 	type EntryEditorError,
 	type EntryEditorOptions,
 	type EntryEditorResult,
+	type EntryEditorState,
 	type EntryEditorStatus,
-	useEntryEditor,
-} from "./use-entry-editor.ts";
-export { type MediaUpload, fileTypes, imageTypes, useMediaUploads } from "./use-media-uploads.ts";
+	type EntryEditorStore,
+	createEntryEditorStore,
+} from "./entry-editor.ts";
+export {
+	type MediaUpload,
+	type MediaUploadOptions,
+	type MediaUploadsState,
+	type MediaUploadsStore,
+	createMediaUploadsStore,
+	fileTypes,
+	imageTypes,
+} from "./media-uploads.ts";
+export type { Store } from "./store.ts";

@@ -52,11 +52,8 @@ import { Note } from "./ui/note.tsx";
 import { TextField } from "./ui/text-field.tsx";
 import { Text } from "./ui/text.tsx";
 import type { Path } from "../../editor/form.ts";
-import {
-	type EntryAction,
-	type EntryEditorOptions,
-	useEntryEditor,
-} from "../../editor/use-entry-editor.ts";
+import type { EntryAction, EntryEditorOptions } from "../../editor/entry-editor.ts";
+import { useEntryEditor } from "../../react/use-entry-editor.ts";
 import { getErrorMessage, getIssueMessage, getResultMessage } from "../messages.ts";
 import { mediaCollectionName } from "../../media/collection.ts";
 import { hasTranslations } from "../../schema/fields.ts";

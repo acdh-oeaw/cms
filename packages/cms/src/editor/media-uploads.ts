@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 import {
 	type MediaContentType,
 	getUploadContentType,
@@ -8,6 +6,7 @@ import {
 } from "../media/content-types.ts";
 import { type ApiError, uploadMedia } from "./client.ts";
 import type { Option } from "./options.ts";
+import { type Store, createStore } from "./store.ts";
 
 const contentTypes = Object.keys(mediaContentTypes) as Array<MediaContentType>;
 
@@ -30,20 +29,37 @@ export type MediaUpload = { name: string } & (
 	{ status: "done" } | { status: "error"; error: MediaUploadError } | { status: "uploading" }
 );
 
-/** Uploads files to the media library, and keeps track of their status. */
-export function useMediaUploads(params: {
+export interface MediaUploadsState {
+	uploads: ReadonlyArray<MediaUpload>;
+	isUploading: boolean;
+}
+
+export interface MediaUploadOptions {
 	/** Called for each uploaded file. Without it, the page reloads once all uploads are done. */
 	onUploaded?: (option: Option) => void;
 	onlyImages?: boolean;
-}): {
-	uploads: ReadonlyArray<MediaUpload>;
-	isUploading: boolean;
-	upload: (files: ReadonlyArray<File>) => Promise<void>;
-} {
-	const { onUploaded, onlyImages = false } = params;
-	const [uploads, setUploads] = useState<Array<MediaUpload>>([]);
+}
 
-	async function upload(files: ReadonlyArray<File>): Promise<void> {
+export interface MediaUploadsStore extends Store<MediaUploadsState> {
+	upload: (files: ReadonlyArray<File>, options?: MediaUploadOptions) => Promise<void>;
+}
+
+/** Uploads files to the media library, and keeps track of their status. Without any ui, and for any framework. */
+export function createMediaUploadsStore(): MediaUploadsStore {
+	const { getState, subscribe, update } = createStore<MediaUploadsState>({
+		uploads: [],
+		isUploading: false,
+	});
+
+	function setUploads(uploads: ReadonlyArray<MediaUpload>): void {
+		update({ uploads, isUploading: uploads.some((item) => item.status === "uploading") });
+	}
+
+	async function upload(
+		files: ReadonlyArray<File>,
+		options: MediaUploadOptions = {},
+	): Promise<void> {
+		const { onUploaded, onlyImages = false } = options;
 		const accepted: Array<{ file: File; contentType: MediaContentType }> = [];
 		const rejected: Array<File> = [];
 
@@ -89,7 +105,7 @@ export function useMediaUploads(params: {
 				failed = true;
 			}
 
-			setUploads((current) => current.map((item, i) => (i === index ? upload : item)));
+			setUploads(getState().uploads.map((item, i) => (i === index ? upload : item)));
 		}
 
 		if (onUploaded == null && !failed && accepted.length > 0) {
@@ -97,9 +113,5 @@ export function useMediaUploads(params: {
 		}
 	}
 
-	return {
-		uploads,
-		isUploading: uploads.some((item) => item.status === "uploading"),
-		upload,
-	};
+	return { getState, subscribe, upload };
 }

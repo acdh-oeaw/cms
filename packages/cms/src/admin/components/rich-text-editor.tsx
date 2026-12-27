@@ -52,7 +52,7 @@ import { Form } from "react-aria-components/Form";
 import { CollapseButton, CollapsibleContent, getSummary, isCompactField } from "./collapsible.tsx";
 import { groupIssues, validate } from "../../editor/form.ts";
 import { FieldsControl, FormContext } from "./field-control.tsx";
-import { TextLanguageContext } from "../../editor/language.ts";
+import { TextLanguageContext } from "./text-language-context.ts";
 import { FieldLabel } from "./field-label.tsx";
 import type { Option } from "../../editor/options.ts";
 import { type BlockStorage, createRichTextExtensions } from "../../editor/rich-text.ts";
@@ -806,7 +806,10 @@ export function RichTextEditor(props: {
 		immediatelyRender: true,
 		extensions: useMemo(
 			() =>
-				createRichTextExtensions(field, { block: BlockNodeView, inlineBlock: InlineBlockNodeView }),
+				createRichTextExtensions(field, {
+					block: ReactNodeViewRenderer(BlockNodeView),
+					inlineBlock: ReactNodeViewRenderer(InlineBlockNodeView),
+				}),
 			[field],
 		),
 		/** The editor owns the document afterwards, and reports changes via `onUpdate`. See below for other changes. */
