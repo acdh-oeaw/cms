@@ -42,6 +42,24 @@ Links in the data, and redirects, use the same URLs as the default admin UI, so 
 - In Astro, set `pages: false` in the options of the integration, and add the pages to `src/pages/admin/`. The session is
   in `Astro.locals.session`.
 
+## Other frameworks
+
+The package has adapters for Astro and Next.js. [The example app for Nuxt](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt)
+shows how to connect the CMS to another framework:
+
+- Route `/api/cms/**`, `/api/webhooks/**`, and `/media/**` to `createApiHandler(cms)`.
+- Check the session with `cms.getAuth().getSession(cookies)`: for all pages below `/admin`, and wherever drafts are read
+  with `cms.createPreviewReader()`.
+- To use the default admin UI, load a page with the functions above, and render it with React in the browser: views from
+  `@acdh-oeaw/cms/admin/views`, `AdminNavigation` from `@acdh-oeaw/cms/admin/components/admin-navigation`, and `EntryEditor`
+  from `@acdh-oeaw/cms/admin/components/entry-editor`, with the stylesheet `@acdh-oeaw/cms/admin/admin.css`. Do not load the
+  styles of the site on these pages.
+- To cache pages, keep the tags passed to `onRead` of `cms.createReader()` with each page, and pass a function to the handler
+  as `invalidate` which removes the pages with the given tags. Never cache drafts, or pages which depend on the session.
+- Render rich text with `getTableRows()`, `getLinkHref()`, and `isTextNode()` from `@acdh-oeaw/cms/schema`.
+- To allow the sign-in for local development, set `globalThis.__ACDH_CMS_DEV__` to `true`, **in the development server
+  only**: it lets anyone in.
+
 ## Editor
 
 `useEntryEditor()` keeps track of what is edited, validates it, saves and publishes it, and merges changes of others:

@@ -1,0 +1,66 @@
+{
+	"title": "About",
+	"sections": [
+		{
+			"type": "text",
+			"data": {
+				"title": "What this is",
+				"content": {
+					"type": "doc",
+					"content": [
+						{
+							"type": "paragraph",
+							"content": [
+								{
+									"type": "text",
+									"text": "An example app for the cms package."
+								}
+							]
+						}
+					]
+				}
+			}
+		},
+		{
+			"type": "accordion",
+			"data": {
+				"items": [
+					{
+						"title": "Who can edit this site?",
+						"content": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "paragraph",
+									"content": [
+										{
+											"type": "text",
+											"text": "Everyone who can sign in to the admin ui."
+										}
+									]
+								}
+							]
+						}
+					},
+					{
+						"title": "Where is the content stored?",
+						"content": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "paragraph",
+									"content": [
+										{
+											"type": "text",
+											"text": "In the content directory of the example app, or in a GitHub repository."
+										}
+									]
+								}
+							]
+						}
+					}
+				]
+			}
+		}
+	]
+}

@@ -144,7 +144,16 @@
 			"types": "./dist/admin/components/public.d.ts",
 			"default": "./dist/admin/components/public.js"
 		},
+		"./admin/admin.css": "./dist/admin/styles/admin.css",
 		"./admin/theme.css": "./dist/admin/styles/theme.css",
+		"./admin/components/admin-navigation": {
+			"types": "./dist/admin/components/admin-navigation.d.ts",
+			"default": "./dist/admin/components/admin-navigation.js"
+		},
+		"./admin/components/entry-editor": {
+			"types": "./dist/admin/components/entry-editor.d.ts",
+			"default": "./dist/admin/components/entry-editor.js"
+		},
 		"./admin/components/page-header": {
 			"types": "./dist/admin/components/page-header.d.ts",
 			"default": "./dist/admin/components/page-header.js"

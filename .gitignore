@@ -42,3 +42,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # next.js
 .next
 next-env.d.ts
+
+# nuxt
+.nuxt
+.output

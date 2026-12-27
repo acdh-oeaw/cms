@@ -85,3 +85,8 @@ rules = { "no-restricted-imports" = [
 		{ regex = "^\\.\\./(?!schema/|slug\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The editor has no ui, and may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
 	] },
 ] }
+
+# Composables of vue are named like hooks of react, but have other rules.
+[[lint.overrides]]
+files = ["apps/example-nuxt/**/*.{ts,vue}"]
+rules = { "react-hooks/rules-of-hooks" = "off" }
