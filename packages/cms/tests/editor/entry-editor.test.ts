@@ -317,6 +317,23 @@ test("approves drafts, until they are changed, and requests changes", async () =
 	expect(editor.getState()).toMatchObject({ review: sentBack, isDirty: true });
 });
 
+test("restores an earlier version as unsaved changes", () => {
+	const editor = edit({ hasHistory: true });
+	const version = { name: "Janet", role: "Author" };
+	const { version: key, data } = editor.getState();
+
+	expect(editor.getState()).toMatchObject({ hasHistory: true, isDirty: false });
+	expect(editor.getRestoreChanges(version).map(({ path }) => path)).toContain("name");
+	expect(editor.getState().data).toBe(data);
+
+	editor.restore(version);
+	expect(editor.getState()).toMatchObject({ data: version, isDirty: true });
+	/** Rich text editors keep their own state. */
+	expect(editor.getState().version).not.toBe(key);
+	expect(editor.getRestoreChanges(version)).toEqual([]);
+	expect(fetchSpy).not.toHaveBeenCalled();
+});
+
 test("compares with the published version, including unsaved changes", async () => {
 	const editor = edit({ hasDraft: true, initialData: { name: "Jane Doe", role: "Editor" } });
 	const getPaths = () => editor.getChanges().map(({ path }) => path);
@@ -500,4 +517,56 @@ test("edits singletons", () => {
 	});
 
 	expect(editor.getState()).toMatchObject({ title: "Home", canDelete: false, backUrl: "/admin" });
+});
+
+test("finds what an earlier version uses, but does not exist anymore", () => {
+	const reference = (collectionName: string) =>
+		fields.array(fields.reference({ label: "Person", collection: collectionName }), {
+			label: "People",
+		});
+	const editor = createEntryEditorStore({
+		config: defineConfig({
+			collections: {
+				people: config.collections.people,
+				posts: collection({
+					label: "Posts",
+					path: "content/posts",
+					slug: { from: "title" },
+					fields: {
+						title: fields.text({ label: "Title" }),
+						authors: reference("people"),
+						content: fields.richText({
+							label: "Content",
+							marks: ["link"],
+							linkCollections: ["people"],
+						}),
+					},
+				}),
+			},
+		}),
+		target: { kind: "collection", collection: "posts", id: "a" },
+		revision: "a",
+		initialData: { title: "A", authors: [], content: { type: "doc", content: [] } },
+		hasDraft: false,
+		isPublished: true,
+		publishedData: undefined,
+		referenceOptions: { people: [{ id: "jane", label: "Jane" }] },
+		canPublish: true,
+	});
+	const link = { type: "link", attrs: { href: "entry:people/max" } };
+
+	expect(
+		editor.getMissingReferences({
+			title: "A",
+			authors: ["jane", "joe", "joe"],
+			content: {
+				type: "doc",
+				content: [{ type: "paragraph", content: [{ type: "text", text: "Max", marks: [link] }] }],
+			},
+		}),
+	).toEqual([
+		{ collection: "people", id: "joe" },
+		{ collection: "people", id: "max" },
+	]);
+	expect(editor.getMissingReferences(undefined)).toEqual([]);
 });

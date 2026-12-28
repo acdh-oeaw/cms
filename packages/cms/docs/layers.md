@@ -52,7 +52,8 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
 - **Content storage** versions JSON documents and files: named refs point to immutable revisions, and commits detect
   conflicts. `publishedRef` is the one with the published content: `main`, or the `branch` option of the GitHub storage.
   Refs and revisions can come from requests, so refuse anything which is not one, e.g. refs with `..` segments. Throw a `RateLimitError` when the backend asks to slow down, so that editors are told when to try again,
-  and a `RefNotFoundError` for commits to a ref which does not exist.
+  and a `RefNotFoundError` for commits to a ref which does not exist. `listVersions()` is optional: with it, the admin UI has
+  a [history](content.md#history), and reading a revision which does not exist has to throw a `RevisionNotFoundError`.
 - **Asset storage**: without `assets`, files are stored in the repository, next to their media entry. To store new ones
   elsewhere, see [below](#storing-files-in-s3).
 - **Auth** is split in two: a provider establishes who someone is, with a redirect flow, and an authorizer decides on

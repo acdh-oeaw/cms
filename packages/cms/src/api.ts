@@ -4,6 +4,7 @@ import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { createCommentHandlers } from "./comment-api.ts";
 import { createEntryHandlers, getEntryUsages } from "./entry-api.ts";
+import { createHistoryHandlers } from "./history-api.ts";
 import { handleRateLimits } from "./http.ts";
 import { getLogger } from "./logger.ts";
 import { completeUpload, createUpload, receiveUpload, serveFile } from "./media-api.ts";
@@ -96,6 +97,7 @@ async function dispatch<TArgs extends Array<unknown>>(
 export function createApiHandler(cms: Cms): (context: RequestContext) => Promise<Response> {
 	const entries = createEntryHandlers(cms);
 	const comments = createCommentHandlers(cms);
+	const history = createHistoryHandlers(cms);
 
 	function createEntryRoutes(
 		path: string,
@@ -114,12 +116,19 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 					id: params.comment ?? "",
 				});
 
+		const handleHistory =
+			(name: keyof typeof history): Handler<[Session]> =>
+			(context, params) =>
+				history[name](context, { target: getTarget(params), revision: params.revision ?? "" });
+
 		return {
 			[`${path}/draft`]: { PUT: handle("saveDraft"), DELETE: handle("discardDraft") },
 			[`${path}/review`]: { POST: handle("requestReview"), DELETE: handle("withdrawReview") },
 			[`${path}/review/approve`]: { POST: handle("approve") },
 			[`${path}/review/request-changes`]: { POST: handle("requestChanges") },
 			[`${path}/publish`]: { POST: handle("publish") },
+			[`${path}/history`]: { GET: handleHistory("list") },
+			[`${path}/history/:revision`]: { GET: handleHistory("read") },
 			[`${path}/comments`]: { GET: handleComment("list"), POST: handleComment("add") },
 			[`${path}/comments/:comment`]: { DELETE: handleComment("remove") },
 			[`${path}/comments/:comment/resolve`]: {

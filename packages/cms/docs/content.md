@@ -366,6 +366,18 @@ Comments are not part of a draft. They stay when it is published, or discarded, 
 are not on the site, but in the repository, **where everyone who can read it can read them**, with the name and email
 address of who wrote them. Deleted ones remain in its history.
 
+### History
+
+"History" in the menu of the editor lists the published versions of an entry, with who published them, and shows what
+restoring one would change. A restored version replaces what is in the editor, and is not saved, or published, until you do
+so. Fields which cannot be edited keep their published value.
+
+Entries only store the IDs of images, and of other entries. So a restored version shows their current content, and leaves out
+those which do not exist anymore. The admin UI warns about these.
+
+This needs GitHub storage, or another one with a history. Filesystem storage has none. Versions start when the file of the entry
+got its current path. Drafts are not listed, and neither are deleted entries: restore these with Git.
+
 ### Branches
 
 Published content is on the `main` branch. With GitHub storage, drafts are on branches of their own: do not merge or

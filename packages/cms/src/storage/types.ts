@@ -42,6 +42,19 @@ export class RefNotFoundError extends TaggedError("RefNotFoundError")<{
 	readonly ref: Ref;
 }> {}
 
+export class RevisionNotFoundError extends TaggedError("RevisionNotFoundError")<{
+	readonly message: string;
+	readonly revision: Revision;
+}> {}
+
+/** A revision which changed an entry. */
+export interface Version {
+	revision: Revision;
+	author: Author;
+	/** An iso date-time. */
+	at: string;
+}
+
 /** The storage's backend is limiting requests, e.g. github's api: requests will fail until `retryAt`. */
 export class RateLimitError extends TaggedError("RateLimitError")<{
 	readonly message: string;
@@ -86,6 +99,16 @@ export interface ContentStorage {
 	 * `undefined` if they have no common history.
 	 */
 	getMergeBase: (a: Revision, b: Revision) => Promise<Revision | undefined>;
+	/**
+	 * The revisions up to `revision` which changed the entry at `path`, the latest first. `page` starts at 1, and each has
+	 * as many as the storage prefers. Leave it out if there is no history: the admin ui does not show one then. Otherwise,
+	 * `read()` has to throw a `RevisionNotFoundError` for a revision which does not exist.
+	 */
+	listVersions?: (params: {
+		revision: Revision;
+		path: string;
+		page: number;
+	}) => Promise<{ versions: Array<Version>; hasMore: boolean }>;
 }
 
 /** For refs which must exist, e.g. the one with the published content. */

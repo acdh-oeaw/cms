@@ -5,6 +5,7 @@ import {
 	ExternalLink,
 	FileDiff,
 	Globe,
+	History,
 	Eye,
 	MessageSquareReply,
 	MessageSquareX,
@@ -25,6 +26,7 @@ import { I18nProvider } from "react-aria-components/I18nProvider";
 
 import { ChangesList } from "./changes-list.tsx";
 import { Comments } from "./comments.tsx";
+import { EntryHistory } from "./entry-history.tsx";
 import { EntryUsages } from "./entry-usages.tsx";
 import {
 	FieldsControl,
@@ -101,6 +103,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		isNew,
 		hasDraft,
 		isPublished,
+		hasHistory,
 		review,
 		canPublish,
 		canDelete,
@@ -122,6 +125,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		"copy-field" | "delete" | "discard" | "publish-locale" | "remove-translation" | null
 	>(null);
 	const [isShowingChanges, setIsShowingChanges] = useState(false);
+	const [isShowingHistory, setIsShowingHistory] = useState(false);
 	const [isRequestingChanges, setIsRequestingChanges] = useState(false);
 	const [note, setNote] = useState("");
 	/** Contributors, who cannot publish. Again after making the changes which were requested. */
@@ -342,6 +346,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									{((hasDraft && isPublished) ||
 										(hasDraft && review != null) ||
 										canDelete ||
+										hasHistory ||
 										canPublishLocale) && (
 										<Menu>
 											<MenuTrigger
@@ -362,6 +367,11 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 													if (key === "request-changes") {
 														setNote("");
 														setIsRequestingChanges(true);
+														return;
+													}
+
+													if (key === "history") {
+														setIsShowingHistory(true);
 														return;
 													}
 
@@ -395,6 +405,12 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 													<MenuItem id="withdraw-review" textValue="Withdraw review request">
 														<MessageSquareX aria-hidden={true} />
 														<MenuLabel>Withdraw review request</MenuLabel>
+													</MenuItem>
+												)}
+												{hasHistory && (
+													<MenuItem id="history" textValue="History">
+														<History aria-hidden={true} />
+														<MenuLabel>History</MenuLabel>
 													</MenuItem>
 												)}
 												{hasDraft && isPublished && (
@@ -530,6 +546,10 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 										</ModalFooter>
 									</>
 								)}
+							</ModalContent>
+
+							<ModalContent size="3xl" isOpen={isShowingHistory} onOpenChange={setIsShowingHistory}>
+								{({ close }) => <EntryHistory target={target} editor={editor} close={close} />}
 							</ModalContent>
 
 							<ModalContent size="3xl" isOpen={isShowingChanges} onOpenChange={setIsShowingChanges}>

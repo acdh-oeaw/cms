@@ -307,6 +307,7 @@ export async function loadEntry(
 			hasDraft: draft != null,
 			isPublished: published.data !== undefined,
 			publishedData: published.data,
+			hasHistory: cms.storage.listVersions != null,
 			canPublish: canPublish(session),
 			review: getReviewSummary(draft?.review),
 			referenceOptions: await loadReferenceOptions(
@@ -348,6 +349,7 @@ export async function loadSingleton(
 			hasDraft: draft != null,
 			isPublished: published.data !== undefined,
 			publishedData: published.data,
+			hasHistory: cms.storage.listVersions != null,
 			canPublish: canPublish(session),
 			review: getReviewSummary(draft?.review),
 			referenceOptions: await loadReferenceOptions(cms, singleton.storedFields, published.revision),
@@ -422,6 +424,7 @@ export async function loadMediaEntry(
 				hasDraft: draft != null,
 				isPublished: published.data !== undefined,
 				publishedData: published.data,
+				hasHistory: cms.storage.listVersions != null,
 				canPublish: canPublish(session),
 				review: getReviewSummary(draft?.review),
 				referenceOptions: {},

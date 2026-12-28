@@ -11,6 +11,7 @@ import {
 	type Ref,
 	RefNotFoundError,
 	type Revision,
+	RevisionNotFoundError,
 } from "../types.ts";
 
 export interface GitHubStorage extends ContentStorage {
@@ -41,6 +42,18 @@ interface GitTreeResponse {
 interface GitRefResponse {
 	object: { sha: string };
 }
+
+interface GitCommitsResponse extends Array<{
+	sha: string;
+	commit: {
+		author: { name: string; email: string };
+		/** When the commit was applied, e.g. when a pull request was merged. */
+		committer: { date: string };
+	};
+}> {}
+
+/** How many versions are loaded at once. */
+const versionsPerPage = 20;
 
 interface GitShaResponse {
 	sha: string;
@@ -134,7 +147,9 @@ export function createGitHubStorage(params: {
 
 	function getTree(revision: Revision): Promise<Tree> {
 		if (!shaPattern.test(revision)) {
-			return Promise.reject(new Error(`Revision "${revision}" does not exist.`));
+			return Promise.reject(
+				new RevisionNotFoundError({ message: `Revision "${revision}" does not exist.`, revision }),
+			);
 		}
 
 		return trees.get(revision, async () => {
@@ -143,7 +158,10 @@ export function createGitHubStorage(params: {
 			});
 
 			if (response == null) {
-				throw new Error(`Revision "${revision}" does not exist.`);
+				throw new RevisionNotFoundError({
+					message: `Revision "${revision}" does not exist.`,
+					revision,
+				});
 			}
 
 			/** Only happens for trees with more than 100,000 entries, or 7 mb - far beyond a website's content. */
@@ -479,6 +497,26 @@ export function createGitHubStorage(params: {
 		},
 
 		getMergeBase,
+
+		async listVersions({ revision, path, page }) {
+			const query = new URLSearchParams({
+				sha: revision,
+				path: `${path}/index.json`,
+				per_page: String(versionsPerPage),
+				page: String(page),
+			});
+			const commits =
+				(await client.request<GitCommitsResponse>({ path: `/commits?${String(query)}` })) ?? [];
+
+			return {
+				versions: commits.map(({ sha, commit }) => {
+					const { name, email } = commit.author;
+
+					return { revision: sha, author: { name, email }, at: commit.committer.date };
+				}),
+				hasMore: commits.length === versionsPerPage,
+			};
+		},
 
 		async diff(from, to) {
 			const [before, after] = await Promise.all([getTree(from), getTree(to)]);

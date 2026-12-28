@@ -302,6 +302,25 @@ export function createFakeGitHub(params: {
 			return json({ sha: createTree(tree) }, 201);
 		}
 
+		/** Follows first parents only, and has fixed dates. */
+		if (path === "/commits" && method === "GET") {
+			const { sha: start, path: file, per_page: size, page } = Object.fromEntries(url.searchParams);
+			const getBlob = (sha: string | undefined): string | undefined =>
+				sha != null ? trees.get(commits.get(sha)!.tree)!.get(file!) : undefined;
+			const found: Array<object> = [];
+
+			for (let sha: string | undefined = start; sha != null; sha = commits.get(sha)!.parents[0]) {
+				const { author = { name: "Someone", email: "someone@example.org" }, parents } =
+					commits.get(sha)!;
+
+				if (getBlob(sha) !== getBlob(parents[0])) {
+					found.push({ sha, commit: { author, committer: { date: "2026-01-01T10:00:00Z" } } });
+				}
+			}
+
+			return json(found.slice((Number(page) - 1) * Number(size), Number(page) * Number(size)));
+		}
+
 		if (path === "/git/commits" && method === "POST") {
 			return json({ sha: createCommit(body as unknown as Commit) }, 201);
 		}

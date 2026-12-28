@@ -35,6 +35,35 @@ function count(requests: Array<string>, prefix: string): number {
 }
 
 describe("github storage", () => {
+	test("lists the versions of an entry, in pages", async () => {
+		const { github, storage } = setup();
+		const path = "content/news/a";
+		const first = github.ref("main")!;
+		const file = `${path}/index.json`;
+		const revisions = Array.from({ length: 20 }, (_, index) =>
+			github.push("main", { [file]: JSON.stringify({ title: String(index) }) }),
+		);
+		/** Neither other entries, nor other files. */
+		const revision = github.push("main", { "content/news/b/index.json": "{}", [`${path}/x`]: "" });
+
+		const latest = await storage.listVersions!({ revision, path, page: 1 });
+		const earlier = await storage.listVersions!({ revision, path, page: 2 });
+
+		expect(latest.hasMore).toBe(true);
+		expect(latest.versions.map((version) => version.revision)).toEqual(revisions.toReversed());
+		expect(earlier).toEqual({
+			hasMore: false,
+			versions: [
+				{
+					revision: first,
+					author: { name: "Someone", email: "someone@example.org" },
+					at: "2026-01-01T10:00:00Z",
+				},
+			],
+		});
+		expect(await storage.read(first, path)).toEqual({ title: "A" });
+	});
+
 	test("resolves refs, and reuses them for the ttl", async () => {
 		let now = 0;
 		const { github, storage } = setup({ now: () => now });

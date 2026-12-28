@@ -45,6 +45,8 @@ export {
 	type Ref,
 	RefNotFoundError,
 	type Revision,
+	RevisionNotFoundError,
+	type Version,
 } from "./storage/types.ts";
 export type { ContentWebhook } from "./webhooks/types.ts";
 export type { EntryTarget } from "./target.ts";
