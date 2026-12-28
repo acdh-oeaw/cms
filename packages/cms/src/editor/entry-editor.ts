@@ -1,6 +1,7 @@
 import { type Change, getChanges } from "../schema/changes.ts";
 import type { AnyCollection, AnySingleton, Config } from "../schema/config.ts";
 import { mergeChanges } from "../schema/merge.ts";
+import { getPreviewUrl } from "../schema/preview.ts";
 import { getLocaleVersion } from "../schema/publish-locale.ts";
 import { collectReferences } from "../schema/references.ts";
 import { getRestoredData } from "../schema/restore.ts";
@@ -414,10 +415,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 					? `${listUrl}?locale=${encodeURIComponent(locale)}`
 					: listUrl,
 			siteUrl: hasSitePage ? siteUrl : undefined,
-			previewUrl:
-				siteUrl != null && hasDraft
-					? `${siteUrl}${siteUrl.includes("?") ? "&" : "?"}preview`
-					: undefined,
+			previewUrl: siteUrl != null && hasDraft ? getPreviewUrl(config, siteUrl) : undefined,
 		};
 	});
 

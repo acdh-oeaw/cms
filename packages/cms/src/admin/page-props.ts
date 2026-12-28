@@ -35,6 +35,8 @@ export interface DashboardProps {
 		/** Set when a review was requested. */
 		review?: ReviewSummary;
 	}>;
+	/** The home page of the site, with drafts. */
+	previewUrl: string;
 }
 
 export interface CollectionProps {

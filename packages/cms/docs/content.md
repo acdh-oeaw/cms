@@ -69,6 +69,8 @@ export const config = defineConfig({
   e.g. to reserve some.
 - `preview` returns the public URL of an entry. Without it, the admin UI has no links to the site, and
   `getContentPaths()`, e.g. for sitemaps, leaves the entries out.
+- `previewPath`, next to `collections`, is where a site with prerendered pages has its previews, see
+  [Astro](astro.md#prerendering).
 
 ### Fields
 

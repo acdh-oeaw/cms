@@ -57,7 +57,74 @@ For a site in several languages, read from `Astro.locals.content.withLocale(loca
 ## Previews
 
 Add `?preview` to the URL of a page to render it with all drafts, for signed-in users. This needs nothing else, as long as
-the page reads content with `Astro.locals.content`.
+the page reads content with `Astro.locals.content`. Prerendered pages cannot do this, see below.
+
+## Prerendering
+
+Public pages can be prerendered, while the admin UI, its API, and files below `/media` are still rendered by the server.
+`getStaticPaths()` has no access to `Astro.locals`, so it needs a reader of its own:
+
+```astro
+---
+// src/pages/news/[id].astro
+import { cms } from "../../cms/server.ts";
+import News from "../../components/news.astro";
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+	const news = await cms.createReader().list("news");
+
+	return news.map((entry) => ({ params: { id: entry.id } }));
+}
+
+const entry = await Astro.locals.content.entry("news", Astro.params.id);
+---
+
+{entry != null && <News entry={entry} />}
+```
+
+**Previews** need pages which are rendered on demand. Set where they are in the config, and the admin UI links to
+`/preview/news/hello?preview` instead of `/news/hello?preview`:
+
+```ts
+// src/cms/config.ts
+export const config = defineConfig({
+	previewPath: "/preview",
+	// ...
+});
+```
+
+Then add a page below this path for each prerendered one, with the same components:
+
+```astro
+---
+// src/pages/preview/news/[id].astro
+import News from "../../../components/news.astro";
+
+export const prerender = false;
+
+const entry = await Astro.locals.content.entry("news", Astro.params.id!);
+
+if (entry == null) {
+	return new Response(null, { status: 404 });
+}
+---
+
+<News entry={entry} />
+```
+
+Pages below `previewPath` always show drafts, and need a session, also without `?preview`. `Astro.locals.preview.exitUrl` is
+the URL of the public page. Links in the content lead to public pages, i.e. out of the preview.
+
+**Publishing has to trigger a build.** Until it is done, the site shows the previous version, although the admin UI says
+"Published". Two ways to do this:
+
+- Build on every push to the main branch of the content repository. This includes changes which are not made in the admin UI.
+- Call a deploy hook in [`onEvent`](layers.md#notifications), for the events `published`, and `deleted`.
+
+The build reads what is published from the storage, so it needs the same environment variables as the server for it. Pass
+`auth` to `createCms()` as a function, so that the build does not need its secrets too.
 
 ## Caching
 
@@ -140,7 +207,7 @@ The admin UI is in English. To keep the strings of other languages out of the cl
 ## Look out for
 
 - `site` in `astro.config.ts` is not used by the CMS, set `baseUrl` in `createCms()`.
-- Pages which read content must not be prerendered: do not add `export const prerender = true`.
+- Prerendered pages only change with a build, and need pages of their own for previews, see [prerendering](#prerendering).
 - Calling `Astro.cache.set({ maxAge })` after `Astro.cache.set(false)`, e.g. in a component, enables caching again.
 - If the root of the site has a dynamic route, e.g. `/[id]`, add a `500.astro`, and reserve the ID `500`: the dynamic
   route would otherwise be rendered for errors.

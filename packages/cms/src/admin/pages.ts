@@ -6,6 +6,7 @@ import { canPublish } from "../auth/types.ts";
 import type { Cms } from "../cms.ts";
 import { type MediaEntryData, mediaCollectionName } from "../media/collection.ts";
 import { EntryIdSchema } from "../schema/index.ts";
+import { getPreviewUrl } from "../schema/preview.ts";
 import { isTranslatable } from "../schema/translations.ts";
 import type { Brand } from "./options.ts";
 import { getEntryUrl } from "./urls.ts";
@@ -169,6 +170,7 @@ export async function loadDashboard(
 			collections,
 			singletons,
 			drafts,
+			previewUrl: getPreviewUrl(cms.config, "/"),
 		},
 	};
 }
