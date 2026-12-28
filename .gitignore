@@ -18,6 +18,8 @@ dist/
 
 # test
 coverage/
+playwright-report/
+test-results/
 *.lcov
 
 # misc

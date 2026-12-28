@@ -5,7 +5,8 @@
 	"license": "MIT",
 	"workspaces": [
 		"packages/*",
-		"apps/*"
+		"apps/*",
+		"e2e"
 	],
 	"type": "module",
 	"scripts": {
@@ -24,6 +25,7 @@
 		"lint:check": "bun lint",
 		"lint:fix": "bun lint --fix",
 		"test": "bun test",
+		"test:browser": "bun run build && bun run --filter \"@acdh-oeaw/cms-e2e\" test:browser",
 		"types:check": "bun run --filter \"*\" types:check",
 		"validate": "bun run --sequential format:check lint:check build types:check test build:examples"
 	},
