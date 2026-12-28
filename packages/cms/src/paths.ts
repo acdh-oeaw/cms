@@ -57,8 +57,8 @@ export async function getContentPaths<TConfig extends Config>(
 }
 
 /**
- * Like `getContentPaths()`, but keeps the translations of a page together, e.g. for `hreflang` links in a sitemap: one
- * item per entry, with its paths by locale.
+ * Like `getContentPaths()`, but keeps the translations of a page together: one item per entry, with its paths by locale.
+ * E.g. for `hreflang` links in a sitemap, if the pages themselves have none.
  */
 export async function getContentAlternates<TConfig extends Config>(
 	config: TConfig,

@@ -18,6 +18,19 @@ test("a draft is only on the site once it is published", async ({ editor, publis
 	await expect(editor.getByRole("heading", { name: "After" })).toBeVisible();
 });
 
+test("the sitemap has what is published, in the languages it is translated to", async ({
+	publishNews,
+	request,
+}) => {
+	const { siteUrl } = await publishNews(createNews({ title: "Only in English" }));
+
+	await expect.poll(async () => (await request.get("/sitemap.xml")).text()).toContain(siteUrl);
+
+	const sitemap = await (await request.get("/sitemap.xml")).text();
+	expect(sitemap).not.toContain(siteUrl.replace("/en/", "/de/"));
+	expect(sitemap).toContain("/de/news<");
+});
+
 test("contributors save drafts, but cannot publish", async ({ contributor, publishNews }) => {
 	await openEntry(contributor, await publishNews(createNews({ title: "Before" })));
 	await getTitle(contributor).fill("After");
