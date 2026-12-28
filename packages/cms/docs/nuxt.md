@@ -1,6 +1,6 @@
 # Nuxt
 
-Needs Nuxt 4. The module adds the API, previews, and a cache for pages. It does not add the pages of the admin UI yet: copy
+Needs Nuxt 4. The module adds the API, previews, and a cache for pages. It does not add the pages of the admin UI: copy
 them from [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt), see [admin UI](#admin-ui).
 
 ## Setup

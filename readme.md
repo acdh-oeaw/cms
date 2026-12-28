@@ -10,7 +10,7 @@ Monorepo for the `@acdh-oeaw/cms` package, and example apps.
   and search with [Pagefind](https://pagefind.app)
 - `apps/example-next` – the same site with Next.js
 - `apps/example-nuxt` – the same site with Nuxt. It adds the pages of the admin UI itself, in `app/admin`, and
-  `server/admin`, because the module does not include them yet. The site uses components of [UI SDK](https://ui-sdk.dev)
+  `server/admin`, because the module does not include them. The site uses components of [UI SDK](https://ui-sdk.dev)
 - `e2e` – tests of the admin UI in a browser
 
 See [the package readme](packages/cms/readme.md) for how to use the library. Its documentation, in `packages/cms/docs` and `packages/cms/agents.md`, is published with

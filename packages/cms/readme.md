@@ -5,7 +5,7 @@ Where content and files are stored, and how editors sign in, are interchangeable
 repository, or with a storage adapter of your own.
 
 It comes with adapters for [Astro](https://astro.build), [Next.js](https://nextjs.org), and [Nuxt](https://nuxt.com), the
-last of which does not include the pages of the admin UI yet. [Other frameworks](docs/custom-ui.md#other-frameworks) can be
+last of which does not include the pages of the admin UI. [Other frameworks](docs/custom-ui.md#other-frameworks) can be
 connected too.
 
 Public pages can be rendered on demand, or prerendered at build time, see [Astro](docs/astro.md#rendering), and
