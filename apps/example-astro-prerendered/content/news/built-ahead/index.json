@@ -1,0 +1,18 @@
+{
+	"title": "Built ahead",
+	"publicationDate": "2026-12-02",
+	"content": {
+		"type": "doc",
+		"content": [
+			{
+				"type": "paragraph",
+				"content": [
+					{
+						"type": "text",
+						"text": "Publishing starts a new build, and the search index is part of it."
+					}
+				]
+			}
+		]
+	}
+}

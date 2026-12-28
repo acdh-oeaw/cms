@@ -1,0 +1,26 @@
+---
+import CmsImage from "@acdh-oeaw/cms/astro/components/cms-image.astro";
+import RichText from "@acdh-oeaw/cms/astro/components/rich-text.astro";
+import type { InferEntry } from "@acdh-oeaw/cms/schema";
+
+import type { config } from "../cms/config.ts";
+import Layout from "../layouts/layout.astro";
+
+/** Used by the prerendered page, and by its preview. */
+
+interface Props {
+	data: InferEntry<(typeof config)["collections"]["news"]>;
+}
+
+const { data } = Astro.props;
+const content = await Astro.locals.content.resolveLinks(data.content);
+---
+
+<Layout title={data.title}>
+	<article data-pagefind-body>
+		<h1>{data.title}</h1>
+		<p>{data.publicationDate}</p>
+		{data.image != null && <CmsImage id={data.image} sizes="45rem" loading="eager" />}
+		<RichText value={content} />
+	</article>
+</Layout>

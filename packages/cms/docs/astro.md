@@ -6,8 +6,8 @@
 bun add @acdh-oeaw/cms @astrojs/react react react-dom sharp valibot
 ```
 
-`sharp` is only needed to resize images in the site itself, i.e. not with imgproxy. The site needs `output: "server"`,
-and an adapter whose limit for request bodies admits uploads, 20 MB by default.
+`sharp` is only needed to resize images in the site itself, i.e. not with imgproxy. The site needs an
+adapter whose limit for request bodies admits uploads, 20 MB by default.
 
 ```ts
 // astro.config.ts
@@ -61,7 +61,7 @@ the page reads content with `Astro.locals.content`. Prerendered pages cannot do 
 
 ## Prerendering
 
-Public pages can be prerendered, while the admin UI, its API, and files below `/media` are still rendered by the server.
+With `output: "static"`, or `prerender = true` in a page, public pages can be prerendered, while the admin UI, its API, and files below `/media` are still rendered by the server.
 `getStaticPaths()` has no access to `Astro.locals`, so it needs a reader of its own:
 
 ```astro
@@ -122,6 +122,10 @@ the URL of the public page. Links in the content lead to public pages, i.e. out 
 
 - Build on every push to the main branch of the content repository. This includes changes which are not made in the admin UI.
 - Call a deploy hook in [`onEvent`](layers.md#notifications), for the events `published`, and `deleted`.
+
+See [the prerendered example](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro-prerendered), which also has a
+search with [Pagefind](https://pagefind.app): it indexes the built pages, and searches in the browser, so `search` can be left
+out of `createCms()`.
 
 The build reads what is published from the storage, so it needs the same environment variables as the server for it. Pass
 `auth` to `createCms()` as a function, so that the build does not need its secrets too.

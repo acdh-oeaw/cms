@@ -6,6 +6,8 @@ Monorepo for the `@acdh-oeaw/cms` package, and example apps.
 
 - `packages/cms` – the `@acdh-oeaw/cms` library
 - `apps/example-astro` – example Astro site consuming the built library (`packages/cms/dist`) via `workspace:*`
+- `apps/example-astro-prerendered` – a smaller Astro site, whose public pages are built ahead of time, with previews, a deploy hook,
+  and search with [Pagefind](https://pagefind.app)
 - `apps/example-next` – the same site with Next.js
 - `apps/example-nuxt` – the same site with Nuxt, for which the package has no adapter: it connects the CMS itself, in
   `server/cms`, and `app/admin`. The site uses components of [UI SDK](https://ui-sdk.dev)
@@ -30,6 +32,7 @@ bun install
 
 ```sh
 bun run dev           # build packages/cms, then run the Astro example at http://localhost:4321
+bun run dev:astro-prerendered # the same with the prerendered Astro example
 bun run dev:next      # the same with the Next.js example, at http://localhost:3000
 bun run dev:nuxt      # the same with the Nuxt example, at http://localhost:3000
 bun run build         # build packages/cms to dist (JS, d.ts, Astro components, and CSS)
@@ -45,11 +48,16 @@ bun run test:browser  # tests of the admin UI in a browser, not part of validate
 The example apps need no setup: they sign in a local user, and read and write their `content` directory. To try the other
 adapters, see `.env.example` in each of them. They use the built library, so run `build` again after changing it.
 
-The browser tests build and run the Next.js example with a simulated GitHub, for storage, the push webhook, and sign-in as an
+The browser tests build and run the Next.js example, and the prerendered Astro example, with a simulated GitHub, for storage, the push webhook, and sign-in as an
 editor, or a contributor. So they need no setup, except for a browser, and do not change any content. Install the browser once, with
-`bunx playwright install chromium` in `e2e`. Name tests `*.browser.ts`. They use the ports 3457 and 3458.
+`bunx playwright install chromium` in `e2e`. Name tests `*.browser.ts`. They use the ports 3457 to 3460.
 
 The [validate workflow](.github/workflows/validate.yaml) runs `bun run validate`, and the browser tests, on every pull request.
+
+### Examples
+
+Show new features in at least one of the example apps, so that there is working code to copy, and to test in a browser. Link to it
+from the documentation of the feature.
 
 ### Errors
 

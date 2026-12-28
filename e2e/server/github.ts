@@ -6,17 +6,38 @@ import { appUrl, githubUrl, users, webhookSecret } from "./env.ts";
 
 /**
  * Stands in for github: its api, on top of the fake used by the unit tests, and its sign-in. Everything is in memory, and
- * starts with the content of the example app, which is never changed.
+ * starts with the content of the example apps, which is never changed.
  */
 
-const root = path.join(import.meta.dir, "../../apps/example-next");
-const files: Record<string, string> = {};
+async function createRepository(app: string) {
+	const root = path.join(import.meta.dir, "../../apps", app);
+	const files: Record<string, string> = {};
 
-for await (const file of new Bun.Glob("content/**/index.json").scan(root)) {
-	files[file] = await Bun.file(path.join(root, file)).text();
+	for await (const file of new Bun.Glob("content/**/index.json").scan(root)) {
+		files[file] = await Bun.file(path.join(root, file)).text();
+	}
+
+	return createFakeGitHub({ files });
 }
 
-const github = createFakeGitHub({ files });
+const github = await createRepository("example-next");
+const prerendered = await createRepository("example-astro-prerendered");
+
+/** Each fake has a single repository, which is always called `owner/repo`. */
+function handleApi(url: URL, request: Request, body: string): Promise<Response> {
+	const isPrerendered =
+		url.pathname.startsWith("/repos/owner/prerendered/") ||
+		(url.pathname === "/graphql" &&
+			(JSON.parse(body) as { variables: { repo: string } }).variables.repo === "prerendered");
+	const target = new URL(url);
+	target.pathname = url.pathname.replace("/repos/owner/prerendered/", "/repos/owner/repo/");
+
+	return (isPrerendered ? prerendered : github).fetch(target, {
+		method: request.method,
+		headers: request.headers,
+		body: body || undefined,
+	});
+}
 
 /** Commits versions of an entry, one after another, and announces them to the app like github does. */
 async function push(request: Request): Promise<Response> {
@@ -91,11 +112,7 @@ Bun.serve({
 			}
 
 			default: {
-				return github.fetch(url, {
-					method: request.method,
-					headers: request.headers,
-					body: (await request.text()) || undefined,
-				});
+				return handleApi(url, request, await request.text());
 			}
 		}
 	},

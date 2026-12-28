@@ -1,0 +1,21 @@
+---
+import type { InferEntry } from "@acdh-oeaw/cms/schema";
+
+import type { config } from "../cms/config.ts";
+import Layout from "../layouts/layout.astro";
+
+/** Used by the prerendered page, and by its preview. */
+
+interface Props {
+	home: InferEntry<(typeof config)["singletons"]["home"]>;
+}
+
+const { home } = Astro.props;
+---
+
+<Layout title={home.title}>
+	<div data-pagefind-body>
+		<h1>{home.title}</h1>
+		<p>{home.lead}</p>
+	</div>
+</Layout>

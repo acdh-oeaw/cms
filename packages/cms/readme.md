@@ -15,7 +15,8 @@ It comes with adapters for [Astro](https://astro.build) and [Next.js](https://ne
 - [An admin UI of your own](docs/custom-ui.md): with other components
 - [Layers](docs/layers.md): storage, assets, auth, images, search, and webhooks
 
-There are complete example sites for [Astro](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro) and
+There are complete example sites for [Astro](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro),
+[Astro with prerendered pages](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro-prerendered), and
 [Next.js](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next).
 
 ### For coding agents

@@ -1,0 +1,13 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"lib": ["DOM", "DOM.Iterable", "ESNext"],
+		"jsx": "preserve",
+		"composite": false,
+		"isolatedDeclarations": false,
+		"exactOptionalPropertyTypes": false
+	},
+	"contentMappers": [{ "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }],
+	"include": [".astro/types.d.ts", "**/*"],
+	"exclude": ["dist"]
+}

@@ -1,11 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { appEnv, appUrl, githubUrl } from "./server/env.ts";
+import { appEnv, appUrl, githubUrl, prerenderedDeployUrl } from "./server/env.ts";
 
 const isCi = process.env.CI != null;
 
 /**
- * Runs the example app for next.js, as built for production, with a simulated github. Tests are not named `*.test.ts`, which
+ * Runs the example app for next.js, and the prerendered one, as built for production, with a simulated github. Tests are not named `*.test.ts`, which
  * `bun test` would run too.
  */
 export default defineConfig({
@@ -32,6 +32,11 @@ export default defineConfig({
 			cwd: "../apps/example-next",
 			env: appEnv,
 			url: `${appUrl}/admin/login`,
+			timeout: 5 * 60 * 1000,
+		},
+		{
+			command: "bun ./server/prerendered.ts",
+			url: prerenderedDeployUrl,
 			timeout: 5 * 60 * 1000,
 		},
 	],

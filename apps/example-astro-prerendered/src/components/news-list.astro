@@ -1,0 +1,27 @@
+---
+import type { InferEntry } from "@acdh-oeaw/cms/schema";
+
+import type { config } from "../cms/config.ts";
+import Layout from "../layouts/layout.astro";
+
+/** Used by the prerendered page, and by its preview. */
+
+interface Props {
+	news: ReadonlyArray<{ id: string; data: InferEntry<(typeof config)["collections"]["news"]> }>;
+}
+
+const { news } = Astro.props;
+/** Stays in the preview, whose pages have the same paths below another one. */
+const root = Astro.locals.preview != null ? "/preview/news" : "/news";
+---
+
+<Layout title="News">
+	<h1>News</h1>
+	<ul>
+		{news.map((entry) => (
+			<li>
+				<a href={`${root}/${entry.id}`}>{entry.data.title}</a> ({entry.data.publicationDate})
+			</li>
+		))}
+	</ul>
+</Layout>

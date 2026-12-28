@@ -1,0 +1,13 @@
+---
+import NewsEntry from "../../../components/news-entry.astro";
+
+export const prerender = false;
+
+const entry = await Astro.locals.content.entry("news", Astro.params.id!);
+
+if (entry == null) {
+	return new Response(null, { status: 404 });
+}
+---
+
+<NewsEntry data={entry.data} />
