@@ -1,10 +1,10 @@
-import type { Change } from "../schema/changes.ts";
-import type { Locales } from "../schema/config.ts";
-import type { IssueReason } from "../schema/messages.ts";
-import type { EntryEditorError, EntryEditorResult } from "../editor/entry-editor.ts";
-import type { MediaUploadError } from "../editor/media-uploads.ts";
+import type { Change } from "../../schema/changes.ts";
+import type { Locales } from "../../schema/config.ts";
+import type { IssueReason } from "../../schema/messages.ts";
+import type { EntryEditorError, EntryEditorResult } from "../../editor/entry-editor.ts";
+import type { MediaUploadError } from "../../editor/media-uploads.ts";
 import type { NavigationItem, NavigationSection } from "./options.ts";
-import type { PageTitle, ReviewSummary, SignInError } from "./page-props.ts";
+import type { PageTitle, ReviewSummary, SignInError } from "../page-props.ts";
 
 /** The admin ui is in English. Everything it is built on returns codes, which are described here. */
 

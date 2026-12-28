@@ -2,7 +2,7 @@ import { FileText, ImageIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 
-import { getContentTypeLabel, isImage } from "../../media/content-types.ts";
+import { getContentTypeLabel, isImage } from "../../shared/content-types.ts";
 import { tv } from "./ui/class-names.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { MediaUploader } from "./media-uploader.tsx";

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { getNestedIssues, groupIssues, moveItem, setIn } from "../src/editor/form.ts";
-import { slugify } from "../src/slug.ts";
+import { slugify } from "../src/shared/slug.ts";
 
 test("slugify", () => {
 	expect(slugify("  Jürgen's Call for Contributions — 2026!  ")).toBe(

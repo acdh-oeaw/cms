@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { type EntryFilter, addEntryFilter, parseEntryFilter } from "../entry-filter.ts";
+import { type EntryFilter, addEntryFilter, parseEntryFilter } from "../shared/entry-filter.ts";
 
 function subscribe(): () => void {
 	return () => {

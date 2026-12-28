@@ -4,7 +4,7 @@ import { createApiHandler } from "../src/api.ts";
 import { createCms } from "../src/cms.ts";
 import { createEntryHistoryStore } from "../src/editor/entry-history.ts";
 import { createGitHubClient, createStaticTokenProvider } from "../src/github/client.ts";
-import { createMediaCollection } from "../src/media/collection.ts";
+import { createMediaCollection } from "../src/shared/media-collection.ts";
 import { collection, defineConfig, fields, readOnly } from "../src/schema/index.ts";
 import { getRestoredData } from "../src/schema/restore.ts";
 import { createGitHubStorage } from "../src/storage/github/storage.ts";

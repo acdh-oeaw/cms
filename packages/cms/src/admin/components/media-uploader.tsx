@@ -5,7 +5,7 @@ import { I18nProvider } from "react-aria-components/I18nProvider";
 import type { Option } from "../../editor/options.ts";
 import { fileTypes, imageTypes } from "../../editor/media-uploads.ts";
 import { useMediaUploads } from "../../react/use-media-uploads.ts";
-import { getErrorMessage } from "../messages.ts";
+import { getErrorMessage } from "../shared/messages.ts";
 import { DropZone } from "./ui/drop-zone.tsx";
 import { FileTrigger } from "./ui/file-trigger.tsx";
 import { Loader } from "./ui/loader.tsx";

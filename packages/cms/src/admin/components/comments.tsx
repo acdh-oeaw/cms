@@ -10,7 +10,7 @@ import {
 } from "../../schema/comment-fields.ts";
 import type { AnyCollection, AnySingleton, Locales } from "../../schema/config.ts";
 import type { CommentSummary } from "../../summaries.ts";
-import { formatDateTime, getErrorMessage } from "../messages.ts";
+import { formatDateTime, getErrorMessage } from "../shared/messages.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";

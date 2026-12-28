@@ -47,7 +47,7 @@ export type MediaFields = typeof mediaFields;
 
 export type MediaEntryData = InferEntry<Collection<MediaFields>>;
 
-export { mediaCollectionName } from "./collection-name.ts";
+export { mediaCollectionName } from "./media-collection-name.ts";
 
 /** The url of the file as uploaded, served by `/media/[id]/[file]`. */
 export function getMediaUrl(id: string, data: Pick<MediaEntryData, "key">): string {

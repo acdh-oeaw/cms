@@ -8,7 +8,7 @@ import type { Session } from "../src/auth/sessions.ts";
 import type { Actor, Authorizer } from "../src/auth/types.ts";
 import { createCms } from "../src/cms.ts";
 import { createGitHubClient, createStaticTokenProvider } from "../src/github/client.ts";
-import { createMediaCollection } from "../src/media/collection.ts";
+import { createMediaCollection } from "../src/shared/media-collection.ts";
 import type { RequestContext } from "../src/request.ts";
 import { block, collection, defineConfig, fields, readOnly } from "../src/schema/index.ts";
 import { createGitHubStorage } from "../src/storage/github/storage.ts";

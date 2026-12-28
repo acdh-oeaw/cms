@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { createCms } from "../src/cms.ts";
 import type { CmsEvent, EventHandler } from "../src/events.ts";
-import { createMediaCollection } from "../src/media/collection.ts";
+import { createMediaCollection } from "../src/shared/media-collection.ts";
 import { collection, defineConfig, fields, singleton } from "../src/schema/index.ts";
 import { createTestLogger } from "./helpers.ts";
 import { createMemoryStorage } from "./memory-storage.ts";

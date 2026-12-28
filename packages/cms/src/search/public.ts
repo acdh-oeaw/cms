@@ -1,5 +1,5 @@
 export type { SearchOptions } from "./index.ts";
-export { extractText } from "./text.ts";
+export { extractText } from "../shared/text.ts";
 export type {
 	SearchBackend,
 	SearchDocument,

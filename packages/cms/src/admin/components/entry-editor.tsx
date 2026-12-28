@@ -68,9 +68,9 @@ import {
 	getIssueMessage,
 	getResultMessage,
 	getReviewDescription,
-} from "../messages.ts";
-import { maxReviewNoteLength } from "../../review-note.ts";
-import { mediaCollectionName } from "../../media/collection.ts";
+} from "../shared/messages.ts";
+import { maxReviewNoteLength } from "../../shared/review-note.ts";
+import { mediaCollectionName } from "../../shared/media-collection.ts";
 import { hasTranslations } from "../../schema/fields.ts";
 import { isTranslatable } from "../../schema/translations.ts";
 

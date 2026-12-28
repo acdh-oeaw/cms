@@ -3,8 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { createSealedCodec } from "../../src/auth/sealed.ts";
 import { createDrafts } from "../../src/drafts.ts";
 import { createRepositoryAssetStorage } from "../../src/media/repository.ts";
-import { getUploadContentType } from "../../src/media/content-types.ts";
-import { createMediaCollection } from "../../src/media/collection.ts";
+import { getUploadContentType } from "../../src/shared/content-types.ts";
+import { createMediaCollection } from "../../src/shared/media-collection.ts";
 import {
 	MediaInUseError,
 	MediaUploadError,

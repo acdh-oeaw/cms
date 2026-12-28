@@ -11,8 +11,8 @@ declare module "virtual:acdh-cms/server" {
 }
 
 declare module "virtual:acdh-cms/options" {
-	export const brand: import("../admin/options.ts").Brand;
-	export const navigation: ReadonlyArray<import("../admin/options.ts").NavigationLink>;
+	export const brand: import("../admin/shared/options.ts").Brand;
+	export const navigation: ReadonlyArray<import("../admin/shared/options.ts").NavigationLink>;
 }
 
 declare module "virtual:acdh-cms/head" {

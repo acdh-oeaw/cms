@@ -6,7 +6,7 @@ import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";
 import type { ArrayField, Field, Fields, ImageField, ReferenceField } from "../../schema/fields.ts";
 import type { RichTextField } from "../../schema/rich-text.ts";
-import { extractText } from "../../search/text.ts";
+import { extractText } from "../../shared/text.ts";
 
 /**
  * The first text of an item, e.g. its title - to tell items apart while they are collapsed. Without any text, the title

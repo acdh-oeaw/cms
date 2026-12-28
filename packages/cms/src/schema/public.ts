@@ -1,6 +1,6 @@
 /** Everything an app's config module needs. Safe to import in the browser, see the `config` option of the integration. */
 
-export { createMediaCollection } from "../media/collection.ts";
+export { createMediaCollection } from "../shared/media-collection.ts";
 export type { Field, Fields } from "./fields.ts";
 export * from "./index.ts";
 export { type NumberedBlock, numberBlocks } from "./number-blocks.ts";

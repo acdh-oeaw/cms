@@ -25,8 +25,8 @@ import {
 	SidebarSection,
 	SidebarTrigger,
 } from "./ui/sidebar.tsx";
-import { getNavigationLabel, navigationSections } from "../messages.ts";
-import type { Brand, Navigation, NavigationIcon } from "../options.ts";
+import { getNavigationLabel, navigationSections } from "../shared/messages.ts";
+import type { Brand, Navigation, NavigationIcon } from "../shared/options.ts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.tsx";
 
 const icons = {

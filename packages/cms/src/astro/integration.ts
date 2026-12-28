@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import type { AstroIntegration } from "astro";
 
-import type { Brand, NavigationLink } from "../admin/options.ts";
+import type { Brand, NavigationLink } from "../admin/shared/options.ts";
 
 export interface CmsIntegrationOptions {
 	/**
@@ -37,7 +37,7 @@ export interface CmsIntegrationOptions {
 	pages?: boolean;
 }
 
-export type { Brand, NavigationLink } from "../admin/options.ts";
+export type { Brand, NavigationLink } from "../admin/shared/options.ts";
 export { cacheKeyQueryParams } from "./cache-params.ts";
 
 const packageName = "@acdh-oeaw/cms";

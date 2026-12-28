@@ -5,10 +5,14 @@ import type { SealedCodec } from "../auth/sealed.ts";
 import { type Actor, canPublish, getAuthor } from "../auth/types.ts";
 import type { Drafts } from "../drafts.ts";
 import type { AssetStorage } from "./assets.ts";
-import type { MediaEntryData } from "./collection.ts";
-import { type MediaContentType, isMediaContentType, mediaContentTypes } from "./content-types.ts";
+import type { MediaEntryData } from "../shared/media-collection.ts";
+import {
+	type MediaContentType,
+	isMediaContentType,
+	mediaContentTypes,
+} from "../shared/content-types.ts";
 import type { Config } from "../schema/config.ts";
-import { slugify } from "../slug.ts";
+import { slugify } from "../shared/slug.ts";
 import { type ContentStorage, type Revision, resolvePublished } from "../storage/types.ts";
 import { type EntryUsage, findUsages } from "../usages.ts";
 import {

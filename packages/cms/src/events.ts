@@ -1,4 +1,4 @@
-import { getEntryUrl } from "./admin/urls.ts";
+import { getEntryUrl } from "./admin/shared/urls.ts";
 import { type Actor, getAuthor } from "./auth/types.ts";
 import type { Comment, Comments } from "./comments.ts";
 import type { Drafts } from "./drafts.ts";

@@ -1,6 +1,6 @@
 import type { Cms } from "../cms.ts";
-import { mediaCollectionName } from "../media/collection.ts";
-import type { Brand, Navigation, NavigationLink, NavigationSection } from "./options.ts";
+import { mediaCollectionName } from "../shared/media-collection.ts";
+import type { Brand, Navigation, NavigationLink, NavigationSection } from "./shared/options.ts";
 
 /** The navigation of the admin ui, which is serialisable. For the current item, see `getCurrentRoute()`. */
 export function getNavigation(

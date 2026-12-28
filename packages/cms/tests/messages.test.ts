@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
 
-import { getErrorMessage, getIssueMessage } from "../src/admin/messages.ts";
+import { getErrorMessage, getIssueMessage } from "../src/admin/shared/messages.ts";
 import { validate } from "../src/editor/form.ts";
 import { EntryIdSchema, multiSelect } from "../src/schema/fields.ts";
 

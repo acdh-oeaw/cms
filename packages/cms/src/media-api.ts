@@ -5,8 +5,8 @@ import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { LimiterFullError } from "./concurrency.ts";
 import { parseBody, toErrorResponse } from "./entry-api.ts";
-import { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
-import { isImage, isRasterImage } from "./media/content-types.ts";
+import { type MediaEntryData, mediaCollectionName } from "./shared/media-collection.ts";
+import { isImage, isRasterImage } from "./shared/content-types.ts";
 import type { MediaUploadError } from "./media/service.ts";
 import {
 	type ImageVariant,

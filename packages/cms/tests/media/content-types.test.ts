@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { getUploadContentType } from "../../src/media/content-types.ts";
+import { getUploadContentType } from "../../src/shared/content-types.ts";
 
 test("uses the extension of files whose type the browser does not know", () => {
 	expect(getUploadContentType({ name: "a.png", type: "image/png" })).toBe("image/png");

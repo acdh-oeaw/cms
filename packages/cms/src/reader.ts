@@ -2,7 +2,11 @@ import { TaggedError } from "better-result";
 import * as v from "valibot";
 
 import { cacheTags } from "./cache.ts";
-import { type MediaEntryData, getMediaUrl, mediaCollectionName } from "./media/collection.ts";
+import {
+	type MediaEntryData,
+	getMediaUrl,
+	mediaCollectionName,
+} from "./shared/media-collection.ts";
 import type {
 	AnyCollection,
 	AnySingleton,

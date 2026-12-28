@@ -10,7 +10,7 @@ import {
 	CardTitle,
 } from "../components/ui/card.tsx";
 import { Note } from "../components/ui/note.tsx";
-import { signInErrors } from "../messages.ts";
+import { signInErrors } from "../shared/messages.ts";
 import type { LoginProps } from "../page-props.ts";
 
 export function LoginView(props: LoginProps): ReactNode {
