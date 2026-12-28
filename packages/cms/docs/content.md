@@ -279,8 +279,10 @@ if (entry == null) {
 - Without a locale, entries are returned as stored, with all `translations`.
 - `CmsImage` needs a `locale` if the media collection is `translated`, or an `alt` text. Without a translation, the
   alternative text is empty.
-- `getContentPaths()` returns the paths in all languages. `getContentAlternates()` returns one object per entry, with its
-  paths by locale, for a sitemap with `hreflang`.
+- `getContentPaths()` returns the paths in all languages, e.g. for
+  [a sitemap](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next/src/app/sitemap.ts). If the pages have no
+  `hreflang` links, or headers, these can be in the sitemap instead: `getContentAlternates()` returns one object per entry,
+  with its paths by locale.
 - For search, add a document for each locale, with its `locale`, and an ID which includes it. Then search with the
   `locale` of the page.
 

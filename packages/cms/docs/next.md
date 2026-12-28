@@ -185,7 +185,8 @@ its `src/i18n`:
 - Do not import anything from `createNavigation()` in the config or the server module of the CMS, e.g. `getPathname()` for
   `preview`. The proxy and route handlers import these too, where Next.js does not allow `next/root-params`.
 - Set `alternateLinks: false`, and add `hreflang` links with the `locales` of an entry instead. next-intl does not know
-  which pages are translated.
+  which pages are translated. Its `x-default` also has no prefix, e.g. `/news`, so the proxy would have to redirect these
+  paths too, and not only `/`.
 
 ## Customising the admin UI
 

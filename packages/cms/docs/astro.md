@@ -124,8 +124,8 @@ the URL of the public page. Links in the content lead to public pages, i.e. out 
 - Call a deploy hook in [`onEvent`](layers.md#notifications), for the events `published`, and `deleted`.
 
 See [the prerendered example](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro-prerendered), which also has a
-search with [Pagefind](https://pagefind.app): it indexes the built pages, and searches in the browser, so `search` can be left
-out of `createCms()`.
+sitemap, and a search with [Pagefind](https://pagefind.app): it indexes the built pages, and searches in the browser, so
+`search` can be left out of `createCms()`.
 
 The build reads what is published from the storage, so it needs the same environment variables as the server for it. Pass
 `auth` to `createCms()` as a function, so that the build does not need its secrets too.
