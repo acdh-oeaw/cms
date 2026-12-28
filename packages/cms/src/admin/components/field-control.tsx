@@ -17,13 +17,14 @@ import {
 	useRef,
 } from "react";
 
+import { CollapseButton, CollapsibleContent, useCollapsedItems } from "./collapsible.tsx";
 import {
-	CollapseButton,
-	CollapsibleContent,
+	type Section,
+	createSection,
+	getSectionSummary,
 	getSummary,
 	hasLongFields,
-	useCollapsedItems,
-} from "./collapsible.tsx";
+} from "../../editor/items.ts";
 import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "../../editor/form.ts";
 import { getIssueMessage } from "../shared/messages.ts";
 import { FieldLabel } from "./field-label.tsx";
@@ -56,7 +57,7 @@ import { Text } from "./ui/text.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 import type { Locales } from "../../schema/config.ts";
 import { createDefaultValue } from "../../schema/fields.ts";
-import { createSectionId, renewSectionIds } from "../../schema/section-ids.ts";
+import { renewSectionIds } from "../../schema/section-ids.ts";
 import type {
 	ArrayField,
 	Block,
@@ -748,12 +749,6 @@ function ArrayControl(
 	);
 }
 
-interface BlockValue {
-	id?: string;
-	type: string;
-	data: unknown;
-}
-
 type AnyBlock = Block | TranslatedBlock;
 
 function toRecord(value: unknown): Record<string, unknown> {
@@ -767,18 +762,7 @@ function useBlockSummary(block: AnyBlock | undefined, data: unknown): string | u
 		return undefined;
 	}
 
-	const values = toRecord(data);
-	const translations = toRecord(values.translations);
-	/** In another language, rather than none. */
-	const translation = toRecord(
-		(context != null ? translations[context.locale] : undefined) ?? Object.values(translations)[0],
-	);
-
-	return getSummary(
-		{ ...block.translatedFields, ...block.fields },
-		{ ...values, ...translation },
-		referenceOptions,
-	);
+	return getSectionSummary(block, data, referenceOptions, context?.locale);
 }
 
 /** The translated fields of a block, in the locale which is edited. */
@@ -940,14 +924,14 @@ function ObjectItem(props: {
 }
 
 function BlockItem(props: {
-	item: BlockValue;
+	item: Section;
 	block: AnyBlock | undefined;
 	index: number;
 	label: string;
 	path: Path;
 	isCollapsed: boolean;
 	onToggle: () => void;
-	sortable: SortableItems<BlockValue>;
+	sortable: SortableItems<Section>;
 }): ReactNode {
 	const { item, block, index, path, sortable } = props;
 	const summary = useBlockSummary(block, item.data);
@@ -988,7 +972,7 @@ function BlocksControl(
 	props: FieldControlProps & { field: BlocksField; errors: Array<string> },
 ): ReactNode {
 	const { field, path, value, onChange, errors } = props;
-	const items = Array.isArray(value) ? (value as Array<BlockValue>) : [];
+	const items = Array.isArray(value) ? (value as Array<Section>) : [];
 	const blocks: Blocks = field.blocks;
 	const { translation } = use(FormContext);
 
@@ -1002,7 +986,7 @@ function BlocksControl(
 		items,
 		onChange,
 		getLabel,
-		copyItem: (item) => (renewSectionIds(field, [item]) as Array<BlockValue>)[0]!,
+		copyItem: (item) => (renewSectionIds(field, [item]) as Array<Section>)[0]!,
 	});
 	const collapsed = useCollapsedItems(sortable.keys);
 
@@ -1045,26 +1029,9 @@ function BlocksControl(
 							return { id: type, label: block.label };
 						})}
 						onAction={(type) => {
-							const block = blocks[String(type)]!;
+							const name = String(type);
 
-							sortable.add({
-								id: createSectionId(),
-								type: String(type),
-								data: {
-									...block.defaultValue(),
-									/** To the same languages as the entry, which would not be valid otherwise. */
-									...(block.translatedFields != null
-										? {
-												translations: Object.fromEntries(
-													(translation?.entryLocales ?? []).map((locale) => [
-														locale,
-														createDefaultValue(block.translatedFields),
-													]),
-												),
-											}
-										: {}),
-								},
-							});
+							sortable.add(createSection(name, blocks[name]!, translation?.entryLocales));
 						}}
 					>
 						{(item) => (

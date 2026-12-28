@@ -16,7 +16,7 @@ import {
 	parseEntryLink,
 } from "../../schema/rich-text.ts";
 import { changeLabels } from "../shared/messages.ts";
-import { getSummary } from "./collapsible.tsx";
+import { getSummary } from "../../editor/items.ts";
 import { FormContext } from "./field-control.tsx";
 import { Value } from "./original-value.tsx";
 import { Badge } from "./ui/badge.tsx";

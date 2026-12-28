@@ -56,6 +56,7 @@ test("covers the core, the schema, the pages, and the editor", () => {
 	expect(names).toContain(".");
 	expect(names).toContain("./schema");
 	expect(names).toContain("./admin/pages");
+	expect(names).toContain("./admin/entry-list");
 	expect(names).toContain("./admin/messages");
 	expect(names).toContain("./editor");
 });

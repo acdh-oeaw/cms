@@ -9,67 +9,26 @@ import { Card } from "../components/ui/card.tsx";
 import { SearchField, SearchInput } from "../components/ui/search-field.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "../components/ui/select.tsx";
 import { useEntryFilter } from "../components/use-entry-filter.ts";
-import {
-	type EntryFilterStatus,
-	addEntryFilter,
-	entryFilterStatuses,
-	filterEntries,
-	hasStatus,
-	isUntranslated,
-} from "../shared/entry-filter.ts";
-import type { CollectionProps, EntrySummary } from "../page-props.ts";
+import { entryFilterStatuses } from "../shared/entry-filter.ts";
+import { getEntryList } from "../shared/entry-list.ts";
+import { entryStatusLabels, getEntryCount, getMissingTranslations } from "../shared/messages.ts";
+import type { CollectionProps } from "../page-props.ts";
 
-const statusBadges = {
-	changed: { label: "Unpublished changes", intent: "warning" },
-	draft: { label: "Not published yet", intent: "secondary" },
-	published: undefined,
-} as const;
-
-const filterLabels: Readonly<Record<EntryFilterStatus, string>> = {
-	changed: "Unpublished changes",
-	draft: "Not published yet",
-	invalid: "Incomplete, or needs fixing",
-	untranslated: "Not translated",
-};
+const statusIntents = { changed: "warning", draft: "secondary" } as const;
 
 /** Keys of the select cannot be empty. */
 const allOption = "all";
 
-/** Names a few missing languages, and counts more. */
-function getMissingLabel(missing: ReadonlyArray<string>, count: number): string {
-	return missing.length <= 2
-		? `Not translated: ${missing.join(", ")}`
-		: `Translated to ${String(count - missing.length)} of ${String(count)}`;
-}
-
 /** Needs to be hydrated for the search, and the filter, which are hidden until then. */
 export function CollectionView(props: CollectionProps): ReactNode {
-	const { name, label, languages } = props;
+	const { label, languages } = props;
 
 	const { filter, setFilter, isHydrated } = useEntryFilter();
 	const searchRef = useRef<HTMLInputElement>(null);
 
-	const url = `/admin/collections/${name}`;
-	const language = languages.find((item) => item.isSelected);
-	/** Opens the editor in the same language. */
-	const search = language != null ? `?locale=${encodeURIComponent(language.id)}` : "";
-
-	const isMissing = (entry: EntrySummary): boolean =>
-		language != null && isUntranslated(entry, language.label);
-	/** What is left to translate goes last. */
-	const entries = props.entries.toSorted((a, b) => Number(isMissing(a)) - Number(isMissing(b)));
-	const translated = entries.filter((entry) => !isMissing(entry)).length;
-	const visible = filterEntries(entries, filter, language?.label);
-	const isFiltered = filter.query.trim() !== "" || filter.status != null;
-	const statuses = entryFilterStatuses
-		.map((status) => {
-			const { length } = entries.filter((entry) => hasStatus(entry, status, language?.label));
-
-			return { status, count: length };
-		})
-		/** Only what there is, and what is selected, e.g. in a shared url. */
-		.filter((item) => item.count > 0 || item.status === filter.status);
-	const count = `${String(entries.length)} ${entries.length === 1 ? "entry" : "entries"}`;
+	const list = getEntryList(props, filter);
+	const { items, language, statuses } = list;
+	const count = getEntryCount(list.total);
 
 	return (
 		<>
@@ -77,11 +36,11 @@ export function CollectionView(props: CollectionProps): ReactNode {
 				title={label}
 				description={
 					language != null
-						? `${String(translated)} of ${count} translated to ${language.label}`
+						? `${String(list.translated)} of ${count} translated to ${language.label}`
 						: count
 				}
 			>
-				<a href={`${url}/new${search}`} className={buttonStyles()}>
+				<a href={list.newEntryHref} className={buttonStyles()}>
 					<Plus aria-hidden="true" />
 					New entry
 				</a>
@@ -92,7 +51,7 @@ export function CollectionView(props: CollectionProps): ReactNode {
 						(item) => (
 							<a
 								key={item.id}
-								href={`${url}${addEntryFilter(item.id != null ? `?locale=${encodeURIComponent(item.id)}` : "", filter)}`}
+								href={list.getLanguageHref(item.id)}
 								aria-current={item.isSelected ? "page" : undefined}
 								className={buttonStyles({
 									intent: item.isSelected ? "secondary" : "plain",
@@ -105,7 +64,7 @@ export function CollectionView(props: CollectionProps): ReactNode {
 					)}
 				</nav>
 			)}
-			{entries.length > 0 && (
+			{list.total > 0 && (
 				/** The admin ui is in english, independent of the browser's language. */
 				<I18nProvider locale="en-GB">
 					<div
@@ -138,19 +97,19 @@ export function CollectionView(props: CollectionProps): ReactNode {
 									<SelectItem id={allOption}>All entries</SelectItem>
 									{statuses.map((item) => (
 										<SelectItem key={item.status} id={item.status}>
-											{`${filterLabels[item.status]} (${String(item.count)})`}
+											{`${entryStatusLabels[item.status]} (${String(item.count)})`}
 										</SelectItem>
 									))}
 								</SelectContent>
 							</Select>
 						)}
 						<p role="status" className="cms:text-sm/6 cms:text-muted-fg cms:sm:ms-auto">
-							{isFiltered && `${String(visible.length)} of ${count}`}
+							{list.isFiltered && `${String(items.length)} of ${count}`}
 						</p>
 					</div>
 				</I18nProvider>
 			)}
-			{entries.length > 0 && visible.length === 0 ? (
+			{list.total > 0 && items.length === 0 ? (
 				<div className="cms:flex cms:flex-col cms:items-center cms:gap-4 cms:rounded-lg cms:border cms:border-dashed cms:border-input cms:p-10 cms:text-center cms:text-sm cms:text-muted-fg">
 					No entries match.
 					<Button
@@ -165,20 +124,20 @@ export function CollectionView(props: CollectionProps): ReactNode {
 						Show all entries
 					</Button>
 				</div>
-			) : entries.length === 0 ? (
+			) : list.total === 0 ? (
 				<div className="cms:rounded-lg cms:border cms:border-dashed cms:border-input cms:p-10 cms:text-center cms:text-sm cms:text-muted-fg">
 					No entries yet.
 				</div>
 			) : (
 				<Card className="cms:gap-0 cms:overflow-hidden cms:py-0">
 					<ul className="cms:divide-y cms:divide-border" role="list">
-						{visible.map((entry) => {
-							const status = statusBadges[entry.status];
+						{items.map(({ entry, href, isUntranslated }) => {
+							const { status } = entry;
 
 							return (
 								<li key={entry.id}>
 									<a
-										href={`${url}/entries/${entry.id}${search}`}
+										href={href}
 										className="cms:flex cms:items-center cms:justify-between cms:gap-4 cms:px-4 cms:py-3 cms:-outline-offset-2 cms:hover:bg-muted"
 									>
 										<span className="cms:flex cms:min-w-0 cms:flex-col">
@@ -197,16 +156,16 @@ export function CollectionView(props: CollectionProps): ReactNode {
 													{entry.status === "published" ? "Needs fixing" : "Incomplete"}
 												</Badge>
 											)}
-											{(language != null
-												? isMissing(entry)
-												: entry.missingTranslations.length > 0) && (
+											{isUntranslated && (
 												<Badge intent="outline">
 													{language != null
 														? "Not translated"
-														: getMissingLabel(entry.missingTranslations, languages.length)}
+														: getMissingTranslations(entry.missingTranslations, languages.length)}
 												</Badge>
 											)}
-											{status != null && <Badge intent={status.intent}>{status.label}</Badge>}
+											{status !== "published" && (
+												<Badge intent={statusIntents[status]}>{entryStatusLabels[status]}</Badge>
+											)}
 											<ChevronRight aria-hidden="true" className="cms:size-4 cms:text-muted-fg" />
 										</span>
 									</a>

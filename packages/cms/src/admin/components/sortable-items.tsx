@@ -4,26 +4,22 @@ import { useDrag } from "react-aria-components/useDrag";
 import { useDrop } from "react-aria-components/useDrop";
 import { flushSync } from "react-dom";
 
-import { moveItem } from "../../editor/form.ts";
+import {
+	type KeyedItems,
+	addItem,
+	createKeys,
+	duplicateItem,
+	getMovedIndex,
+	isMove,
+	moveKeyedItem,
+	removeItem,
+	syncKeys,
+} from "../../editor/items.ts";
+import { getMoveMessage } from "../shared/messages.ts";
 import { Button } from "./ui/button.tsx";
 
-let lastKey = 0;
-
-function createKey(): string {
-	lastKey += 1;
-	return String(lastKey);
-}
-
-/** Dropping right before or after the dragged item would not move it. */
-function isMove(from: number | null, position: number): boolean {
-	return from != null && position !== from && position !== from + 1;
-}
-
 export interface SortableItems<T> {
-	/**
-	 * Client-only keys, since not all items have ids of their own: keyed by index, react would keep e.g. a rich text editor,
-	 * which only reads its initial value, at its position rather than with its item when items are reordered.
-	 */
+	/** See `KeyedItems`. */
 	keys: ReadonlyArray<string>;
 	update: (index: number, item: T) => void;
 	add: (item: T) => void;
@@ -61,7 +57,7 @@ export function useSortableItems<T>(params: {
 	copyItem: (item: T) => T;
 }): SortableItems<T> {
 	const { items, onChange, getLabel, copyItem } = params;
-	const [storedKeys, setKeys] = useState(() => items.map(() => createKey()));
+	const [storedKeys, setKeys] = useState<ReadonlyArray<string>>(() => createKeys(items));
 	const [dragging, setDragging] = useState<number | null>(null);
 	const draggingRef = useRef<number | null>(null);
 	const [announcement, setAnnouncement] = useState("");
@@ -77,24 +73,23 @@ export function useSortableItems<T>(params: {
 		.replaceAll(/[^a-z0-9]/gi, "")
 		.toLowerCase()}`;
 
-	/** The items were replaced rather than edited here - which ones are the same cannot be told, so start over. */
-	let keys = storedKeys;
+	const keys = syncKeys(storedKeys, items);
 
-	if (keys.length !== items.length) {
-		keys = items.map(() => createKey());
+	if (keys !== storedKeys) {
 		setKeys(keys);
 	}
 
-	function commit(nextItems: Array<T>, nextKeys: Array<string>): void {
-		setKeys(nextKeys);
-		onChange(nextItems);
+	const list: KeyedItems<T> = { items, keys };
+
+	function commit(next: KeyedItems<T>): void {
+		setKeys(next.keys);
+		onChange([...next.items]);
 	}
 
 	function move(from: number, before: number, isDrop = false): void {
-		commit(moveItem(items, from, before), moveItem(keys, from, before));
+		commit(moveKeyedItem(list, from, before));
 
-		const position = before > from ? before : before + 1;
-		const message = `${getLabel(from)} moved to position ${String(position)} of ${String(items.length)}.`;
+		const message = getMoveMessage(getLabel(from), getMovedIndex(from, before), items.length);
 
 		if (isDrop) {
 			pendingAnnouncement.current = message;
@@ -109,17 +104,14 @@ export function useSortableItems<T>(params: {
 			onChange(items.map((current, itemIndex) => (itemIndex === index ? item : current)));
 		},
 		add(item) {
-			commit([...items, item], [...keys, createKey()]);
+			commit(addItem(list, item));
 		},
 		move,
 		duplicate(index) {
-			commit(
-				items.toSpliced(index + 1, 0, copyItem(structuredClone(items[index]!))),
-				keys.toSpliced(index + 1, 0, createKey()),
-			);
+			commit(duplicateItem(list, index, copyItem));
 		},
 		remove(index) {
-			commit(items.toSpliced(index, 1), keys.toSpliced(index, 1));
+			commit(removeItem(list, index));
 		},
 		dragType,
 		dragging,
