@@ -10,6 +10,7 @@ const session = { identity: { name: "A" }, role: "editor" };
 
 /** Only what the middleware uses. */
 const cms = {
+	config: { previewPath: "/preview" },
 	getAuth: () => {
 		return { getSession: () => Promise.resolve(session) };
 	},
@@ -45,7 +46,12 @@ async function render(path: string, { status = 200, setsCache = true } = {}) {
 		return Promise.resolve(new Response(body, { status }));
 	});
 
-	return { options: cache.options, content: context.locals.content, response };
+	return {
+		options: cache.options,
+		content: context.locals.content,
+		locals: context.locals,
+		response,
+	};
 }
 
 test("applies what components set while the page is streamed", async () => {
@@ -56,7 +62,7 @@ test("applies what components set while the page is streamed", async () => {
 	expect(await response.text()).toBe("page");
 });
 
-test.each([["/news?preview"], ["/admin"]])(
+test.each([["/news?preview"], ["/preview/news"], ["/admin"]])(
 	"never caches %s, even if the page enables caching",
 	async (path) => {
 		const { options, response } = await render(path);
@@ -81,4 +87,40 @@ test("leaves the api, and uploaded files, to their handler", async () => {
 test("never caches errors, but does cache pages which are not found", async () => {
 	expect((await render("/news", { status: 500 })).options).toEqual({ tags: [] });
 	expect((await render("/news", { status: 404 })).options.maxAge).toBe(300);
+});
+
+test.each([
+	["/news?preview&page=2", "/news?page=2"],
+	["/preview/news?preview&page=2", "/news?page=2"],
+	["/preview", "/"],
+	["/preview//example.org", "/example.org"],
+])("a preview at %s leads back to %s", async (path, exitUrl) => {
+	const { content, locals } = await render(path);
+
+	expect(content).toBe("preview");
+	expect(locals.preview).toEqual({ drafts: 0, exitUrl });
+});
+
+test("only signed-in users can open the pages for previews", async () => {
+	const url = new URL("http://localhost:4321/preview/news");
+	const context = {
+		cache: createCache({}),
+		locals: {},
+		request: new Request(url),
+		url,
+		redirect: (location: string) => new Response(null, { status: 302, headers: { location } }),
+	};
+	const signedOut = {
+		...cms,
+		getAuth: () => {
+			return { getSession: () => Promise.resolve(undefined) };
+		},
+	} as unknown as Cms;
+
+	const response = await handleRequest(signedOut, context as unknown as APIContext, () => {
+		throw new Error("The page must not be rendered.");
+	});
+
+	expect(response.headers.get("location")).toBe("/admin/login?returnTo=%2Fpreview%2Fnews");
+	expect((await render("/previews")).content).toBe("tagged");
 });

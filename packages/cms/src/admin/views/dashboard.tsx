@@ -12,7 +12,7 @@ import { getReviewDescription, navigationSections } from "../messages.ts";
 import type { DashboardProps } from "../page-props.ts";
 
 export function DashboardView(props: DashboardProps): ReactNode {
-	const { collections, singletons, drafts } = props;
+	const { collections, singletons, drafts, previewUrl } = props;
 
 	const reviewCount = drafts.filter((link) => link.review?.status === "requested").length;
 
@@ -76,7 +76,7 @@ export function DashboardView(props: DashboardProps): ReactNode {
 					</div>
 					{drafts.length > 0 && (
 						<a
-							href="/?preview"
+							href={previewUrl}
 							target="_blank"
 							rel="noreferrer"
 							className={buttonStyles({ intent: "outline", size: "sm" })}

@@ -3,6 +3,7 @@ import type { MiddlewareHandler } from "astro";
 import type { Cms } from "../cms.ts";
 import { apiPaths } from "../api.ts";
 import { isPathWithin } from "../request.ts";
+import { getPublicPath } from "../schema/preview.ts";
 import { createTaggedReader } from "./cache.ts";
 import { createCookieStore } from "./cookies.ts";
 
@@ -69,6 +70,7 @@ async function preview(
 
 	const exitUrl = new URL(context.url);
 	exitUrl.searchParams.delete("preview");
+	exitUrl.pathname = getPublicPath(cms.config, exitUrl.pathname);
 
 	const drafts = await cms.drafts.list();
 
@@ -133,7 +135,10 @@ export async function handleRequest(
 		return response;
 	}
 
-	if (searchParams.has("preview")) {
+	const { previewPath } = cms.config;
+
+	/** Pages below the path are only for previews, so they need a session without the parameter too. */
+	if (searchParams.has("preview") || (previewPath != null && isPathWithin(pathname, previewPath))) {
 		return preview(cms, context, next);
 	}
 

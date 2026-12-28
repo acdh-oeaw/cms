@@ -322,6 +322,11 @@ export interface Config<
 	/** What content can be translated to. Empty for a site in a single language. */
 	readonly locales: TLocales;
 	readonly commitMessage: CommitMessage;
+	/**
+	 * Where the site has its previews, e.g. `/preview` for `/preview/news/hello`. Only needed if the public pages are
+	 * prerendered, and cannot be rendered with drafts themselves. The site must have these pages.
+	 */
+	readonly previewPath?: string;
 }
 
 export type LocaleName<TConfig extends Config> = keyof TConfig["locales"] & string;
@@ -349,6 +354,8 @@ export type InferStoredEntry<T extends { schema: v.GenericSchema }> = v.InferOut
 /** Locales are part of dot paths, e.g. `translations.de-AT.title`. */
 const localePattern = /^[a-z0-9]+(?:[_-][a-z0-9]+)*$/i;
 
+const previewPathPattern = /^(?:\/[a-z0-9]+(?:[_-][a-z0-9]+)*)+$/i;
+
 const pathPattern = /^content(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
 
 /**
@@ -369,8 +376,25 @@ export function defineConfig<
 	/** What content can be translated to, see `translatedFields`. The first one is the default for new entries. */
 	locales?: TLocales & Readonly<Record<Exclude<keyof TLocales, RegisteredLocale>, never>>;
 	commitMessage?: CommitMessage;
+	/**
+	 * Where the site has its previews, e.g. `/preview` for `/preview/news/hello`. Only needed if the public pages are
+	 * prerendered, and cannot be rendered with drafts themselves. The site must have these pages.
+	 */
+	previewPath?: string;
 }): Config<TCollections, TSingletons, TLocales> {
-	const { locales = {} as TLocales, commitMessage = defaultCommitMessage } = config;
+	const { locales = {} as TLocales, commitMessage = defaultCommitMessage, previewPath } = config;
+
+	if (previewPath != null) {
+		if (!previewPathPattern.test(previewPath)) {
+			throw new Error(
+				`\`previewPath\` "${previewPath}" must be a path like "/preview", without a slash at the end.`,
+			);
+		}
+
+		if (/^\/(?:admin|api|media)(?:\/|$)/.test(previewPath)) {
+			throw new Error(`\`previewPath\` "${previewPath}" is used by the cms itself.`);
+		}
+	}
 
 	const localeNames = Object.keys(locales);
 
@@ -438,7 +462,13 @@ export function defineConfig<
 		});
 	}
 
-	return { collections, singletons, locales, commitMessage };
+	return {
+		collections,
+		singletons,
+		locales,
+		commitMessage,
+		...(previewPath != null && { previewPath }),
+	};
 }
 
 function completeAll<T extends Readonly<Record<string, AnyCollection | AnySingleton>>>(
