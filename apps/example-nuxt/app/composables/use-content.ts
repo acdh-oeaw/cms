@@ -1,17 +1,4 @@
-import type { H3Event } from "h3";
-
-/** Tells the cache what the page shows, see `server/cms/page-cache.ts`. */
-function addCacheInfo(event: H3Event, headers: Headers): void {
-	event.context.cacheTags ??= new Set();
-
-	for (const tag of headers.get("cache-tag")?.split(/, */) ?? []) {
-		event.context.cacheTags.add(tag);
-	}
-
-	if (headers.get("cache-control")?.includes("no-store") === true) {
-		event.context.isUncacheable = true;
-	}
-}
+import { collectCacheTags } from "@acdh-oeaw/cms/nuxt/cache";
 
 /**
  * Loads the data for a page, or component, from the api of the site, in `server/api/content`. Passes on `?preview`, and
@@ -25,7 +12,7 @@ export async function useContent<T>(path: string, query: Record<string, unknown>
 		query: { ...query, preview: preview !== undefined ? "" : undefined },
 		onResponse({ response }) {
 			if (event != null) {
-				addCacheInfo(event, response.headers);
+				collectCacheTags(event, response.headers);
 			}
 		},
 	});

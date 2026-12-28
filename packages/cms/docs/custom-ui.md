@@ -45,13 +45,14 @@ Links in the data, and redirects, use the same URLs as the default admin UI, so 
 
 ## Other frameworks
 
-The package has adapters for Astro and Next.js. [The example app for Nuxt](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt)
-shows how to connect the CMS to another framework:
+The package has adapters for Astro, Next.js, and [Nuxt](nuxt.md). To connect the CMS to another framework, see
+[frameworks](layers.md#frameworks), and [the source of the module for Nuxt](https://github.com/acdh-oeaw/cms/tree/main/packages/cms/src/nuxt),
+which is the smallest adapter:
 
 - Route `/api/cms/**`, `/api/webhooks/**`, and `/media/**` to `createApiHandler(cms)`.
 - Check the session with `cms.getAuth().getSession(cookies)`: for all pages below `/admin`, and wherever drafts are read
   with `cms.createPreviewReader()`.
-- To use the default admin UI, load a page with the functions above, and render it with React in the browser: views from
+- To use the default admin UI, like [the example app for Nuxt](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt), load a page with the functions above, and render it with React in the browser: views from
   `@acdh-oeaw/cms/admin/views`, `AdminNavigation` from `@acdh-oeaw/cms/admin/components/admin-navigation`, and `EntryEditor`
   from `@acdh-oeaw/cms/admin/components/entry-editor`, with the stylesheet `@acdh-oeaw/cms/admin/admin.css`. Do not load the
   styles of the site on these pages.

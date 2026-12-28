@@ -1,4 +1,4 @@
-import { getContent } from "../../../cms/request.ts";
+import { getContent } from "../../../cms/content.ts";
 
 export default defineEventHandler(async (event) => {
 	const news = await (await getContent(event)).list("news");

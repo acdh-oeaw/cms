@@ -1,4 +1,4 @@
-import { getContent } from "../../../cms/request.ts";
+import { getContent } from "../../../cms/content.ts";
 import { cms } from "../../../cms/server.ts";
 
 const widths = [320, 640, 960, 1280, 1920];

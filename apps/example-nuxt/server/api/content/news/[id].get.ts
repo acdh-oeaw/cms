@@ -1,4 +1,4 @@
-import { getContent } from "../../../cms/request.ts";
+import { getContent } from "../../../cms/content.ts";
 import { numberFootnotes } from "../../../content/number-footnotes.ts";
 
 export default defineEventHandler(async (event) => {

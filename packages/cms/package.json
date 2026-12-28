@@ -124,6 +124,18 @@
 			"types": "./dist/next/proxy.d.ts",
 			"default": "./dist/next/proxy.js"
 		},
+		"./nuxt": {
+			"types": "./dist/nuxt/module.d.ts",
+			"default": "./dist/nuxt/module.js"
+		},
+		"./nuxt/cache": {
+			"types": "./dist/nuxt/cache.d.ts",
+			"default": "./dist/nuxt/cache.js"
+		},
+		"./nuxt/server": {
+			"types": "./dist/nuxt/server.d.ts",
+			"default": "./dist/nuxt/server.js"
+		},
 		"./components/rich-text": {
 			"types": "./dist/components/rich-text.d.ts",
 			"default": "./dist/components/rich-text.js"
@@ -204,7 +216,9 @@
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"astro": "^7.5.2",
+		"h3": "^1.15.11",
 		"next": "^16.5.3",
+		"nuxt": "^4.7.1",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
 		"sharp": "^0.35.6",
@@ -217,7 +231,9 @@
 	"peerDependencies": {
 		"@astrojs/react": "^7.1.10",
 		"astro": "^7.5.2",
+		"h3": "^1.15.11",
 		"next": "^16.5.3",
+		"nuxt": "^4.7.1",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
 		"sharp": "^0.35.6",
@@ -230,7 +246,13 @@
 		"astro": {
 			"optional": true
 		},
+		"h3": {
+			"optional": true
+		},
 		"next": {
+			"optional": true
+		},
+		"nuxt": {
 			"optional": true
 		},
 		"react": {

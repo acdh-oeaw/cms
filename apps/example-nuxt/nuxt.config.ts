@@ -1,8 +1,7 @@
 export default defineNuxtConfig({
+	cms: { server: "~~/server/cms/server.ts", pageCache: true },
 	compatibilityDate: "2026-12-01",
-	/** Content is read from disk on every request, so changes, e.g. by saving in the admin ui, need no reload. */
-	ignore: ["content/**", ".cms/**"],
-	modules: ["@ui-sdk/vue"],
+	modules: ["@acdh-oeaw/cms/nuxt", "@ui-sdk/vue"],
 	nitro: { preset: "bun" },
 	typescript: { tsConfig: { compilerOptions: { allowImportingTsExtensions: true } } },
 });
