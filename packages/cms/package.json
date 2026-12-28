@@ -202,7 +202,6 @@
 		"@tiptap/react": "^3.35.2",
 		"@tiptap/starter-kit": "^3.35.2",
 		"better-result": "^3.0.1",
-		"h3": "^1.15.11",
 		"lucide-react": "^1.94.0",
 		"minisearch": "^7.2.0",
 		"react-aria-components": "^1.23.0",
@@ -217,6 +216,7 @@
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"astro": "^7.5.2",
+		"h3": "^1.15.11",
 		"next": "^16.5.3",
 		"nuxt": "^4.7.1",
 		"react": "^19.3.0",
@@ -231,6 +231,7 @@
 	"peerDependencies": {
 		"@astrojs/react": "^7.1.10",
 		"astro": "^7.5.2",
+		"h3": "^1.15.11",
 		"next": "^16.5.3",
 		"nuxt": "^4.7.1",
 		"react": "^19.3.0",
@@ -243,6 +244,9 @@
 			"optional": true
 		},
 		"astro": {
+			"optional": true
+		},
+		"h3": {
 			"optional": true
 		},
 		"next": {
