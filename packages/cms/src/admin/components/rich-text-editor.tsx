@@ -49,7 +49,8 @@ import {
 } from "react";
 import { Form } from "react-aria-components/Form";
 
-import { CollapseButton, CollapsibleContent, getSummary, isCompactField } from "./collapsible.tsx";
+import { CollapseButton, CollapsibleContent } from "./collapsible.tsx";
+import { getSummary, isCompactField } from "../../editor/items.ts";
 import { groupIssues, validate } from "../../editor/form.ts";
 import { FieldsControl, FormContext } from "./field-control.tsx";
 import { TextLanguageContext } from "./text-language-context.ts";

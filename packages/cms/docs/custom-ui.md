@@ -3,11 +3,13 @@
 The admin UI is built on parts which have no components, and do not depend on a UI framework, so that apps can build
 another one, with a different component library, or framework:
 
-| Import                       | Runs           | For                                                                   |
-| ---------------------------- | -------------- | --------------------------------------------------------------------- |
-| `@acdh-oeaw/cms/admin/pages` | on the server  | the data for each page, and for the navigation                        |
-| `@acdh-oeaw/cms/editor`      | in the browser | the state of the editor, uploads, rich text, and a client for the API |
-| `@acdh-oeaw/cms/react`       | in the browser | hooks for the state of the editor, comments, history, and uploads     |
+| Import                            | Runs           | For                                                                   |
+| --------------------------------- | -------------- | --------------------------------------------------------------------- |
+| `@acdh-oeaw/cms/admin/pages`      | on the server  | the data for each page, and for the navigation                        |
+| `@acdh-oeaw/cms/editor`           | in the browser | the state of the editor, uploads, rich text, and a client for the API |
+| `@acdh-oeaw/cms/admin/entry-list` | anywhere       | the list of a collection, with its search, and filter                 |
+| `@acdh-oeaw/cms/admin/messages`   | anywhere       | the English texts for titles, errors, statuses, and validation issues |
+| `@acdh-oeaw/cms/react`            | in the browser | hooks for the state of the editor, comments, history, and uploads     |
 
 To only change how the admin UI looks, or to add pages to it, see [admin pages of your own](admin-ui.md).
 
@@ -61,6 +63,21 @@ which is the smallest adapter:
 - Render rich text with `getTableRows()`, `getLinkHref()`, and `isTextNode()` from `@acdh-oeaw/cms/schema`.
 - To allow the sign-in for local development, set `globalThis.__ACDH_CMS_DEV__` to `true`, **in the development server
   only**: it lets anyone in.
+
+## Lists
+
+`getEntryList(props, filter)` returns what to show for the props of `loadCollection()`: the entries which match the filter,
+with links, how many there are, and what they can be filtered by. The filter is kept in the URL:
+
+```ts
+import { getEntryList, parseEntryFilter, saveEntryFilter } from "@acdh-oeaw/cms/admin/entry-list";
+
+const filter = parseEntryFilter(window.location.search);
+const list = getEntryList(page.props, filter);
+
+/** After every change. Waits a little, so cancel it before the next one. */
+const cancel = saveEntryFilter({ ...filter, query: "summer" });
+```
 
 ## Editor
 
@@ -119,6 +136,11 @@ export function Editor(props: EditorProps) {
 - If `editor.hasHistory` is set, `useEntryHistory()`, or `createEntryHistoryStore()`, loads the published versions.
   `editor.getRestoreChanges(data)` returns what restoring one would change, and `editor.restore(data)` does so, without saving.
   `editor.getMissingReferences(data)` returns what a version uses, but does not exist anymore.
+- For the items of `array`, and `blocks` fields, keep a list of keys next to the value, from `createKeys()`, and change both with
+  `addItem()`, `moveKeyedItem()`, `duplicateItem()`, and `removeItem()`. Before showing the items, `syncKeys()` replaces the
+  keys if the items were changed elsewhere. `createSection()` returns a new item for `blocks`, and `renewSectionIds()` a copy
+  with IDs of its own.
+- Collapse long items: `hasLongFields()` returns which are, and `getSummary()`, or `getSectionSummary()`, what to show instead.
 - Ask for confirmation before `editor.run("delete")`, or `"discard"`. The editor does not.
 
 With other frameworks, use the store itself. It has the same functions, `getState()` for everything else, which returns the

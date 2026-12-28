@@ -26,6 +26,28 @@ export {
 	type EntryHistoryStore,
 	createEntryHistoryStore,
 } from "./entry-history.ts";
+export {
+	type KeyedItems,
+	type Section,
+	addItem,
+	createKeys,
+	createSection,
+	duplicateItem,
+	getInitiallyCollapsed,
+	getMovedIndex,
+	getSectionSummary,
+	getSummary,
+	hasLongFields,
+	isAllCollapsed,
+	isCompactField,
+	isMove,
+	moveKeyedItem,
+	removeItem,
+	syncKeys,
+	toggleAllCollapsed,
+	toggleCollapsed,
+} from "./items.ts";
+export { renewSectionIds } from "../schema/section-ids.ts";
 export { type CommentField, getCommentFields, maxCommentLength } from "../schema/comment-fields.ts";
 export { type Change, getChanges } from "../schema/changes.ts";
 export { type DiffPart, type TextDiffPart, diffItems, diffText } from "../schema/diff.ts";

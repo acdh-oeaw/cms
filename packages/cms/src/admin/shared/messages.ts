@@ -4,6 +4,7 @@ import type { IssueReason } from "../../schema/messages.ts";
 import type { EntryEditorError, EntryEditorResult } from "../../editor/entry-editor.ts";
 import type { MediaUploadError } from "../../editor/media-uploads.ts";
 import type { NavigationItem, NavigationSection } from "./options.ts";
+import type { EntryFilterStatus } from "./entry-filter.ts";
 import type { PageTitle, ReviewSummary, SignInError } from "../page-props.ts";
 
 /** The admin ui is in English. Everything it is built on returns codes, which are described here. */
@@ -82,6 +83,30 @@ function formatTime(date: Date): string {
 
 export function formatDateTime(value: string): string {
 	return new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** Also describes the status of an entry in the list. */
+export const entryStatusLabels: Readonly<Record<EntryFilterStatus, string>> = {
+	changed: "Unpublished changes",
+	draft: "Not published yet",
+	invalid: "Incomplete, or needs fixing",
+	untranslated: "Not translated",
+};
+
+export function getEntryCount(count: number): string {
+	return `${String(count)} ${count === 1 ? "entry" : "entries"}`;
+}
+
+/** Names a few missing languages, and counts more. `count` is how many languages there are. */
+export function getMissingTranslations(missing: ReadonlyArray<string>, count: number): string {
+	return missing.length <= 2
+		? `Not translated: ${missing.join(", ")}`
+		: `Translated to ${String(count - missing.length)} of ${String(count)}`;
+}
+
+/** For screen readers, after moving the item of a list to `index`. */
+export function getMoveMessage(label: string, index: number, count: number): string {
+	return `${label} moved to position ${String(index + 1)} of ${String(count)}.`;
 }
 
 function getLocaleLabel(locales: Locales, name: string): string {

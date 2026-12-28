@@ -144,6 +144,10 @@
 			"types": "./dist/admin/pages-public.d.ts",
 			"default": "./dist/admin/pages-public.js"
 		},
+		"./admin/entry-list": {
+			"types": "./dist/admin/shared/entry-list.d.ts",
+			"default": "./dist/admin/shared/entry-list.js"
+		},
 		"./admin/messages": {
 			"types": "./dist/admin/shared/messages.d.ts",
 			"default": "./dist/admin/shared/messages.js"
