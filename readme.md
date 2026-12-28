@@ -9,6 +9,7 @@ Monorepo for the `@acdh-oeaw/cms` package, and example apps.
 - `apps/example-next` – the same site with Next.js
 - `apps/example-nuxt` – the same site with Nuxt, for which the package has no adapter: it connects the CMS itself, in
   `server/cms`, and `app/admin`. The site uses components of [UI SDK](https://ui-sdk.dev)
+- `e2e` – tests of the admin UI in a browser
 
 See [the package readme](packages/cms/readme.md) for how to use the library. Its documentation, in `packages/cms/docs` and `packages/cms/agents.md`, is published with
 the package, so keep it up to date with changes to the public API.
@@ -38,12 +39,17 @@ bun run lint:check    # bun lint (lint:fix to apply fixes)
 bun run format:check  # bun fmt --check (format:fix to write)
 bun run types:check   # tsc, including .astro files - needs a build of packages/cms
 bun run validate      # all of the above
+bun run test:browser  # tests of the admin UI in a browser, not part of validate
 ```
 
 The example apps need no setup: they sign in a local user, and read and write their `content` directory. To try the other
 adapters, see `.env.example` in each of them. They use the built library, so run `build` again after changing it.
 
-The [validate workflow](.github/workflows/validate.yaml) runs `bun run validate` on every pull request.
+The browser tests build and run the Next.js example with a simulated GitHub, for storage, the push webhook, and sign-in as an
+editor, or a contributor. So they need no setup, except for a browser, and do not change any content. Install the browser once, with
+`bunx playwright install chromium` in `e2e`. Name tests `*.browser.ts`. They use the ports 3457 and 3458.
+
+The [validate workflow](.github/workflows/validate.yaml) runs `bun run validate`, and the browser tests, on every pull request.
 
 ### Errors
 

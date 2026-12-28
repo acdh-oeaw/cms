@@ -53,6 +53,7 @@ function create() {
 			? createGitHubClient({
 					repository: requireEnv("CMS_GITHUB_REPOSITORY"),
 					auth: createStaticTokenProvider(requireEnv("CMS_GITHUB_TOKEN")),
+					baseUrl: env("CMS_GITHUB_API_URL"),
 				})
 			: undefined;
 
@@ -108,6 +109,8 @@ function create() {
 			provider: createGitHubAuthProvider({
 				clientId: requireEnv("CMS_GITHUB_OAUTH_CLIENT_ID"),
 				clientSecret: requireEnv("CMS_GITHUB_OAUTH_CLIENT_SECRET"),
+				baseUrl: env("CMS_GITHUB_URL"),
+				apiUrl: env("CMS_GITHUB_API_URL"),
 			}),
 			authorizer:
 				editors != null || contributors != null || githubClient == null

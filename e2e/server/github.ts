@@ -1,0 +1,102 @@
+import { createHmac } from "node:crypto";
+import * as path from "node:path";
+
+import { createFakeGitHub } from "../../packages/cms/tests/github/fake-github.ts";
+import { appUrl, githubUrl, users, webhookSecret } from "./env.ts";
+
+/**
+ * Stands in for github: its api, on top of the fake used by the unit tests, and its sign-in. Everything is in memory, and
+ * starts with the content of the example app, which is never changed.
+ */
+
+const root = path.join(import.meta.dir, "../../apps/example-next");
+const files: Record<string, string> = {};
+
+for await (const file of new Bun.Glob("content/**/index.json").scan(root)) {
+	files[file] = await Bun.file(path.join(root, file)).text();
+}
+
+const github = createFakeGitHub({ files });
+
+/** Commits versions of an entry, one after another, and announces them to the app like github does. */
+async function push(request: Request): Promise<Response> {
+	const { entry, versions } = (await request.json()) as { entry: string; versions: Array<unknown> };
+	const before = github.ref("main");
+
+	for (const data of versions) {
+		github.push("main", { [`${entry}/index.json`]: JSON.stringify(data) });
+	}
+
+	const body = JSON.stringify({ ref: "refs/heads/main", before, after: github.ref("main") });
+	const signature = createHmac("sha256", webhookSecret).update(body).digest("hex");
+	const response = await fetch(`${appUrl}/api/webhooks/github`, {
+		method: "POST",
+		headers: { "x-github-event": "push", "x-hub-signature-256": `sha256=${signature}` },
+		body,
+	});
+
+	return new Response(await response.text(), { status: response.status });
+}
+
+/** Instead of a password, the page asks who to sign in as. */
+function authorize(url: URL): Response {
+	const links = Object.values(users).map((login) => {
+		const callback = new URL(url.searchParams.get("redirect_uri")!);
+		callback.searchParams.set("code", login);
+		callback.searchParams.set("state", url.searchParams.get("state")!);
+
+		return `<a href="${Bun.escapeHTML(callback.href)}">${login}</a>`;
+	});
+
+	return new Response(`<!doctype html><title>GitHub</title>${links.join(" ")}`, {
+		headers: { "content-type": "text/html" },
+	});
+}
+
+function getUser(request: Request): Response {
+	const login = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
+	const id = Object.values<string>(users).indexOf(login) + 1;
+
+	return id > 0
+		? Response.json({ id, login, name: login, email: null })
+		: Response.json({ message: "Bad credentials" }, { status: 401 });
+}
+
+Bun.serve({
+	port: Number(new URL(githubUrl).port),
+	async fetch(request) {
+		const url = new URL(request.url);
+
+		switch (url.pathname) {
+			case "/": {
+				return new Response("ok");
+			}
+
+			case "/test/push": {
+				return push(request);
+			}
+
+			case "/login/oauth/authorize": {
+				return authorize(url);
+			}
+
+			case "/login/oauth/access_token": {
+				const { code } = (await request.json()) as { code: string };
+
+				return Response.json({ access_token: code });
+			}
+
+			case "/user": {
+				return getUser(request);
+			}
+
+			default: {
+				return github.fetch(url, {
+					method: request.method,
+					headers: request.headers,
+					body: (await request.text()) || undefined,
+				});
+			}
+		}
+	},
+});
