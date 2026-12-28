@@ -354,7 +354,8 @@ function BoardColumn(props: BoardColumnProps): ReactNode {
 				<Badge intent="secondary">{cards.length}</Badge>
 			</h2>
 			<GridList
-				aria-labelledby={headingId}
+				/** Not `aria-labelledby`: drop targets are named after the list, and would read out its cards instead. */
+				aria-label={column.label}
 				className={styles.cards!}
 				items={cards}
 				dragAndDropHooks={dragAndDropHooks}
