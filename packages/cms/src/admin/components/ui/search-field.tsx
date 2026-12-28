@@ -1,7 +1,6 @@
 import { SearchIcon, XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Button } from "react-aria-components/Button";
-import type { InputProps } from "react-aria-components/Input";
 import {
 	SearchField as SearchFieldPrimitive,
 	type SearchFieldProps,
@@ -23,7 +22,7 @@ export function SearchField({ className, ...props }: SearchFieldProps): ReactNod
 	);
 }
 
-export function SearchInput(props: InputProps): ReactNode {
+export function SearchInput(props: ComponentProps<typeof Input>): ReactNode {
 	return (
 		<InputGroup className="cms:[--input-gutter-end:--spacing(8)]">
 			<SearchIcon data-slot="icon" className="cms:in-disabled:opacity-50" />

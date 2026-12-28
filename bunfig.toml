@@ -63,7 +63,7 @@ rules = { "no-restricted-imports" = [
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
 		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
 		{ regex = "^(node|bun):", message = "The admin ui runs in the browser." },
-		{ regex = "^(\\.\\./)+(?!\\.\\./|admin/|components/|editor/|react/|schema/|ui/|views/|(messages|options|review-note|slug|urls)\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The admin ui may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
+		{ regex = "^(\\.\\./)+(?!\\.\\./|admin/|components/|editor/|react/|schema/|ui/|views/|(entry-filter|messages|options|review-note|slug|urls)\\.ts$|media/(collection|content-types)\\.ts$|search/text\\.ts$)", allowTypeImports = true, message = "The admin ui may only import types from server code. Add modules which also work in the browser to the exceptions in `bunfig.toml`." },
 	] },
 ] }
 
