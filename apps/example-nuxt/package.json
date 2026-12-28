@@ -6,6 +6,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "bun run --bun nuxt build",
+		"content:check": "bun run --bun acdh-cms check-content --strict --config shared/cms/config.ts",
 		"dev": "bun run --bun nuxt dev",
 		"start": "bun run ./.output/server/index.mjs",
 		"types:check": "bun run --bun nuxt prepare && bun run --bun vue-tsc --build --noEmit"

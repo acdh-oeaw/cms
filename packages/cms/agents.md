@@ -28,7 +28,7 @@ the config, so run the type checker after every change to it. Do not import from
      `generateStaticParams()`.
 3. **Changing the schema does not change existing content.** Content which does not match throws a
    `ContentValidationError` when it is read, and takes the page down. See
-   [changing the schema](docs/content.md#changing-the-schema).
+   [changing the schema](docs/content.md#changing-the-schema). Run `bunx --bun acdh-cms check-content` after every change.
 4. **Use `media` as the name of the media collection**, created with `createMediaCollection()`. It is required.
 5. **`/admin`, `/api/cms`, `/api/webhooks`, and `/media` belong to the CMS.** Do not add pages or rewrites there, except
    for admin pages of your own. If a collection's entries have URLs at the root, e.g. `/[id]`, reserve these IDs, and

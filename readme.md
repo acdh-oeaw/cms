@@ -40,6 +40,7 @@ bun run build:examples # build the example apps
 bun run test          # bun test
 bun run lint:check    # bun lint (lint:fix to apply fixes)
 bun run format:check  # bun fmt --check (format:fix to write)
+bun run content:check # check the content of the example apps - needs a build of packages/cms
 bun run types:check   # tsc, including .astro files - needs a build of packages/cms
 bun run validate      # all of the above
 bun run test:browser  # tests of the admin UI in a browser, not part of validate

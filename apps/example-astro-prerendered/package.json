@@ -6,6 +6,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "bun run --bun astro build && bun run --bun pagefind --site dist/client",
+		"content:check": "bun run --bun acdh-cms check-content --strict",
 		"dev": "bun run --bun astro dev",
 		"start": "bun run --bun astro preview",
 		"types:check": "bun run --bun astro sync && bun run --bun tsc --noEmit --runExternalCode"

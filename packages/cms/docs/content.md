@@ -408,8 +408,36 @@ Existing content is validated with the new schema, so every entry must match it 
 - Renaming a collection's `path`: move the directory. Changing only its name in the config needs no changes to files, but
   to `reference` fields, and code.
 
-Existing drafts need the same changes, so publish or discard them before. To check all content, read it once with the new
-schema, e.g. with `list()` for every collection, or by opening the collections in the admin UI.
+Existing drafts need the same changes, so publish or discard them before.
+
+### Checking content
+
+This checks all files in `content/` against the config, e.g. before deploying a change to the schema, or on every pull
+request:
+
+```sh
+bunx --bun acdh-cms check-content
+```
+
+```
+content/news/hello-world/index.json
+  error    translations.en-GB.title: Required.
+  warning  authors[0]: There is no entry "jane-doe" in People.
+
+Checked 12 entries: 1 error, 1 warning.
+```
+
+- An error takes down the pages which read the entry, or hides it. The command then fails, i.e. exits with 1.
+- Warnings are for references, and links, to entries which do not exist, and for values which are not in the schema, e.g. of
+  a field which was renamed. Add `--strict` to fail for these too.
+- `--config` is the module which exports the `config`, `src/cms/config.ts` by default. `--root` is the directory which has
+  `content/`, e.g. a checkout of another repository.
+- Drafts are not checked.
+
+To check the content of another storage, or to use the result in code, call `checkContent({ config, storage })` from
+`@acdh-oeaw/cms`.
+
+### Translating existing content
 
 To translate a collection with existing content, run a script like this once, and commit the result with the new config:
 
