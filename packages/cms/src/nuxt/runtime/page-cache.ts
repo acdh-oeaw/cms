@@ -1,11 +1,11 @@
-import type { H3Event } from "h3";
+import { type H3Event, getRequestURL, getResponseHeader } from "h3";
+
+/** For the types of the event's context. */
+import type {} from "../cache.ts";
 
 /**
  * Keeps rendered pages in memory, until the content they show changes. Nitro's own cache, i.e. `routeRules`, cannot remove
  * pages by what they show, and lets browsers keep them for as long as the server does.
- *
- * Every instance of the server has its own. With more than one, all of them need to know about changes, e.g. with a
- * webhook for each, or a shared storage.
  */
 
 export interface PageResponse {
@@ -21,15 +21,6 @@ interface CachedPage {
 	expires: number;
 }
 
-declare module "h3" {
-	interface H3EventContext {
-		/** What the page shows. Set in `app/composables/use-content.ts`. */
-		cacheTags?: Set<string>;
-		/** Set if anything on the page must not be cached, e.g. drafts. */
-		isUncacheable?: boolean;
-	}
-}
-
 /** A safety net, since publishing removes pages right away. */
 const maxAge = 24 * 60 * 60 * 1000;
 /** The same page can have several urls, e.g. with encoded characters, so this could otherwise grow without limit. */
@@ -40,7 +31,7 @@ const pages = new Map<string, CachedPage>();
 let changes = 0;
 const changesAtStart = new WeakMap<H3Event, number>();
 
-/** Without a query: no page depends on one, except for previews, and the search, which must not be cached. */
+/** Without a query, which previews have, and pages may depend on, e.g. a search. */
 function getKey(event: H3Event): string | undefined {
 	const { pathname, search } = getRequestURL(event);
 
@@ -63,6 +54,8 @@ export function cachePage(event: H3Event, response: PageResponse): void {
 	if (
 		key == null ||
 		isUncacheable ||
+		/** Set by the middleware. */
+		String(getResponseHeader(event, "cache-control")).includes("no-store") ||
 		/** Pages which show no content, e.g. of the admin ui. */
 		cacheTags == null ||
 		(response.statusCode ?? 200) !== 200 ||

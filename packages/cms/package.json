@@ -124,6 +124,18 @@
 			"types": "./dist/next/proxy.d.ts",
 			"default": "./dist/next/proxy.js"
 		},
+		"./nuxt": {
+			"types": "./dist/nuxt/module.d.ts",
+			"default": "./dist/nuxt/module.js"
+		},
+		"./nuxt/cache": {
+			"types": "./dist/nuxt/cache.d.ts",
+			"default": "./dist/nuxt/cache.js"
+		},
+		"./nuxt/server": {
+			"types": "./dist/nuxt/server.d.ts",
+			"default": "./dist/nuxt/server.js"
+		},
 		"./components/rich-text": {
 			"types": "./dist/components/rich-text.d.ts",
 			"default": "./dist/components/rich-text.js"
@@ -190,6 +202,7 @@
 		"@tiptap/react": "^3.35.2",
 		"@tiptap/starter-kit": "^3.35.2",
 		"better-result": "^3.0.1",
+		"h3": "^1.15.11",
 		"lucide-react": "^1.94.0",
 		"minisearch": "^7.2.0",
 		"react-aria-components": "^1.23.0",
@@ -205,6 +218,7 @@
 		"@types/react-dom": "^19.3.0",
 		"astro": "^7.5.2",
 		"next": "^16.5.3",
+		"nuxt": "^4.7.1",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
 		"sharp": "^0.35.6",
@@ -218,6 +232,7 @@
 		"@astrojs/react": "^7.1.10",
 		"astro": "^7.5.2",
 		"next": "^16.5.3",
+		"nuxt": "^4.7.1",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
 		"sharp": "^0.35.6",
@@ -231,6 +246,9 @@
 			"optional": true
 		},
 		"next": {
+			"optional": true
+		},
+		"nuxt": {
 			"optional": true
 		},
 		"react": {

@@ -27,12 +27,6 @@ import { createGitHubWebhook } from "@acdh-oeaw/cms/webhooks/github";
 
 import { config } from "../../shared/cms/config.ts";
 
-/**
- * Allows the sign-in for local development, in `nuxt dev` only. The adapters for astro, and next.js, set this when building.
- * Nuxt replaces `import.meta.dev` with `false` in a build.
- */
-Object.assign(globalThis, { __ACDH_CMS_DEV__: import.meta.dev });
-
 /** Picks an implementation for each layer. A real app would usually only need the ones it deploys with. */
 
 function env(name: string): string | undefined {

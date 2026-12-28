@@ -1,4 +1,4 @@
-import { getContent } from "../../cms/request.ts";
+import { getContent } from "../../cms/content.ts";
 
 export default defineEventHandler(async (event) => {
 	/** The list changes at midnight (utc), without any change to the content. */

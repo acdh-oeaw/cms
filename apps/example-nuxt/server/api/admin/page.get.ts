@@ -1,8 +1,10 @@
+import { getSession } from "@acdh-oeaw/cms/nuxt/server";
+
 import { loadAdminPage } from "../../admin/load-page.ts";
-import { getSession, setPrivate } from "../../cms/request.ts";
+import { cms } from "../../cms/server.ts";
 
 export default defineEventHandler(async (event) => {
-	setPrivate(event);
+	setResponseHeader(event, "cache-control", "private, no-store");
 
 	const { url } = getQuery(event);
 
@@ -10,5 +12,5 @@ export default defineEventHandler(async (event) => {
 		throw createError({ statusCode: 400 });
 	}
 
-	return loadAdminPage(await getSession(event), new URL(url, "http://localhost"));
+	return loadAdminPage(await getSession(cms, event), new URL(url, "http://localhost"));
 });

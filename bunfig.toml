@@ -24,6 +24,7 @@ rules = { "no-restricted-imports" = [
 		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
 		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
+		{ regex = "^((nuxt|h3|nitropack)($|/)|@nuxt/|(\\.\\.?/)+nuxt/)", message = "Only `src/nuxt` may depend on nuxt." },
 		{ regex = "^(react($|-|/)|@tiptap/react|lucide-react|tailwind-|vue($|/)|@vue/|svelte|solid-js)", message = "Only the admin ui, `src/react`, and adapters may depend on a ui framework." },
 		{ regex = "^(\\.\\.?/)+(admin/|react/|views/)*(components|views|react)/", message = "Only the admin ui, `src/react`, and adapters may depend on components." },
 	] },
@@ -36,6 +37,7 @@ rules = { "no-restricted-imports" = [
 	{ patterns = [
 		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
 		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
+		{ regex = "^((nuxt|h3|nitropack)($|/)|@nuxt/|(\\.\\.?/)+nuxt/)", message = "Only `src/nuxt` may depend on nuxt." },
 	] },
 ] }
 
@@ -46,6 +48,18 @@ rules = { "no-restricted-imports" = [
 	{ patterns = [
 		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
+		{ regex = "^((nuxt|h3|nitropack)($|/)|@nuxt/|(\\.\\.?/)+nuxt/)", message = "Only `src/nuxt` may depend on nuxt." },
+	] },
+] }
+
+[[lint.overrides]]
+files = ["packages/cms/src/nuxt/**/*.{ts,tsx}"]
+rules = { "no-restricted-imports" = [
+	"error",
+	{ patterns = [
+		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
+		{ regex = "^(astro($|[:/])|@astrojs/|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
+		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
 	] },
 ] }
 
@@ -62,6 +76,7 @@ rules = { "no-restricted-imports" = [
 		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
 		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
+		{ regex = "^((nuxt|h3|nitropack)($|/)|@nuxt/|(\\.\\.?/)+nuxt/)", message = "Only `src/nuxt` may depend on nuxt." },
 		{ regex = "^(node|bun):", message = "The admin ui runs in the browser." },
 		{ regex = "^(\\.\\./)+(?!\\.\\./|(components|editor|react|schema|shared|ui|views)/)", allowTypeImports = true, message = "The admin ui may only import types from server code. Modules which also work in the browser belong in `src/shared`, or `src/admin/shared`." },
 	] },
@@ -76,6 +91,7 @@ rules = { "no-restricted-imports" = [
 		{ regex = "^#/", message = "Use a relative import: `#/` imports are kept as-is in the published files and do not resolve for consumers." },
 		{ regex = "^(astro($|[:/])|@astrojs/|virtual:|(\\.\\.?/)+astro/)", message = "Only `src/astro` may depend on astro." },
 		{ regex = "^(next($|/)|(\\.\\.?/)+next/)", message = "Only `src/next` may depend on next.js." },
+		{ regex = "^((nuxt|h3|nitropack)($|/)|@nuxt/|(\\.\\.?/)+nuxt/)", message = "Only `src/nuxt` may depend on nuxt." },
 		{ regex = "^(node|bun):", message = "The editor runs in the browser." },
 		{ regex = "^(react($|-|/)|@tiptap/react|lucide-react|tailwind-|vue($|/)|@vue/|svelte|solid-js)", message = "Only the admin ui, `src/react`, and adapters may depend on a ui framework." },
 		{ regex = "^(\\.\\.?/)+(admin/|react/|views/)*(components|views|react)/", message = "Only the admin ui, `src/react`, and adapters may depend on components." },
