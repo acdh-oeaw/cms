@@ -2,6 +2,7 @@ import { type Auth, type AuthOptions, createAuth } from "./auth/sessions.ts";
 import { cacheTags, getInvalidationTags, invalidateWithRepeat } from "./cache.ts";
 import { type Comments, createComments } from "./comments.ts";
 import { type Draft, type Drafts, createDrafts } from "./drafts.ts";
+import { type EventHandler, withEvents } from "./events.ts";
 import { type Logger, getLogger } from "./logger.ts";
 import type { AssetStorage } from "./media/assets.ts";
 import { type MediaEntryData, getMediaUrl, mediaCollectionName } from "./media/collection.ts";
@@ -42,6 +43,11 @@ export interface CmsOptions<TConfig extends Config> {
 	images?: ImageService;
 	/** Site search, see `cms.search()`. The index is kept up to date when content changes. */
 	search?: SearchOptions<TConfig>;
+	/**
+	 * Called after e.g. a review was requested, or a comment added, for notifications. Nobody waits for it, and errors are
+	 * only logged. In next.js, use `after()` in it, so that it is not cut off once the response is sent.
+	 */
+	onEvent?: EventHandler;
 	/** By name, served at `/api/webhooks/<name>`. */
 	webhooks?: Readonly<Record<string, ContentWebhook>>;
 	/** In bytes, 20mb by default. The server's limit for request bodies must not be lower. */
@@ -143,11 +149,28 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		);
 	}
 
-	const drafts = createDrafts({ config, storage, logger: getLogger({ logger }) });
-	const comments = createComments({ config, storage, drafts });
+	const { drafts, comments } = createEntryServices();
 
 	let auth: Auth | undefined;
 	let media: MediaService | undefined;
+
+	function createEntryServices(): { drafts: Drafts; comments: Comments } {
+		const { onEvent } = options;
+		const drafts = createDrafts({ config, storage, logger: getLogger({ logger }) });
+		const comments = createComments({ config, storage, drafts });
+
+		return onEvent != null
+			? withEvents({
+					config,
+					baseUrl,
+					storage,
+					drafts,
+					comments,
+					onEvent,
+					logger: getLogger({ logger }),
+				})
+			: { drafts, comments };
+	}
 
 	function getAuth(): Auth {
 		auth ??= createAuth(typeof options.auth === "function" ? options.auth() : options.auth, {

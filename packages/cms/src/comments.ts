@@ -69,7 +69,7 @@ export interface Comments {
 		field?: string;
 		actor: Actor;
 		now?: Date;
-	}) => Promise<Result<void, WriteError>>;
+	}) => Promise<Result<Comment, WriteError>>;
 	resolve: (params: CommentParams & { now?: Date }) => Promise<Result<void, WriteError>>;
 	reopen: (params: CommentParams) => Promise<Result<void, WriteError>>;
 	/** Only for whoever wrote it, and for editors. */
@@ -242,9 +242,11 @@ export function createComments(params: {
 			const id = randomUUID();
 			const comment = { id, text, field, author: getAuthor(actor), at: now.toISOString() };
 
-			return commit(resolved.value, actor, (_revision, directory) =>
+			const result = await commit(resolved.value, actor, (_revision, directory) =>
 				Promise.resolve(put(`${directory}/${id}`, comment).map((change) => [change])),
 			);
+
+			return result.map(() => comment);
 		},
 
 		resolve({ now = new Date(), ...params }) {

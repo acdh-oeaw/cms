@@ -103,6 +103,46 @@ Then search with `cms.search({ query, page: 1, perPage: 10 })`, with a `query` w
 - A backend of your own, i.e. a `SearchBackend`, only needs to replace all documents at once, remember their revision, and
   search them.
 
+## Notifications
+
+`onEvent` is called after something happened which others may want to know about. What to do then is up to the app, e.g. to
+send an email, or a message to a chat:
+
+```ts
+createCms({
+	// ...
+	async onEvent(event) {
+		if (event.type === "changes-requested" && event.requestedBy.email !== event.actor.email) {
+			await sendEmail({
+				to: event.requestedBy.email,
+				subject: `Changes requested: ${event.label}`,
+				text: `${event.note}\n\n${event.url}`,
+			});
+		}
+	},
+});
+```
+
+| `type`              | Also has                                     |
+| ------------------- | -------------------------------------------- |
+| `review-requested`  |                                              |
+| `review-approved`   | `requestedBy`                                |
+| `changes-requested` | `requestedBy`, `note`                        |
+| `comment-added`     | `comment`                                    |
+| `published`         | `locale`, if only one language was published |
+| `deleted`           |                                              |
+
+All have the `target`, its `label`, the `url` where it is edited, and the `actor`, i.e. who did it.
+
+- It is also called for changes by code of the app, with `cms.drafts`, or `cms.comments`, but not for pushes to the
+  repository.
+- The admin UI does not wait for it, and does not show if it fails. Errors are logged, and there is no second attempt.
+- Where a process may stop after the response, use what the platform has for work after it. In Next.js, wrap the work in
+  `after()` from `next/server`, before anything else is awaited.
+- **With the GitHub sign-in, email addresses are `noreply` addresses by default, which do not receive mail.** Send a message
+  to a chat, or look up the address by `event.requestedBy.email`. With `commitEmail: "primary"`, they are real addresses, but
+  then these are also in commits, and comments, where everyone who can read the repository can read them.
+
 ## Logging
 
 Problems which are not shown to anyone in detail, e.g. why a sign-in failed, are logged with `console` - or with Astro's

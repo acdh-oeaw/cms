@@ -14,6 +14,7 @@ export { cacheTags, getInvalidationTags } from "./cache.ts";
 export { type AssetsOptions, type Cms, type CmsOptions, createCms } from "./cms.ts";
 export type { Comment, Comments } from "./comments.ts";
 export type { Draft, Drafts, EntryVersions, Review, ReviewDecision } from "./drafts.ts";
+export type { CmsEvent, EventHandler } from "./events.ts";
 export type { Logger } from "./logger.ts";
 export type { AssetStorage } from "./media/assets.ts";
 export { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
