@@ -105,6 +105,9 @@ See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-ne
 
 ## Reading content, and caching
 
+Prerendered pages are supported, and do not need a new build after publishing: Next.js renders them again when their content
+changes - for dynamic routes, see the note on `generateStaticParams()` below. Fully static sites, with `output: "export"`, are not, since the admin UI needs a server.
+
 Call `getContent()` in a function or component with `"use cache"`. It adds cache tags for everything which is read, and
 publishing invalidates them right away, so content can be cached for long:
 

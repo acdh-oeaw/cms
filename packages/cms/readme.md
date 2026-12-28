@@ -7,9 +7,12 @@ repository, or with a storage adapter of your own.
 It comes with adapters for [Astro](https://astro.build) and [Next.js](https://nextjs.org).
 [Other frameworks](docs/custom-ui.md#other-frameworks) can be connected too, see the example app for Nuxt.
 
+Public pages can be rendered on demand, or prerendered at build time, see [Astro](docs/astro.md#rendering), and
+[Next.js](docs/next.md#reading-content-and-caching). The admin UI needs a server in both cases.
+
 ## Documentation
 
-- [Astro](docs/astro.md), and [Next.js](docs/next.md): setup, caching, previews, and customising the admin UI
+- [Astro](docs/astro.md), and [Next.js](docs/next.md): setup, rendering, caching, previews, and customising the admin UI
 - [Content](docs/content.md): define collections and fields, read content, and change the schema
 - [Admin pages of your own](docs/admin-ui.md): components, and styles
 - [An admin UI of your own](docs/custom-ui.md): with other components
@@ -34,3 +37,5 @@ This site uses `@acdh-oeaw/cms`. Before changing content, its schema, or code wh
 - Routes are fixed: `/admin`, `/api/cms`, `/api/webhooks`, and `/media`. A base path is not supported.
 - Content must be stored below `content/`, and published content is read from the `main` branch.
 - The admin UI is in English.
+- Sites without any server are [not supported yet](https://github.com/acdh-oeaw/cms/issues/68): public pages can be static files,
+  but the admin UI, and images, need one.

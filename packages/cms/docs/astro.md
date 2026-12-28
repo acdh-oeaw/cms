@@ -26,7 +26,7 @@ export default defineConfig({
 			brand: { name: "My site", logo: "/logo.svg" },
 		}),
 	],
-	output: "server",
+	output: "server", // or "static", see "Rendering" below
 	site: "https://www.example.org",
 });
 ```
@@ -54,6 +54,23 @@ See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-as
 For a site in several languages, read from `Astro.locals.content.withLocale(locale)`, see
 [translations](content.md#translations).
 
+## Rendering
+
+Public pages can be rendered on demand, or prerendered at build time. Both are fully supported, also side by side in one
+site. The admin UI, its API, and files below `/media` are always rendered on demand, so the site needs an adapter in both
+cases.
+
+|                             | On demand                                                                      | Prerendered                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| In `astro.config.ts`        | `output: "server"`                                                             | `output: "static"`, or `prerender = true` in single pages                                              |
+| After publishing            | changes are shown right away                                                   | changes are shown after a new build                                                                    |
+| Previews                    | work with `?preview`                                                           | need pages of their own                                                                                |
+| If content is not available | pages which are not [cached](#caching) fail                                    | pages stay up                                                                                          |
+| Example                     | [example-astro](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro) | [example-astro-prerendered](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro-prerendered) |
+
+Prerendering suits sites which do not change many times a day, and can wait for a build. See [prerendering](#prerendering) for
+what it needs.
+
 ## Previews
 
 Add `?preview` to the URL of a page to render it with all drafts, for signed-in users. This needs nothing else, as long as
@@ -61,8 +78,8 @@ the page reads content with `Astro.locals.content`. Prerendered pages cannot do 
 
 ## Prerendering
 
-With `output: "static"`, or `prerender = true` in a page, public pages can be prerendered, while the admin UI, its API, and files below `/media` are still rendered by the server.
-`getStaticPaths()` has no access to `Astro.locals`, so it needs a reader of its own:
+Prerendered pages read content like all others, with `Astro.locals.content`. Only `getStaticPaths()` has no
+access to `Astro.locals`, so it needs a reader of its own:
 
 ```astro
 ---
