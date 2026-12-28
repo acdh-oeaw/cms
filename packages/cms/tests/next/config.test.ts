@@ -36,3 +36,29 @@ test("wraps a function which returns a config, or a promise", async () => {
 		getExpected(false),
 	);
 });
+
+test("does not call getters in `define`", () => {
+	let calls = 0;
+
+	const wrapped = withCms({
+		compiler: {
+			define: {
+				get A() {
+					calls += 1;
+
+					return "a";
+				},
+			},
+		},
+	})(PHASE_PRODUCTION_BUILD);
+
+	expect(calls).toBe(0);
+	expect(wrapped.compiler?.define?.A).toBe("a");
+	expect(calls).toBe(1);
+});
+
+test("sets whether it runs in development, also when the config defines it", () => {
+	const wrapped = withCms({ compiler: { define: { __ACDH_CMS_DEV__: true } } });
+
+	expect(wrapped(PHASE_PRODUCTION_BUILD).compiler?.define).toEqual({ __ACDH_CMS_DEV__: false });
+});
