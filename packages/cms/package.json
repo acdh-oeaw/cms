@@ -9,8 +9,12 @@
 		"url": "git+https://github.com/acdh-oeaw/cms.git",
 		"directory": "packages/cms"
 	},
+	"bin": {
+		"acdh-cms": "./bin/acdh-cms.js"
+	},
 	"files": [
 		"agents.md",
+		"bin",
 		"dist",
 		"docs",
 		"license",

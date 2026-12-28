@@ -10,6 +10,7 @@ export {
 	type Role,
 	canPublish,
 } from "./auth/types.ts";
+export { type ContentCheck, type ContentIssue, checkContent } from "./check-content.ts";
 export { cacheTags, getInvalidationTags } from "./cache.ts";
 export { type AssetsOptions, type Cms, type CmsOptions, createCms } from "./cms.ts";
 export type { Comment, Comments } from "./comments.ts";

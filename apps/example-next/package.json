@@ -6,6 +6,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "bun run --bun next build",
+		"content:check": "bun run --bun acdh-cms check-content --strict",
 		"dev": "bun run --bun next dev",
 		"start": "bun run --bun next start",
 		"types:check": "bun run --bun next typegen && bun run --bun tsc --noEmit"
