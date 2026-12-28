@@ -12,10 +12,14 @@ function addCmsConfig(config: NextConfig, phase: string): NextConfig {
 		cacheComponents: true,
 		compiler: {
 			...config.compiler,
-			define: {
-				...config.compiler?.define,
-				__ACDH_CMS_DEV__: phase === PHASE_DEVELOPMENT_SERVER,
-			},
+			/** Copies getters without calling them, because next.js only reads the values when it bundles. */
+			define: Object.defineProperties(
+				{},
+				{
+					...Object.getOwnPropertyDescriptors(config.compiler?.define ?? {}),
+					__ACDH_CMS_DEV__: { value: phase === PHASE_DEVELOPMENT_SERVER, enumerable: true },
+				},
+			),
 		},
 	};
 }
