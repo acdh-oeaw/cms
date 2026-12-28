@@ -1,0 +1,61 @@
+---
+import Layout from "../layouts/layout.astro";
+
+/** The search index is created after the build, from the prerendered pages, see `package.json`. It is searched in the browser. */
+---
+
+<Layout title="Search">
+	<h1>Search</h1>
+	<form>
+		<input type="search" name="q" aria-label="Search" />
+		<button type="submit">Search</button>
+	</form>
+	<p id="status" role="status"></p>
+	<ul id="results"></ul>
+</Layout>
+
+<script>
+	interface Pagefind {
+		search: (
+			query: string,
+		) => Promise<{
+			results: Array<{ data: () => Promise<{ url: string; excerpt: string; meta: { title: string } }> }>;
+		}>;
+	}
+
+	const query = new URLSearchParams(window.location.search).get("q")?.trim() ?? "";
+	const status = document.querySelector("#status")!;
+
+	async function search(): Promise<void> {
+		/** A variable, since the file only exists after the build. */
+		const url = "/pagefind/pagefind.js";
+		const pagefind = (await import(/* @vite-ignore */ url)) as Pagefind;
+		const { results } = await pagefind.search(query);
+		const pages = await Promise.all(results.slice(0, 10).map((result) => result.data()));
+
+		status.textContent = `${String(results.length)} results`;
+		document.querySelector("#results")!.replaceChildren(
+			...pages.map((page) => {
+				const link = document.createElement("a");
+				link.href = page.url;
+				link.textContent = page.meta.title;
+
+				const excerpt = document.createElement("p");
+				/** Escaped by pagefind, except for the highlights. */
+				excerpt.innerHTML = page.excerpt;
+
+				const item = document.createElement("li");
+				item.append(link, excerpt);
+
+				return item;
+			}),
+		);
+	}
+
+	if (query !== "") {
+		document.querySelector("input")!.value = query;
+		search().catch(() => {
+			status.textContent = "The search only works after a build, not in development.";
+		});
+	}
+</script>

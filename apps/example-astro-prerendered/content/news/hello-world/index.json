@@ -1,0 +1,21 @@
+{
+	"title": "Hello world",
+	"publicationDate": "2026-12-01",
+	"content": {
+		"type": "doc",
+		"content": [
+			{
+				"type": "paragraph",
+				"content": [
+					{ "type": "text", "text": "Read how this site is " },
+					{
+						"type": "text",
+						"text": "built ahead",
+						"marks": [{ "type": "link", "attrs": { "href": "entry:news/built-ahead" } }]
+					},
+					{ "type": "text", "text": "." }
+				]
+			}
+		]
+	}
+}

@@ -1,0 +1,12 @@
+---
+import Home from "../components/home.astro";
+
+const home = await Astro.locals.content.singleton("home");
+
+/** Rather no build than a site without a home page. */
+if (home == null) {
+	throw new Error("The home page is not published.");
+}
+---
+
+<Home home={home} />

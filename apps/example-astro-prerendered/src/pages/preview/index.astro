@@ -1,0 +1,13 @@
+---
+import Home from "../../components/home.astro";
+
+export const prerender = false;
+
+const home = await Astro.locals.content.singleton("home");
+
+if (home == null) {
+	return new Response(null, { status: 404 });
+}
+---
+
+<Home home={home} />

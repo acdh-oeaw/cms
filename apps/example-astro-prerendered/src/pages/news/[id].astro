@@ -1,0 +1,17 @@
+---
+import { cms } from "../../cms/server.ts";
+import NewsEntry from "../../components/news-entry.astro";
+
+/** Has no access to `Astro.locals`, so it needs a reader of its own. */
+export async function getStaticPaths() {
+	const news = await cms.createReader().list("news");
+
+	return news.map((entry) => {
+		return { params: { id: entry.id } };
+	});
+}
+
+const entry = await Astro.locals.content.entry("news", Astro.params.id);
+---
+
+{entry != null && <NewsEntry data={entry.data} />}

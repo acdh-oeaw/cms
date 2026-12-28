@@ -1,0 +1,7 @@
+---
+import NewsList from "../../components/news-list.astro";
+
+const news = await Astro.locals.content.list("news");
+---
+
+<NewsList news={news} />
