@@ -9,7 +9,7 @@ import { createDevelopmentAuthProvider } from "../src/auth/providers/development
 import type { AuthProvider } from "../src/auth/types.ts";
 import { type CmsOptions, createCms } from "../src/cms.ts";
 import type { AssetStorage } from "../src/media/assets.ts";
-import { createMediaCollection } from "../src/media/collection.ts";
+import { createMediaCollection } from "../src/shared/media-collection.ts";
 import { createImgproxyImageService } from "../src/media/imgproxy.ts";
 import { type Config, collection, defineConfig, fields } from "../src/schema/index.ts";
 import type { Reader } from "../src/reader.ts";

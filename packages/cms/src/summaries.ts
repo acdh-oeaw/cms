@@ -4,7 +4,7 @@ import type { Actor } from "./auth/types.ts";
 import type { Cms } from "./cms.ts";
 import { type Comment, canRemoveComment } from "./comments.ts";
 import type { Draft, Review } from "./drafts.ts";
-import { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
+import { type MediaEntryData, mediaCollectionName } from "./shared/media-collection.ts";
 import type { AnyCollection, AnySingleton } from "./schema/config.ts";
 import { type Fields, isReferenceField } from "./schema/fields.ts";
 import { forEachField } from "./schema/index.ts";

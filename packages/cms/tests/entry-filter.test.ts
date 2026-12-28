@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 
-import { addEntryFilter, filterEntries, parseEntryFilter } from "../src/admin/entry-filter.ts";
+import {
+	addEntryFilter,
+	filterEntries,
+	parseEntryFilter,
+} from "../src/admin/shared/entry-filter.ts";
 import type { EntrySummary } from "../src/summaries.ts";
 
 function createEntry(id: string, label: string, changes: Partial<EntrySummary> = {}): EntrySummary {

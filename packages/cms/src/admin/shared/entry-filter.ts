@@ -1,4 +1,4 @@
-import type { EntrySummary } from "../summaries.ts";
+import type { EntrySummary } from "../../summaries.ts";
 
 /** What the list of entries can be limited to. `invalid` entries do not match the schema, e.g. incomplete drafts. */
 export const entryFilterStatuses = ["changed", "draft", "invalid", "untranslated"] as const;

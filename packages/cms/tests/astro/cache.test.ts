@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { createTaggedReader, limitMaxAge } from "../../src/astro/cache.ts";
 import { createCms } from "../../src/cms.ts";
-import { createMediaCollection } from "../../src/media/collection.ts";
+import { createMediaCollection } from "../../src/shared/media-collection.ts";
 import { collection, defineConfig, fields } from "../../src/schema/index.ts";
 import { createMemoryStorage } from "../memory-storage.ts";
 import { createCache } from "./fake-cache.ts";

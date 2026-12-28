@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { ReviewSummary } from "../../summaries.ts";
-import { reviewLabels } from "../messages.ts";
+import { reviewLabels } from "../shared/messages.ts";
 import { Badge } from "./ui/badge.tsx";
 
 const intents = {

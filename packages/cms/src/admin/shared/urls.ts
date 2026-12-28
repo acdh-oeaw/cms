@@ -1,5 +1,5 @@
-import { mediaCollectionName } from "../media/collection.ts";
-import type { EntryTarget } from "../target.ts";
+import { mediaCollectionName } from "../../shared/media-collection.ts";
+import type { EntryTarget } from "../../target.ts";
 
 /** Where an entry, or a singleton, is edited. Safe to import in the browser. */
 export function getEntryUrl(target: EntryTarget): string {

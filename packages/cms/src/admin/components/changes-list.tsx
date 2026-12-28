@@ -15,7 +15,7 @@ import {
 	isTextNode,
 	parseEntryLink,
 } from "../../schema/rich-text.ts";
-import { changeLabels } from "../messages.ts";
+import { changeLabels } from "../shared/messages.ts";
 import { getSummary } from "./collapsible.tsx";
 import { FormContext } from "./field-control.tsx";
 import { Value } from "./original-value.tsx";

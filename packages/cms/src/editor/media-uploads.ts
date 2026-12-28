@@ -3,7 +3,7 @@ import {
 	getUploadContentType,
 	isImage,
 	mediaContentTypes,
-} from "../media/content-types.ts";
+} from "../shared/content-types.ts";
 import { type ApiError, uploadMedia } from "./client.ts";
 import type { Option } from "./options.ts";
 import { type Store, createStore } from "./store.ts";

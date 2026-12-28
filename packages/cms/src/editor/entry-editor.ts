@@ -16,7 +16,7 @@ import {
 	isTranslatable,
 	removeTranslation,
 } from "../schema/translations.ts";
-import { slugify } from "../slug.ts";
+import { slugify } from "../shared/slug.ts";
 import type { ReviewSummary } from "../summaries.ts";
 import {
 	type ApiError,

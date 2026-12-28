@@ -16,7 +16,7 @@ import {
 	filterEntries,
 	hasStatus,
 	isUntranslated,
-} from "../entry-filter.ts";
+} from "../shared/entry-filter.ts";
 import type { CollectionProps, EntrySummary } from "../page-props.ts";
 
 const statusBadges = {

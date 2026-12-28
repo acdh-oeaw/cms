@@ -25,7 +25,7 @@ import {
 	useCollapsedItems,
 } from "./collapsible.tsx";
 import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "../../editor/form.ts";
-import { getIssueMessage } from "../messages.ts";
+import { getIssueMessage } from "../shared/messages.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
 import { getTextLanguage } from "../../editor/language.ts";

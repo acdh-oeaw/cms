@@ -5,7 +5,7 @@ import { createApiHandler } from "../src/api.ts";
 import { createAllowlistAuthorizer } from "../src/auth/authorizers.ts";
 import type { AuthProvider } from "../src/auth/types.ts";
 import { createCms } from "../src/cms.ts";
-import { createMediaCollection } from "../src/media/collection.ts";
+import { createMediaCollection } from "../src/shared/media-collection.ts";
 import type { CookieOptions } from "../src/request.ts";
 import { collection, defineConfig, fields } from "../src/schema/index.ts";
 import type { Logger } from "../src/logger.ts";

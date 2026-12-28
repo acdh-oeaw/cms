@@ -129,8 +129,8 @@
 			"default": "./dist/admin/pages-public.js"
 		},
 		"./admin/messages": {
-			"types": "./dist/admin/messages.d.ts",
-			"default": "./dist/admin/messages.js"
+			"types": "./dist/admin/shared/messages.d.ts",
+			"default": "./dist/admin/shared/messages.js"
 		},
 		"./admin/views": {
 			"types": "./dist/admin/views/public.d.ts",

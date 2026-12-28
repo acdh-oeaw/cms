@@ -20,7 +20,7 @@ import {
 import { forEachField } from "./field-tree.ts";
 import { createMessage } from "./messages.ts";
 import type { RichTextField } from "./rich-text.ts";
-import { mediaCollectionName } from "../media/collection-name.ts";
+import { mediaCollectionName } from "../shared/media-collection-name.ts";
 import { findMissingBlockTranslations } from "./translate-blocks.ts";
 
 /** Augmented by apps, so that `preview` knows the names of the locales, since it is defined before the config is. */

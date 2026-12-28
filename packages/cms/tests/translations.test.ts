@@ -28,7 +28,7 @@ import {
 	localize,
 	removeTranslation,
 } from "../src/schema/translations.ts";
-import { extractText } from "../src/search/text.ts";
+import { extractText } from "../src/shared/text.ts";
 import { createMemorySearchBackend } from "../src/search/memory.ts";
 import { validate } from "../src/writer.ts";
 import { getRejection } from "./helpers.ts";

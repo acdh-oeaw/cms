@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { EditorTarget } from "../../editor/client.ts";
 import type { EntryEditor } from "../../editor/entry-editor.ts";
 import { useEntryHistory } from "../../react/use-entry-history.ts";
-import { formatDateTime, getErrorMessage } from "../messages.ts";
+import { formatDateTime, getErrorMessage } from "../shared/messages.ts";
 import { ChangesList } from "./changes-list.tsx";
 import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";

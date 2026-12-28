@@ -7,7 +7,7 @@ import { fields } from "../src/schema/index.ts";
 import { createSearchIndex as createIndex } from "../src/search/index.ts";
 import { createMemorySearchBackend } from "../src/search/memory.ts";
 import { createSnippet } from "../src/search/snippet.ts";
-import { extractText } from "../src/search/text.ts";
+import { extractText } from "../src/shared/text.ts";
 import type { SearchBackend, SearchDocument } from "../src/search/types.ts";
 import { getRejection } from "./helpers.ts";
 

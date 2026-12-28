@@ -1,5 +1,5 @@
 import type { ApiErrorBody } from "../api-errors.ts";
-import type { MediaContentType } from "../media/content-types.ts";
+import type { MediaContentType } from "../shared/content-types.ts";
 import type { CommentSummary, ReviewSummary, UsageSummary, VersionSummary } from "../summaries.ts";
 import type { Option } from "./options.ts";
 

@@ -1,6 +1,6 @@
 import type { AnyCollection, Config } from "../schema/config.ts";
 import { isTranslatable, localize } from "../schema/translations.ts";
-import { type MediaEntryData, mediaCollectionName } from "./collection.ts";
+import { type MediaEntryData, mediaCollectionName } from "../shared/media-collection.ts";
 
 /**
  * The data of a media entry for an image in a page. Without a translation, `alt` is empty - rather than in another

@@ -67,7 +67,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "./ui/select.ts
 import { TextField } from "./ui/text-field.tsx";
 import { Text } from "./ui/text.tsx";
 import { Toolbar, ToolbarGroup, ToolbarItem, ToolbarSeparator } from "./ui/toolbar.tsx";
-import { mediaCollectionName } from "../../media/collection.ts";
+import { mediaCollectionName } from "../../shared/media-collection.ts";
 import type { Block } from "../../schema/fields.ts";
 import {
 	type RichTextDocument,
@@ -80,7 +80,7 @@ import {
 	isSafeHref,
 	parseEntryLink,
 } from "../../schema/rich-text.ts";
-import { extractText } from "../../search/text.ts";
+import { extractText } from "../../shared/text.ts";
 
 function useBlockNode(props: NodeViewProps) {
 	const { node, extension } = props;

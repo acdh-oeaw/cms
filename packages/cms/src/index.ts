@@ -17,8 +17,8 @@ export type { Draft, Drafts, EntryVersions, Review, ReviewDecision } from "./dra
 export type { CmsEvent, EventHandler } from "./events.ts";
 export type { Logger } from "./logger.ts";
 export type { AssetStorage } from "./media/assets.ts";
-export { type MediaEntryData, mediaCollectionName } from "./media/collection.ts";
-export { isRasterImage } from "./media/content-types.ts";
+export { type MediaEntryData, mediaCollectionName } from "./shared/media-collection.ts";
+export { isRasterImage } from "./shared/content-types.ts";
 export type { ImageLoader, ImageOptions, ImageService, ImageSource } from "./media/images.ts";
 export type { MediaService, MediaUsage } from "./media/service.ts";
 export { getContentAlternates, getContentPaths } from "./paths.ts";

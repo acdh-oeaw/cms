@@ -1,14 +1,14 @@
 import { ChevronRight, Eye, FileText, Image, PanelsTopLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { mediaCollectionName } from "../../media/collection.ts";
+import { mediaCollectionName } from "../../shared/media-collection.ts";
 import { PageHeader } from "../components/page-header.tsx";
 import { ReviewBadge } from "../components/review-badge.tsx";
 import { Badge } from "../components/ui/badge.tsx";
 import { buttonStyles } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
 import { Heading } from "../components/ui/heading.tsx";
-import { getReviewDescription, navigationSections } from "../messages.ts";
+import { getReviewDescription, navigationSections } from "../shared/messages.ts";
 import type { DashboardProps } from "../page-props.ts";
 
 export function DashboardView(props: DashboardProps): ReactNode {

@@ -3,9 +3,9 @@ import { type ComponentType, type ReactNode, Suspense } from "react";
 
 import "../admin/styles/admin.css";
 import { PageHeader, PageLoader } from "../admin/components/public.ts";
-import { getFileCount, getPageTitle } from "../admin/messages.ts";
+import { getFileCount, getPageTitle } from "../admin/shared/messages.ts";
 import { getNavigation } from "../admin/navigation.ts";
-import type { Brand, NavigationLink } from "../admin/options.ts";
+import type { Brand, NavigationLink } from "../admin/shared/options.ts";
 import {
 	type PageResult,
 	loadCollection,
@@ -31,7 +31,7 @@ import type { Cms } from "../cms.ts";
 import { AdminNavigation } from "./admin-components.tsx";
 import { getSession } from "./session.ts";
 
-export type { Brand, NavigationLink } from "../admin/options.ts";
+export type { Brand, NavigationLink } from "../admin/shared/options.ts";
 
 export interface AdminOptions {
 	brand?: Brand;

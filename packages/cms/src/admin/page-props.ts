@@ -3,7 +3,7 @@ import type { EntryEditorOptions } from "../editor/entry-editor.ts";
 import type { EntrySummary, ReferenceOption, ReviewSummary, UsageSummary } from "../summaries.ts";
 import type { Revision } from "../storage/types.ts";
 import type { EntryTarget } from "../target.ts";
-import type { Brand } from "./options.ts";
+import type { Brand } from "./shared/options.ts";
 
 /** What the pages of the admin ui show, independent of the components which do so. Everything is serialisable. */
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Cms } from "../cms.ts";
-import { mediaCollectionName } from "../media/collection.ts";
+import { mediaCollectionName } from "../shared/media-collection.ts";
 import { getImageData } from "../media/entry.ts";
 import type { Reader } from "../reader.ts";
 import type { Config } from "../schema/config.ts";

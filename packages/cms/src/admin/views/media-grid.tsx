@@ -1,7 +1,7 @@
 import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { getContentTypeLabel } from "../../media/content-types.ts";
+import { getContentTypeLabel } from "../../shared/content-types.ts";
 import type { ReferenceOption } from "../../summaries.ts";
 
 export interface MediaGridProps {
