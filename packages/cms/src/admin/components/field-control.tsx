@@ -365,6 +365,15 @@ function FieldInput(props: FieldControlProps): ReactNode {
 
 		case "reference": {
 			const options = referenceOptions[(field as ReferenceField).collection] ?? [];
+			/** Otherwise, the input is just empty, although there is a value. */
+			const isMissing =
+				typeof value === "string" && value !== "" && !options.some(({ id }) => id === value);
+			const description = [
+				field.description,
+				isMissing && `Missing entry “${value}”: it is not published, or does not exist anymore.`,
+			]
+				.filter((sentence) => typeof sentence === "string")
+				.join(" ");
 
 			return (
 				<ComboBox
@@ -376,7 +385,11 @@ function FieldInput(props: FieldControlProps): ReactNode {
 						onTextChange(key == null ? "" : String(key));
 					}}
 				>
-					{label}
+					<FieldLabel
+						label={field.label}
+						description={description !== "" ? description : undefined}
+						isOptional={field.optional}
+					/>
 					<ComboBoxInput placeholder="Search…" />
 					{error}
 					<ComboBoxContent>

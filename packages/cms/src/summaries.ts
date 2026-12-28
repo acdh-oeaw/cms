@@ -10,7 +10,7 @@ import { type Fields, isReferenceField } from "./schema/fields.ts";
 import { forEachField } from "./schema/index.ts";
 import type { RichTextField } from "./schema/rich-text.ts";
 import { getEntryLocales, getFieldValue, isTranslatable } from "./schema/translations.ts";
-import { type Revision, resolvePublished } from "./storage/types.ts";
+import { type Revision, type Version, resolvePublished } from "./storage/types.ts";
 import { type EntryTarget, getTargetKey } from "./target.ts";
 import type { EntryUsage } from "./usages.ts";
 
@@ -99,6 +99,18 @@ export function getCommentSummary(comment: Comment, actor: Actor): CommentSummar
 		resolvedAt: resolved?.at,
 		canRemove: canRemoveComment(comment, actor),
 	};
+}
+
+/** A published version for display: without email addresses. */
+export interface VersionSummary {
+	revision: string;
+	author: string;
+	/** An iso date-time. */
+	at: string;
+}
+
+export function getVersionSummary({ revision, author, at }: Version): VersionSummary {
+	return { revision, author: author.name, at };
 }
 
 export interface ReferenceOption {

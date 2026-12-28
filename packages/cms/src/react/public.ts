@@ -4,4 +4,5 @@
 
 export { useComments } from "./use-comments.ts";
 export { useEntryEditor } from "./use-entry-editor.ts";
+export { useEntryHistory } from "./use-entry-history.ts";
 export { useMediaUploads } from "./use-media-uploads.ts";

@@ -1,6 +1,6 @@
 import type { ApiErrorBody } from "../api-errors.ts";
 import type { MediaContentType } from "../media/content-types.ts";
-import type { CommentSummary, ReviewSummary, UsageSummary } from "../summaries.ts";
+import type { CommentSummary, ReviewSummary, UsageSummary, VersionSummary } from "../summaries.ts";
 import type { Option } from "./options.ts";
 
 /** The client for the api at `/api/cms`, for the browser. Requests are authenticated with the session cookie. */
@@ -30,6 +30,11 @@ export interface PublishedEntry {
 	revision: string;
 	/** Whether changes to other languages remain, after publishing only one. */
 	hasDraft: boolean;
+}
+
+export interface EntryVersionsPage {
+	versions: ReadonlyArray<VersionSummary>;
+	hasMore: boolean;
 }
 
 export interface EntryComments {
@@ -98,6 +103,10 @@ export interface EntryClient {
 	reopenComment: (id: string) => Promise<ApiResult<EntryComments>>;
 	/** Only for whoever wrote it, and editors, see `canRemove`. */
 	removeComment: (id: string) => Promise<ApiResult<EntryComments>>;
+	/** The published versions, the latest first. `page` starts at 1. Not found if the storage has no history. */
+	loadHistory: (params: { page: number }) => Promise<ApiResult<EntryVersionsPage>>;
+	/** `data` is `undefined` if the entry was deleted with this version. */
+	loadVersion: (revision: string) => Promise<ApiResult<{ data?: unknown }>>;
 	/** Other entries which use the entry. Reads many entries, so only load them when needed. */
 	loadUsages: (signal?: AbortSignal) => Promise<ApiResult<{ usages: Array<UsageSummary> }>>;
 }
@@ -122,6 +131,8 @@ export function createEntryClient(target: EditorTarget): EntryClient {
 		resolveComment: (id) => send(`${url}/comments/${id}/resolve`, "POST"),
 		reopenComment: (id) => send(`${url}/comments/${id}/resolve`, "DELETE"),
 		removeComment: (id) => send(`${url}/comments/${id}`, "DELETE"),
+		loadHistory: ({ page }) => send(`${url}/history?page=${String(page)}`, "GET"),
+		loadVersion: (revision) => send(`${url}/history/${encodeURIComponent(revision)}`, "GET"),
 		loadUsages: (signal) => send(`${url}/usages`, "GET", undefined, signal),
 	};
 }

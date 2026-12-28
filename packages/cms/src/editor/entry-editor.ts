@@ -2,6 +2,8 @@ import { type Change, getChanges } from "../schema/changes.ts";
 import type { AnyCollection, AnySingleton, Config } from "../schema/config.ts";
 import { mergeChanges } from "../schema/merge.ts";
 import { getLocaleVersion } from "../schema/publish-locale.ts";
+import { collectReferences } from "../schema/references.ts";
+import { getRestoredData } from "../schema/restore.ts";
 import { addSectionIds } from "../schema/section-ids.ts";
 import {
 	addTranslation,
@@ -51,6 +53,8 @@ export interface EntryEditorOptions {
 	referenceOptions: Record<string, Array<Option>>;
 	/** Whether the user may publish, and delete published entries - contributors only save drafts. */
 	canPublish: boolean;
+	/** Whether the storage has earlier versions of entries. */
+	hasHistory?: boolean;
 	/** Set if someone asked for the draft to be reviewed - and published. */
 	review?: ReviewSummary;
 	/** Where the "back" link, and deleting, lead. Defaults to the collection's entry list. */
@@ -124,7 +128,7 @@ export interface EntryEditorState {
 	 */
 	getValue: (path: Path) => unknown;
 	/**
-	 * Changes when `data` is replaced with the changes of someone else. Use it as the `key` of fields which keep their own
+	 * Changes when `data` is replaced, with the changes of someone else, or an earlier version. Use it as the `key` of fields which keep their own
 	 * state, e.g. rich text editors.
 	 */
 	version: number;
@@ -143,6 +147,8 @@ export interface EntryEditorState {
 	isNew: boolean;
 	hasDraft: boolean;
 	isPublished: boolean;
+	/** Whether there are published versions to restore, see `createEntryHistoryStore()`. */
+	hasHistory: boolean;
 	/** `undefined` unless a review was requested. */
 	review: ReviewSummary | undefined;
 	/** Whether the user may publish, and decide on reviews. Others can request one. */
@@ -174,6 +180,18 @@ export interface EntryEditorActions {
 	setValue: (path: Path, value: unknown) => void;
 	/** How the entry differs from the published version, including unsaved changes. */
 	getChanges: () => ReadonlyArray<Change>;
+	/** What `restore()` would change. */
+	getRestoreChanges: (version: unknown) => ReadonlyArray<Change>;
+	/**
+	 * Published entries, and files, which an earlier version uses, but which do not exist anymore: only their id is stored.
+	 * The site leaves them out, so warn before restoring it.
+	 */
+	getMissingReferences: (version: unknown) => ReadonlyArray<{ collection: string; id: string }>;
+	/**
+	 * Replaces what is edited with the data of an earlier version, except for read-only fields. It is not saved, so it can be
+	 * checked, and changed, before.
+	 */
+	restore: (version: unknown) => void;
 	/** What else is published with the current language: labels of changed shared fields, and new sections. */
 	getSharedChanges: () => { sharedChanges: ReadonlyArray<string>; hasNewSections: boolean };
 	/**
@@ -366,6 +384,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			isNew,
 			hasDraft,
 			isPublished,
+			hasHistory: options.hasHistory === true && isPublished,
 			review: state.review,
 			canPublish,
 			/** An entry which was never published only exists as a draft, so deleting it discards the draft - which anyone may. */
@@ -757,6 +776,40 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			const { data, publishedData } = store.getState();
 
 			return getChanges(descriptor, { before: publishedData, after: data });
+		},
+
+		getRestoreChanges(version) {
+			const { data, publishedData } = store.getState();
+
+			return getChanges(descriptor, {
+				before: data,
+				after: getRestoredData(descriptor, { version, published: publishedData }),
+			});
+		},
+
+		getMissingReferences(version) {
+			const missing = new Map<string, { collection: string; id: string }>();
+
+			for (const { collection, id } of collectReferences(descriptor.storedFields, version)) {
+				if (referenceOptions[collection]?.some((option) => option.id === id) === false) {
+					missing.set(`${collection}/${id}`, { collection, id });
+				}
+			}
+
+			return [...missing.values()];
+		},
+
+		restore(version) {
+			const { publishedData, mergeCount } = store.getState();
+
+			update({
+				data: getRestoredData(descriptor, { version, published: publishedData }),
+				mergeCount: mergeCount + 1,
+				serverIssues: [],
+				/** It may not match the schema anymore. */
+				showIssues: true,
+				status: { type: "idle" },
+			});
 		},
 
 		getSharedChanges() {
