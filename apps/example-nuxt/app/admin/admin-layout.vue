@@ -12,10 +12,7 @@ import BrandLink from "./brand-link.vue";
 import NavigationPanel from "./navigation-panel.vue";
 import type { AdminNavigation } from "./types.ts";
 
-/**
- * Around all pages but the one for signing in. The stylesheet of ui sdk is not on pages with react components, so
- * everything here has styles of its own.
- */
+/** Around all pages but the one for signing in. */
 defineProps<{ navigation: AdminNavigation }>();
 </script>
 

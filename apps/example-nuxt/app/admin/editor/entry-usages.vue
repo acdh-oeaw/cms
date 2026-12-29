@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { getEntryUrl } from "@acdh-oeaw/cms/admin/entry-list";
 import { getUsagesMessage } from "@acdh-oeaw/cms/admin/messages";
 import { type EditorTarget, createEntryClient } from "@acdh-oeaw/cms/editor";
 
-import StatusBadge from "../status-badge.vue";
+import UsageList from "../usage-list.vue";
 
 type UsagesResult = Awaited<ReturnType<ReturnType<typeof createEntryClient>["loadUsages"]>>;
 type Usages = Extract<UsagesResult, { ok: true }>["data"]["usages"];
@@ -34,13 +33,7 @@ onBeforeUnmount(() => {
 		<p v-else-if="usages === 'error'">Could not check whether other entries use it.</p>
 		<template v-else>
 			<p :class="{ warning: usages.length > 0 }">{{ getUsagesMessage(usages.length) }}</p>
-			<ul v-if="usages.length > 0" role="list">
-				<li v-for="usage in usages" :key="getEntryUrl(usage.target)">
-					<!-- Leaving the page would lose changes. -->
-					<a :href="getEntryUrl(usage.target)" target="_blank">{{ usage.label }}</a>
-					<StatusBadge v-if="usage.isDraft">Draft</StatusBadge>
-				</li>
-			</ul>
+			<UsageList v-if="usages.length > 0" :usages="usages" open-in-new-tab />
 		</template>
 	</div>
 </template>
@@ -54,9 +47,5 @@ onBeforeUnmount(() => {
 
 .warning {
 	color: var(--danger-subtle-fg);
-}
-
-a {
-	text-decoration: underline;
 }
 </style>

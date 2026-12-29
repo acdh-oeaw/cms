@@ -15,8 +15,8 @@ import {
 import { Input } from "@ui-sdk/vue/input";
 import { Listbox, ListboxItem } from "@ui-sdk/vue/listbox";
 
-import ImageUpload from "./image-upload.vue";
-import MediaThumbnail from "./media-thumbnail.vue";
+import MediaThumbnail from "../media-thumbnail.vue";
+import MediaUpload from "../media-upload.vue";
 import { useEntryEditor } from "./use-entry-editor.ts";
 
 /** Chooses an image from the media library, or uploads one. */
@@ -78,7 +78,7 @@ function onUploaded(option: Option): void {
 				<DialogBackdrop :container="container" />
 				<DialogContent :container="container" class="media-picker">
 					<DialogTitle>Choose {{ field.label.toLowerCase() }}</DialogTitle>
-					<ImageUpload @uploaded="onUploaded" />
+					<MediaUpload only-image @uploaded="onUploaded" />
 					<Input
 						type="search"
 						aria-label="Search the media library"

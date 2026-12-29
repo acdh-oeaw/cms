@@ -58,7 +58,7 @@ which is the smallest adapter:
   `@acdh-oeaw/cms/admin/views`, `AdminNavigation` from `@acdh-oeaw/cms/admin/components/admin-navigation`, and `EntryEditor`
   from `@acdh-oeaw/cms/admin/components/entry-editor`, with the stylesheet `@acdh-oeaw/cms/admin/admin.css`. Do not load the
   styles of the site on these pages. [The example app for Nuxt](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt)
-  does so for the editor, and media, and has the other pages in Vue.
+  has an admin UI in Vue instead.
 - To cache pages, keep the tags passed to `onRead` of `cms.createReader()` with each page, and pass a function to the handler
   as `invalidate` which removes the pages with the given tags. Never cache drafts, or pages which depend on the session.
 - Render rich text with `getTableRows()`, `getLinkHref()`, and `isTextNode()` from `@acdh-oeaw/cms/schema`.

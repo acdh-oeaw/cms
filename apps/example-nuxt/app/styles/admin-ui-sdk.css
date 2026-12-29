@@ -79,10 +79,6 @@ a {
 	max-inline-size: calc(100vw - 2rem);
 }
 
-.media-picker [data-slot="file-input"] {
-	max-inline-size: none;
-}
-
 /** Dialogs with content which can be long: only that scrolls. */
 :is(.comments-dialog, .wide-dialog) {
 	overflow: hidden;

@@ -35,7 +35,7 @@ export interface MediaUploadsState {
 }
 
 export interface MediaUploadOptions {
-	/** Called for each uploaded file. Without it, the page reloads once all uploads are done. */
+	/** Called for each uploaded file. Without it, the page reloads once all files are uploaded. */
 	onUploaded?: (option: Option) => void;
 	onlyImages?: boolean;
 }
@@ -86,7 +86,8 @@ export function createMediaUploadsStore(): MediaUploadsStore {
 			}),
 		]);
 
-		let failed = false;
+		/** Reloading the page would remove the messages about these files. */
+		let failed = rejected.length > 0;
 
 		/** One after another, since every upload is a commit when files are stored in the repository. */
 		for (const [index, { file, contentType }] of accepted.entries()) {

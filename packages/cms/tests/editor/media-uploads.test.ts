@@ -57,3 +57,32 @@ test("only accepts images if asked to", async () => {
 	expect(fetchSpy).not.toHaveBeenCalled();
 	expect(uploads.getState()).toMatchObject({ uploads: [{ status: "error" }], isUploading: false });
 });
+
+test("reloads the page once all files are uploaded, but not if one was rejected", async () => {
+	const originalWindow = globalThis.window;
+	let reloads = 0;
+	globalThis.window = {
+		location: {
+			reload() {
+				reloads += 1;
+			},
+		},
+	} as unknown as typeof globalThis.window;
+
+	const report = new File(["a"], "report.pdf", { type: "application/pdf" });
+
+	try {
+		for (const files of [[report, new File(["b"], "virus.exe")], [report]]) {
+			expect(reloads).toBe(0);
+			fetchSpy.mockResolvedValueOnce(Response.json({ token: "t", url: "/upload", headers: {} }));
+			fetchSpy.mockResolvedValueOnce(new Response());
+			fetchSpy.mockResolvedValueOnce(Response.json({ id: "report", label: "report.pdf" }));
+			// oxlint-disable-next-line no-await-in-loop
+			await createMediaUploadsStore().upload(files);
+		}
+
+		expect(reloads).toBe(1);
+	} finally {
+		globalThis.window = originalWindow;
+	}
+});
