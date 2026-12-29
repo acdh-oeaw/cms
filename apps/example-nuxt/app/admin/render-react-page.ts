@@ -9,16 +9,12 @@ import { config } from "../../shared/cms/config.ts";
 import type { ReactPage } from "./types.ts";
 
 /**
- * The editor, and the media library, are still react components, which this renders below an element of a vue page.
+ * The media library, and the pages of files, are still react components, which this renders below an element of a vue page.
  * Without jsx, which nuxt would compile for vue.
  */
 
 function renderView(page: ReactPage): ReactNode {
 	switch (page.view) {
-		case "react-editor": {
-			return createElement(EntryEditor, { ...page.props, config });
-		}
-
 		case "media-library": {
 			const { media } = page.props;
 

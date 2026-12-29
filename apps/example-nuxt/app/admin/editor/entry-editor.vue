@@ -8,11 +8,13 @@ import {
 	getErrorMessage,
 	getIdMessage,
 	getResultMessage,
+	getReviewDescription,
 } from "@acdh-oeaw/cms/admin/messages";
 import type { EditorProps } from "@acdh-oeaw/cms/admin/pages";
-import { getEditorLanguages, getTextLanguage } from "@acdh-oeaw/cms/editor";
+import { getEditorLanguages, getReviewActions, getTextLanguage } from "@acdh-oeaw/cms/editor";
 import { hasTranslations, isTranslatable } from "@acdh-oeaw/cms/schema";
 import {
+	Check,
 	ChevronLeft,
 	Copy,
 	EllipsisVertical,
@@ -20,6 +22,8 @@ import {
 	Eye,
 	Globe,
 	History,
+	MessageSquareReply,
+	MessageSquareX,
 	Plus,
 	Trash2,
 	Undo2,
@@ -33,6 +37,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/vue/menu";
 import { config } from "../../../shared/cms/config.ts";
 import ButtonLink from "../button-link.vue";
 import EmptyState from "../empty-state.vue";
+import ReviewBadge from "../review-badge.vue";
 import StatusBadge from "../status-badge.vue";
 import ConfirmDialog from "./confirm-dialog.vue";
 import EntryChanges from "./entry-changes.vue";
@@ -41,6 +46,7 @@ import EntryHistory from "./entry-history.vue";
 import EntryUsages from "./entry-usages.vue";
 import FieldsControl from "./fields-control.vue";
 import LanguageMenu from "./language-menu.vue";
+import RequestChanges from "./request-changes.vue";
 import { provideEntryEditor } from "./use-entry-editor.ts";
 
 /** Only works in the browser. */
@@ -103,13 +109,32 @@ function confirm(type: Confirmation): void {
 	isConfirming.value = true;
 }
 
+const reviewActions = computed(() => getReviewActions(state.value));
+const isRequestingChanges = shallowRef(false);
+
 const isShowingHistory = shallowRef(false);
 
 function onAction(action: string): void {
-	if (action === "history") {
-		isShowingHistory.value = true;
-	} else {
-		confirm(action as Confirmation);
+	switch (action) {
+		case "approve":
+		case "withdraw-review": {
+			void actions.run(action);
+			break;
+		}
+
+		case "request-changes": {
+			isRequestingChanges.value = true;
+			break;
+		}
+
+		case "history": {
+			isShowingHistory.value = true;
+			break;
+		}
+
+		default: {
+			confirm(action as Confirmation);
+		}
 	}
 }
 
@@ -149,6 +174,10 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 				<h1>{{ getEntryTitle(state) }}</h1>
 				<div class="status">
 					<StatusBadge :intent="stateIntent">{{ getEntryStateLabel(state) }}</StatusBadge>
+					<ReviewBadge
+						v-if="state.hasDraft && state.review != null"
+						:status="state.review.status"
+					/>
 					<span aria-live="polite">{{ message }}</span>
 				</div>
 			</div>
@@ -170,7 +199,13 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 					View on site
 				</ButtonLink>
 				<Menu
-					v-if="canDiscard || state.canDelete || state.hasHistory || state.canPublishLocale"
+					v-if="
+						canDiscard ||
+						reviewActions.canWithdraw ||
+						state.canDelete ||
+						state.hasHistory ||
+						state.canPublishLocale
+					"
 					@action="onAction"
 				>
 					<MenuTrigger aria-label="More actions" :disabled="state.isBusy">
@@ -180,6 +215,18 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 						<MenuItem v-if="state.canPublishLocale" value="publish-locale">
 							<Globe aria-hidden="true" />
 							Publish only {{ languages?.selected.label }}
+						</MenuItem>
+						<MenuItem v-if="reviewActions.canApprove" value="approve">
+							<Check aria-hidden="true" />
+							Approve
+						</MenuItem>
+						<MenuItem v-if="reviewActions.canRequestChanges" value="request-changes">
+							<MessageSquareReply aria-hidden="true" />
+							Request changes
+						</MenuItem>
+						<MenuItem v-if="reviewActions.canWithdraw" value="withdraw-review">
+							<MessageSquareX aria-hidden="true" />
+							Withdraw review request
 						</MenuItem>
 						<MenuItem v-if="state.hasHistory" value="history">
 							<History aria-hidden="true" />
@@ -195,14 +242,38 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 						</MenuItem>
 					</MenuContent>
 				</Menu>
-				<Button type="submit" :disabled="state.isBusy">Save draft</Button>
-				<Button data-variant="solid" :disabled="state.isBusy" @click="actions.run('publish')">
+				<Button
+					type="submit"
+					:data-variant="state.canPublish || reviewActions.canRequest ? undefined : 'solid'"
+					:disabled="state.isBusy"
+				>
+					Save draft
+				</Button>
+				<Button
+					v-if="reviewActions.canRequest"
+					data-variant="solid"
+					:disabled="state.isBusy"
+					@click="actions.run('review')"
+				>
+					Request review
+				</Button>
+				<Button
+					v-if="state.canPublish"
+					data-variant="solid"
+					:disabled="state.isBusy"
+					@click="actions.run('publish')"
+				>
 					Publish
 				</Button>
 			</div>
 		</header>
 
-		<p v-if="state.status.type === 'error'" role="alert">
+		<div v-if="state.hasDraft && state.review?.note != null" class="note" data-intent="warning">
+			<p>{{ getReviewDescription(state.review) }}</p>
+			<p class="review-note" v-text="state.review.note" />
+		</div>
+
+		<p v-if="state.status.type === 'error'" role="alert" class="note" data-intent="danger">
 			{{ getErrorMessage(state.status.error, locales) }}
 		</p>
 
@@ -272,6 +343,10 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 	>
 		<EntryUsages v-if="confirmation === 'delete'" :target="props.editor.target" />
 	</ConfirmDialog>
+	<RequestChanges
+		v-model:open="isRequestingChanges"
+		@confirm="(note) => actions.run('request-changes', { note })"
+	/>
 	<Dialog v-model:open="isShowingHistory">
 		<DialogBackdrop />
 		<DialogContent class="wide-dialog">
@@ -348,12 +423,16 @@ h1 {
 	line-height: 1.5rem;
 }
 
-[role="alert"] {
-	padding: 0.75rem 1rem;
-	border-radius: var(--radius);
-	background: var(--danger-subtle);
-	color: var(--danger-subtle-fg);
+.note {
 	font-size: 0.875rem;
+}
+
+.note > :first-child {
+	font-weight: 500;
+}
+
+.review-note {
+	white-space: pre-wrap;
 }
 
 .card {

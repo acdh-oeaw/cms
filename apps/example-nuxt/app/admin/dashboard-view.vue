@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import { getDashboard } from "@acdh-oeaw/cms/admin/dashboard";
-import {
-	getReviewDescription,
-	navigationSections,
-	reviewLabels,
-} from "@acdh-oeaw/cms/admin/messages";
+import { getReviewDescription, navigationSections } from "@acdh-oeaw/cms/admin/messages";
 import { Eye } from "@lucide/vue";
 
 import ButtonLink from "./button-link.vue";
@@ -12,18 +8,13 @@ import EmptyState from "./empty-state.vue";
 import LinkList from "./link-list.vue";
 import NavigationIcon from "./navigation-icon.vue";
 import PageHeader from "./page-header.vue";
+import ReviewBadge from "./review-badge.vue";
 import StatusBadge from "./status-badge.vue";
 import type { DashboardProps } from "@acdh-oeaw/cms/admin/pages";
 
 const props = defineProps<DashboardProps>();
 
 const dashboard = computed(() => getDashboard(props));
-
-const reviewIntents = {
-	approved: "success",
-	"changes-requested": "warning",
-	requested: "info",
-} as const;
 </script>
 
 <template>
@@ -67,9 +58,7 @@ const reviewIntents = {
 				}}</span>
 			</template>
 			<template #badges="{ item }">
-				<StatusBadge v-if="item.review != null" :intent="reviewIntents[item.review.status]">
-					{{ reviewLabels[item.review.status] }}
-				</StatusBadge>
+				<ReviewBadge v-if="item.review != null" :status="item.review.status" />
 				<StatusBadge>{{ item.section ?? navigationSections.site }}</StatusBadge>
 			</template>
 		</LinkList>

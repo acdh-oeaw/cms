@@ -4,7 +4,7 @@ import { nuxtUrl } from "../server/env.ts";
 import { expect, getTitle, publish, saveDraft, selectAction, test } from "./fixtures.ts";
 import { createEvent, getDate } from "./nuxt-events.ts";
 
-/** The editor in vue, which is used for entries with simple fields only. */
+/** The editor in vue, with simple fields. */
 test.use({ baseURL: nuxtUrl });
 
 function getAlert(page: Page): Locator {
@@ -150,9 +150,4 @@ test("drafts are discarded, and entries deleted, after a confirmation", async ({
 	await dialog.getByRole("button", { name: "Delete" }).click();
 	await expect(editor).toHaveURL("/admin/collections/events");
 	await expect(editor.getByRole("main").getByText("Removed")).toHaveCount(0);
-});
-
-test("contributors get the editor in react, to request reviews", async ({ contributor }) => {
-	await contributor.goto("/admin/collections/events/entries/anniversary");
-	await expect(contributor.getByRole("button", { name: "Request review" })).toBeVisible();
 });

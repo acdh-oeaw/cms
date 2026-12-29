@@ -137,6 +137,8 @@ export function Editor(props: EditorProps) {
 - To show values without editing them, e.g. in a list of changes: `getFieldValues()` returns the fields of an object, or a
   section, which have a value, and `getValueText()` the text of one, e.g. the title of an entry it references. `diffRichText()`
   compares two rich texts, and adds where links lead to. `removeLinks()` underlines links instead.
+- `getReviewActions(editor)` returns which actions for reviews to offer: contributors can request one, and editors approve a
+  draft, or request changes.
 - Comments are separate from the editor: `useComments()`, or `createCommentsStore()`, loads, adds, and resolves them.
   `getCommentFields()` returns what they can be about, with labels.
 - If `editor.hasHistory` is set, `useEntryHistory()`, or `createEntryHistoryStore()`, loads the published versions.
