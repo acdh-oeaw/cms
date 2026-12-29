@@ -58,6 +58,26 @@ export { maxReviewNoteLength } from "../shared/review-note.ts";
 export type { CommentSummary, ReviewSummary, VersionSummary } from "../summaries.ts";
 export { type BlockStorage, createRichTextExtensions } from "./rich-text.ts";
 export {
+	type LinkDraft,
+	type LinkError,
+	type RichTextAction,
+	type RichTextToolbar,
+	type RichTextToolbarState,
+	type TableAction,
+	type TextStyle,
+	applyLink,
+	getLinkDraft,
+	getRichTextToolbar,
+	getRichTextToolbarState,
+	getTableActions,
+	insertBlock,
+	removeLink,
+	runRichTextAction,
+	runTableAction,
+	setTextStyle,
+} from "./rich-text-toolbar.ts";
+export { getRichTextValue, setRichTextValue } from "./rich-text-value.ts";
+export {
 	type EntryAction,
 	type EntryEditor,
 	type EntryEditorActions,

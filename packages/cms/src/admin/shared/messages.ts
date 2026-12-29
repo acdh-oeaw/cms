@@ -3,6 +3,12 @@ import type { Locales } from "../../schema/config.ts";
 import type { IssueReason } from "../../schema/messages.ts";
 import type { EntryEditorError, EntryEditorResult } from "../../editor/entry-editor.ts";
 import type { MediaUploadError } from "../../editor/media-uploads.ts";
+import type {
+	LinkError,
+	RichTextAction,
+	TableAction,
+	TextStyle,
+} from "../../editor/rich-text-toolbar.ts";
 import type { NavigationItem, NavigationSection } from "./options.ts";
 import type { EntryFilterStatus } from "./entry-filter.ts";
 import type { PageTitle, ReviewSummary, SignInError } from "../page-props.ts";
@@ -288,6 +294,57 @@ export const reviewLabels: Readonly<Record<ReviewSummary["status"], string>> = {
 	"changes-requested": "Changes requested",
 	requested: "Ready for review",
 };
+
+/** For the toolbar of rich text fields. */
+export const richTextActionLabels: Readonly<Record<RichTextAction, string>> = {
+	bold: "Bold",
+	italic: "Italic",
+	underline: "Underline",
+	strike: "Strikethrough",
+	code: "Code",
+	subscript: "Subscript",
+	superscript: "Superscript",
+	bulletList: "Bulleted list",
+	orderedList: "Numbered list",
+	blockquote: "Quote",
+	codeBlock: "Code block",
+	horizontalRule: "Horizontal rule",
+	undo: "Undo",
+	redo: "Redo",
+};
+
+export const tableActionLabels: Readonly<Record<TableAction, string>> = {
+	insert: "Insert table",
+	"row-above": "Add row above",
+	"row-below": "Add row below",
+	"column-before": "Add column before",
+	"column-after": "Add column after",
+	"header-row": "Turn header row on or off",
+	"header-column": "Turn header column on or off",
+	"delete-row": "Delete row",
+	"delete-column": "Delete column",
+	delete: "Delete table",
+};
+
+export function getTextStyleLabel(style: TextStyle): string {
+	return style === "paragraph" ? "Paragraph" : `Heading ${style.replace("heading-", "")}`;
+}
+
+export function getLinkErrorMessage(error: LinkError): string {
+	switch (error.code) {
+		case "entry-required": {
+			return "Choose an entry.";
+		}
+
+		case "invalid-hash": {
+			return "Enter an ID without spaces.";
+		}
+
+		case "invalid-url": {
+			return "Enter an http(s), mailto, tel, or relative url.";
+		}
+	}
+}
 
 export const changeLabels: Readonly<Record<Change["type"], string>> = {
 	added: "Added",
