@@ -1,7 +1,14 @@
 import type { Change } from "../../schema/changes.ts";
 import type { Locales } from "../../schema/config.ts";
 import type { IssueReason } from "../../schema/messages.ts";
-import type { EntryEditorError, EntryEditorResult } from "../../editor/entry-editor.ts";
+import type {
+	EntryAction,
+	EntryEditor,
+	EntryEditorError,
+	EntryEditorResult,
+	EntryEditorState,
+} from "../../editor/entry-editor.ts";
+import type { EditorLanguages, LanguageStatus } from "../../editor/languages.ts";
 import type { MediaUploadError } from "../../editor/media-uploads.ts";
 import type {
 	LinkError,
@@ -265,6 +272,147 @@ export function getResultMessage(result: EntryEditorResult, locales: Locales): s
 			return "Review request withdrawn";
 		}
 	}
+}
+
+/** While something is done, see `EntryEditorState["status"]`. */
+export const entryActionLabels: Readonly<Record<EntryAction, string>> = {
+	approve: "Approving…",
+	delete: "Deleting…",
+	discard: "Discarding draft…",
+	publish: "Publishing…",
+	"publish-locale": "Publishing…",
+	"request-changes": "Requesting changes…",
+	review: "Requesting review…",
+	save: "Saving draft…",
+	"withdraw-review": "Withdrawing review request…",
+};
+
+export function getEntryStateLabel(
+	state: Pick<EntryEditorState, "hasDraft" | "isPublished">,
+): string {
+	if (state.isPublished) {
+		return state.hasDraft ? "Unpublished changes" : "Published";
+	}
+
+	return state.hasDraft ? "Draft, not published yet" : "Not saved yet";
+}
+
+export function getEntryTitle(state: Pick<EntryEditorState, "descriptor" | "title">): string {
+	return state.title ?? `New ${state.descriptor.label.toLowerCase()} entry`;
+}
+
+/** What to ask for before it is done, since the editor does not. */
+export type EntryConfirmation =
+	| { type: "copy-field"; label: string; from: string }
+	| { type: "delete" | "discard" | "publish-locale" | "remove-translation" };
+
+export function getConfirmationMessage(
+	confirmation: EntryConfirmation,
+	editor: Pick<EntryEditor, "descriptor" | "getSharedChanges" | "isPublished" | "locale" | "title">,
+	locales: Locales,
+): { title: string; description: string; action: string } {
+	const title = getEntryTitle(editor);
+	const locale = editor.locale != null ? getLocaleLabel(locales, editor.locale) : "";
+
+	switch (confirmation.type) {
+		case "copy-field": {
+			return {
+				title: `Replace “${confirmation.label}” in ${locale}?`,
+				description: `What was entered will be replaced with a copy from ${confirmation.from}.`,
+				action: "Replace",
+			};
+		}
+
+		case "delete": {
+			return {
+				title: "Delete this entry?",
+				description: editor.isPublished
+					? `“${title}” will be removed from the website, together with any unpublished changes. It can only be restored from the repository history.`
+					: `The draft of “${title}” will be deleted.`,
+				action: "Delete",
+			};
+		}
+
+		case "discard": {
+			return {
+				title: "Discard this draft?",
+				description: `The unpublished changes to “${title}” will be lost. The published version stays as it is.`,
+				action: "Discard draft",
+			};
+		}
+
+		case "publish-locale": {
+			const { sharedChanges, hasNewSections } = editor.getSharedChanges();
+
+			return {
+				title: `Publish only ${locale}?`,
+				description: [
+					"Changes to other languages stay in the draft.",
+					sharedChanges.length > 0 &&
+						`These changes are for all languages, and are published too: ${sharedChanges.join(", ")}.`,
+					hasNewSections && "New sections are published in all languages.",
+				]
+					.filter((sentence) => sentence !== false)
+					.join(" "),
+				action: `Publish ${locale}`,
+			};
+		}
+
+		case "remove-translation": {
+			return {
+				title: `Remove the ${locale} translation?`,
+				description: `Everything entered in ${locale} will be removed from this entry. It stays on the website until you publish.`,
+				action: "Remove translation",
+			};
+		}
+	}
+}
+
+/** For the id of a new entry. */
+export function getIdMessage(state: Pick<EntryEditorState, "id" | "idIssues">): string {
+	return state.id === ""
+		? "Enter an id."
+		: state.idIssues.map((issue) => getIssueMessage(issue.reason)).join(" ");
+}
+
+/** For references, and links, to an entry which is not in the options. */
+export function getMissingReferenceMessage(id: string): string {
+	return `Missing entry “${id}”: it is not published, or does not exist anymore.`;
+}
+
+/** Before deleting an entry: how many others use it. */
+export function getUsagesMessage(count: number): string {
+	return count === 0
+		? "No other entries use it."
+		: count === 1
+			? "Another entry still uses it, and would lose the link or reference:"
+			: `${String(count)} other entries still use it, and would lose the link or reference:`;
+}
+
+export const languageStatusLabels: Readonly<Record<LanguageStatus, string>> = {
+	incomplete: "Incomplete",
+	"needs-fixing": "Needs fixing",
+	"not-translated": "Not translated",
+};
+
+/** Of how many languages the entry is translated to, unless it is to all of them. */
+export function getTranslationProgress(languages: EditorLanguages): string | undefined {
+	const { items, translated } = languages;
+
+	return translated < items.length ? `${String(translated)} of ${String(items.length)}` : undefined;
+}
+
+/** For the button which opens the menu to switch the language. */
+export function getLanguageMenuLabel(languages: EditorLanguages): string {
+	const progress = getTranslationProgress(languages);
+
+	return [
+		`Language: ${languages.selected.label}`,
+		progress != null && `translated to ${progress} languages`,
+		languages.hasOtherIssues && "other languages need fixing",
+	]
+		.filter((part) => part !== false)
+		.join(", ");
 }
 
 export function getPageTitle(title: PageTitle): string {

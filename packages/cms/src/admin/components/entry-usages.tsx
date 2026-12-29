@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 
 import { type EditorTarget, createEntryClient } from "../../editor/client.ts";
+import { getUsagesMessage } from "../shared/messages.ts";
 import { Text } from "./ui/text.tsx";
 import { UsageList } from "./usage-list.tsx";
 import type { UsageSummary } from "../../summaries.ts";
@@ -41,14 +42,10 @@ export function EntryUsages(props: { target: EditorTarget }): ReactNode {
 			) : usages === "error" ? (
 				<Text>Could not check whether other entries use it.</Text>
 			) : usages.length === 0 ? (
-				<Text>No other entries use it.</Text>
+				<Text>{getUsagesMessage(0)}</Text>
 			) : (
 				<>
-					<Text className="cms:text-danger-subtle-fg">
-						{usages.length === 1
-							? "Another entry still uses it, and would lose the link or reference:"
-							: `${String(usages.length)} other entries still use it, and would lose the link or reference:`}
-					</Text>
+					<Text className="cms:text-danger-subtle-fg">{getUsagesMessage(usages.length)}</Text>
 					<UsageList usages={usages} openInNewTab={true} />
 				</>
 			)}

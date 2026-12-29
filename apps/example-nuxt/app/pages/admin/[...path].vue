@@ -14,6 +14,9 @@ import { isReactPage } from "../../admin/types.ts";
 import adminTheme from "../../styles/admin.css?raw";
 import uiTheme from "../../styles/admin-ui-sdk.css?raw";
 
+/** Only loaded, and rendered in the browser. */
+const EntryEditor = defineAsyncComponent(() => import("../../admin/editor/entry-editor.vue"));
+
 /** All pages of the admin ui. All links in it load the page anew, since pages have different styles. */
 definePageMeta({ layout: false });
 
@@ -65,6 +68,9 @@ useHead({
 		<AdminLayout v-else-if="page.navigation != null" :navigation="page.navigation">
 			<DashboardView v-if="page.view === 'dashboard'" v-bind="page.props" />
 			<CollectionView v-else-if="page.view === 'collection'" v-bind="page.props" />
+			<ClientOnly v-else-if="page.view === 'editor'">
+				<EntryEditor :editor="page.props" />
+			</ClientOnly>
 			<ReactPage v-else :page="page" />
 		</AdminLayout>
 	</template>

@@ -12,7 +12,12 @@ import {
 	MenuSection,
 	MenuTrigger,
 } from "./ui/menu.tsx";
-import { getPathLocale } from "../../schema/translations.ts";
+import { getEditorLanguages } from "../../editor/languages.ts";
+import {
+	getLanguageMenuLabel,
+	getTranslationProgress,
+	languageStatusLabels,
+} from "../shared/messages.ts";
 
 /** Keys are unique in the whole menu. Names of locales have no colon. */
 function getCompareKey(locale: string): string {
@@ -32,19 +37,15 @@ export function LanguageMenu(props: {
 	}
 
 	const { locales, locale, entryLocales, compareLocale, onSelectLocale, onCompare } = translation;
-	const { label } = locales[locale]!;
-	const incomplete = new Set([...issues.keys()].map((path) => getPathLocale(path)));
-	const invalid = showIssues ? incomplete : new Set();
-	const count = Object.keys(locales).length;
-	const progress =
-		entryLocales.length < count ? `${String(entryLocales.length)} of ${String(count)}` : undefined;
-	const originals = entryLocales.filter((name) => name !== locale);
-	const hasOtherIssues = Object.keys(locales).some((name) => name !== locale && invalid.has(name));
+	const languages = getEditorLanguages({ entryLocales, issues, locale, showIssues }, locales);
+	const { hasOtherIssues, others } = languages;
+	const { label } = languages.selected;
+	const progress = getTranslationProgress(languages);
 
 	return (
 		<Menu>
 			<MenuTrigger
-				aria-label={`Language: ${label}${progress != null ? `, translated to ${progress} languages` : ""}${hasOtherIssues ? ", other languages need fixing" : ""}`}
+				aria-label={getLanguageMenuLabel(languages)}
 				className={buttonStyles({ intent: "outline" })}
 			>
 				<Globe aria-hidden={true} />
@@ -76,54 +77,39 @@ export function LanguageMenu(props: {
 						}
 					}}
 				>
-					{Object.entries(locales).map(([name, option]) => {
-						const description = invalid.has(name)
-							? "Needs fixing"
-							: !entryLocales.includes(name)
-								? "Not translated"
-								: incomplete.has(name)
-									? "Incomplete"
-									: undefined;
-
-						return (
-							<MenuItem key={name} id={name} textValue={option.label}>
-								<MenuLabel>{option.label}</MenuLabel>
-								{description != null && <MenuDescription>{description}</MenuDescription>}
-							</MenuItem>
-						);
-					})}
+					{languages.items.map((item) => (
+						<MenuItem key={item.id} id={item.id} textValue={item.label}>
+							<MenuLabel>{item.label}</MenuLabel>
+							{item.status != null && (
+								<MenuDescription>{languageStatusLabels[item.status]}</MenuDescription>
+							)}
+						</MenuItem>
+					))}
 				</MenuSection>
-				{originals.length > 0 && (
+				{others.length > 0 && (
 					<MenuSection
 						label="Compare with"
 						selectionMode="single"
 						selectedKeys={compareLocale != null ? [getCompareKey(compareLocale)] : []}
 						onSelectionChange={(keys) => {
-							onCompare(originals.find((name) => keys === "all" || keys.has(getCompareKey(name))));
+							onCompare(others.find(({ id }) => keys === "all" || keys.has(getCompareKey(id)))?.id);
 						}}
 					>
-						{originals.map((name) => {
-							const option = locales[name]!;
-
-							return (
-								<MenuItem
-									key={name}
-									id={getCompareKey(name)}
-									textValue={`Compare with ${option.label}`}
-								>
-									{/* Aligned with the languages above, where a check mark takes up this space. */}
-									<MenuLabel
-										className={compareLocale == null ? "cms:ps-7 cms:sm:ps-5.5" : undefined}
-									>
-										{option.label}
-									</MenuLabel>
-								</MenuItem>
-							);
-						})}
+						{others.map((option) => (
+							<MenuItem
+								key={option.id}
+								id={getCompareKey(option.id)}
+								textValue={`Compare with ${option.label}`}
+							>
+								{/* Aligned with the languages above, where a check mark takes up this space. */}
+								<MenuLabel className={compareLocale == null ? "cms:ps-7 cms:sm:ps-5.5" : undefined}>
+									{option.label}
+								</MenuLabel>
+							</MenuItem>
+						))}
 					</MenuSection>
 				)}
-				{/* Without any translation, the entry would not be shown anywhere. */}
-				{entryLocales.length > 1 && entryLocales.includes(locale) && (
+				{languages.canRemove && (
 					<MenuSection aria-label="Actions">
 						<MenuItem id="remove" textValue={`Remove ${label} translation`} intent="danger">
 							<Trash2 aria-hidden={true} />

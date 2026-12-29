@@ -105,7 +105,11 @@ const sections = {
 /** Routes of the app, which take precedence over pages with the same id. */
 const reservedPageIds = new Set(["admin", "api", "events", "media", "news", "search"]);
 
+/** The site is in English only, but editors can translate events already. */
+const locales = { en: { label: "English" }, de: { label: "Deutsch" } };
+
 export const config = defineConfig({
+	locales,
 	collections: {
 		media: createMediaCollection(),
 		events: collection({
@@ -114,9 +118,38 @@ export const config = defineConfig({
 			slug: { from: "title" },
 			sort: { field: "date", direction: "asc" },
 			fields: {
-				title: fields.text({ label: "Title", validation: [v.minLength(1)] }),
 				date: fields.date({ label: "Date" }),
+				format: optional(
+					fields.select({
+						label: "Format",
+						options: [
+							{ value: "on-site", label: "On site" },
+							{ value: "online", label: "Online" },
+						],
+						defaultValue: "on-site",
+					}),
+				),
+				audience: optional(
+					fields.multiSelect({
+						label: "Audience",
+						options: [
+							{ value: "researchers", label: "Researchers" },
+							{ value: "public", label: "General public" },
+						],
+					}),
+				),
+				host: optional(fields.reference({ label: "Host", collection: "people" })),
+				seats: optional(fields.number({ label: "Seats", integer: true })),
+				registration: fields.object({
+					label: "Registration",
+					fields: {
+						url: optional(fields.url({ label: "Url" })),
+						deadline: optional(fields.datetime({ label: "Deadline" })),
+					},
+				}),
+				isCancelled: optional(fields.boolean({ label: "Cancelled" })),
 			},
+			translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
 			preview() {
 				return "/events";
 			},

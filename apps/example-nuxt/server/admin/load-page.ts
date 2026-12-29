@@ -1,6 +1,7 @@
 import type { Session } from "@acdh-oeaw/cms";
 import {
 	type Brand,
+	type EditorProps,
 	type PageResult,
 	getCurrentRoute,
 	getNavigation,
@@ -14,9 +15,58 @@ import {
 	loadSingleton,
 } from "@acdh-oeaw/cms/admin/pages";
 
+import type { Fields, ObjectField } from "@acdh-oeaw/cms/schema";
+
 import { cms } from "../cms/server.ts";
 
 const brand: Brand = { name: "Example CMS", logo: "/logo.svg", icon: "/logo.svg" };
+
+/** What the editor in vue can edit already. Rich text, lists, sections, and images need the one in react. */
+const vueFields = new Set([
+	"boolean",
+	"date",
+	"datetime",
+	"email",
+	"multiSelect",
+	"number",
+	"object",
+	"reference",
+	"select",
+	"text",
+	"textarea",
+	"url",
+]);
+
+function hasVueFields(fields: Fields = {}): boolean {
+	return Object.values(fields).every(
+		(field) =>
+			vueFields.has(field.kind) &&
+			(field.kind !== "object" || hasVueFields((field as ObjectField).fields)),
+	);
+}
+
+/** The editor in vue has no reviews yet, so contributors, who need to request them, use the one in react as well. */
+function hasVueEditor({ target, canPublish, review }: EditorProps): boolean {
+	const { collections, singletons } = cms.config;
+	const { fields, translatedFields }: { fields: Fields; translatedFields?: Fields } =
+		target.kind === "collection"
+			? collections[target.collection as keyof typeof collections]
+			: singletons[target.singleton as keyof typeof singletons];
+
+	return canPublish && review == null && hasVueFields(fields) && hasVueFields(translatedFields);
+}
+
+async function withEditor(result: Promise<PageResult<EditorProps>>) {
+	const page = await result;
+
+	if (page.type !== "ok") {
+		return page;
+	}
+
+	return hasVueEditor(page.props)
+		? { ...page, view: "editor" as const }
+		: { ...page, view: "react-editor" as const };
+}
 
 /** Adds which view shows the props. */
 async function withView<const TView extends string, TProps>(
@@ -53,7 +103,7 @@ function loadView(session: Session | undefined, url: URL) {
 	}
 
 	if (section === "singletons" && name != null && rest.length === 0) {
-		return withView("editor", loadSingleton(cms, session, { singleton: name }));
+		return withEditor(loadSingleton(cms, session, { singleton: name }));
 	}
 
 	if (section === "collections" && name != null) {
@@ -64,11 +114,11 @@ function loadView(session: Session | undefined, url: URL) {
 		}
 
 		if (rest.length === 1 && action === "new") {
-			return withView("editor", loadNewEntry(cms, session, { collection: name }));
+			return withEditor(loadNewEntry(cms, session, { collection: name }));
 		}
 
 		if (rest.length === 2 && action === "entries") {
-			return withView("editor", loadEntry(cms, session, { collection: name, id: id! }));
+			return withEditor(loadEntry(cms, session, { collection: name, id: id! }));
 		}
 	}
 

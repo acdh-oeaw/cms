@@ -1,0 +1,270 @@
+<script setup lang="ts">
+import { getIssueMessage, getMissingReferenceMessage } from "@acdh-oeaw/cms/admin/messages";
+import { type Path, toDotPath } from "@acdh-oeaw/cms/editor";
+import type {
+	Field,
+	MultiSelectField,
+	ObjectField,
+	ReferenceField,
+	SelectField,
+	UrlField,
+} from "@acdh-oeaw/cms/schema";
+import { Check, ChevronDown, X } from "@lucide/vue";
+import { Checkbox, CheckboxGroup, CheckboxIndicator } from "@ui-sdk/vue/checkbox";
+import {
+	Combobox,
+	ComboboxClear,
+	ComboboxContent,
+	ComboboxEmpty,
+	ComboboxInput,
+	ComboboxItem,
+	ComboboxList,
+} from "@ui-sdk/vue/combobox";
+import {
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+	FieldLegend,
+	FieldSet,
+	Field as FieldRoot,
+} from "@ui-sdk/vue/field";
+import { Input } from "@ui-sdk/vue/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/vue/select";
+import { Textarea } from "@ui-sdk/vue/textarea";
+
+import DateControl from "./date-control.vue";
+import FieldsControl from "./fields-control.vue";
+import NumberControl from "./number-control.vue";
+import { textLanguageKey, useEntryEditor } from "./use-entry-editor.ts";
+
+const props = defineProps<{ field: Field; path: Path }>();
+
+const { state, actions } = useEntryEditor();
+const language = inject(textLanguageKey, undefined);
+
+const value = computed(() => state.value.getValue(props.path));
+const text = computed(() => (typeof value.value === "string" ? value.value : ""));
+
+/** Only shown once the editor tried to save, rather than while they are still typing. */
+const error = computed(() =>
+	state.value.showIssues
+		? (state.value.issues.get(toDotPath(props.path)) ?? []).map(getIssueMessage).join(" ")
+		: "",
+);
+const isInvalid = computed(() => error.value !== "");
+
+function setValue(next: unknown): void {
+	actions.setValue(props.path, next);
+}
+
+/** Optional fields store nothing rather than an empty string, which e.g. an email field would reject. */
+function setText(next: string | null): void {
+	setValue(props.field.optional === true && (next ?? "") === "" ? undefined : (next ?? ""));
+}
+
+/** Browsers expect absolute urls in url inputs, so for others only the keyboard is the one for urls. */
+const isRelativeUrl = computed(
+	() => props.field.kind === "url" && (props.field as UrlField).allowRelative,
+);
+
+/** A selection cannot be cleared otherwise. Cannot clash with the value of an option. */
+const noneOption = "\u0000none";
+const options = computed(() => {
+	const { options } = props.field as SelectField;
+
+	return props.field.optional === true
+		? [{ value: noneOption, label: "None" }, ...options]
+		: [...options];
+});
+
+const entries = computed(() =>
+	(state.value.referenceOptions[(props.field as ReferenceField).collection] ?? []).map(
+		({ id, label }) => {
+			return { value: id, label };
+		},
+	),
+);
+
+const description = computed(() => {
+	const { description, kind } = props.field;
+	/** Otherwise, the input is just empty, although there is a value. */
+	const isMissing =
+		kind === "reference" &&
+		text.value !== "" &&
+		!entries.value.some((entry) => entry.value === text.value);
+
+	return [description, isMissing ? getMissingReferenceMessage(text.value) : undefined]
+		.filter((sentence) => sentence != null)
+		.join(" ");
+});
+</script>
+
+<template>
+	<div v-if="field.readOnly === true" class="read-only">
+		<span>{{ field.label }}</span>
+		<span>{{ ["string", "number", "boolean"].includes(typeof value) ? String(value) : "–" }}</span>
+	</div>
+
+	<FieldSet v-else-if="field.kind === 'object'" class="object">
+		<FieldLegend>{{ field.label }}</FieldLegend>
+		<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
+		<FieldsControl :fields="(field as ObjectField).fields" :path="path" />
+		<p v-if="isInvalid" class="error">{{ error }}</p>
+	</FieldSet>
+
+	<FieldRoot v-else-if="field.kind === 'boolean'" :invalid="isInvalid">
+		<div class="checkbox">
+			<Checkbox :checked="value === true" @checked-change="setValue">
+				<CheckboxIndicator><Check aria-hidden="true" /></CheckboxIndicator>
+			</Checkbox>
+			<FieldLabel>{{ field.label }}</FieldLabel>
+		</div>
+		<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
+		<FieldError v-if="isInvalid" match>{{ error }}</FieldError>
+	</FieldRoot>
+
+	<FieldRoot v-else :invalid="isInvalid">
+		<FieldLabel>
+			{{ field.label }}
+			<span v-if="field.optional === true" class="optional">(optional)</span>
+		</FieldLabel>
+		<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
+
+		<Textarea
+			v-if="field.kind === 'textarea'"
+			v-bind="language"
+			rows="3"
+			:value="text"
+			@value-change="setText"
+		/>
+		<DateControl
+			v-else-if="field.kind === 'date' || field.kind === 'datetime'"
+			:label="field.label"
+			:has-time="field.kind === 'datetime'"
+			:value="text"
+			@change="setText"
+		/>
+		<NumberControl v-else-if="field.kind === 'number'" :value="value" @change="setValue" />
+		<Select
+			v-else-if="field.kind === 'select'"
+			:items="options"
+			:value="text !== '' ? text : null"
+			@value-change="(next) => setText(next === noneOption ? null : next)"
+		>
+			<SelectTrigger>
+				<SelectValue placeholder="Select an option" />
+				<ChevronDown aria-hidden="true" />
+			</SelectTrigger>
+			<SelectContent>
+				<SelectItem v-for="option in options" :key="option.value" :value="option.value">
+					{{ option.label }}
+				</SelectItem>
+			</SelectContent>
+		</Select>
+		<CheckboxGroup
+			v-else-if="field.kind === 'multiSelect'"
+			:value="Array.isArray(value) ? value : []"
+			@value-change="setValue"
+		>
+			<div class="options">
+				<label v-for="option in (field as MultiSelectField).options" :key="option.value">
+					<Checkbox :value="option.value">
+						<CheckboxIndicator><Check aria-hidden="true" /></CheckboxIndicator>
+					</Checkbox>
+					{{ option.label }}
+				</label>
+			</div>
+		</CheckboxGroup>
+		<Combobox
+			v-else-if="field.kind === 'reference'"
+			:items="entries"
+			:value="text !== '' ? text : null"
+			@value-change="setText"
+		>
+			<div class="reference">
+				<ComboboxInput placeholder="Search…" />
+				<ComboboxClear :aria-label="`Clear ${field.label}`"><X aria-hidden="true" /></ComboboxClear>
+			</div>
+			<ComboboxContent>
+				<ComboboxEmpty>Nothing found.</ComboboxEmpty>
+				<ComboboxList v-slot="{ state: list }">
+					<ComboboxItem
+						v-for="item in list.items as typeof entries"
+						:key="item.value"
+						:value="item.value"
+					>
+						{{ item.label }}
+					</ComboboxItem>
+				</ComboboxList>
+			</ComboboxContent>
+		</Combobox>
+		<!-- Urls, and email addresses are not in a language. -->
+		<Input
+			v-else
+			v-bind="field.kind === 'text' ? language : undefined"
+			:type="isRelativeUrl ? 'text' : field.kind"
+			:inputmode="isRelativeUrl ? 'url' : undefined"
+			:value="text"
+			@value-change="setText"
+		/>
+
+		<FieldError v-if="isInvalid" match>{{ error }}</FieldError>
+	</FieldRoot>
+</template>
+
+<style scoped>
+.optional {
+	color: var(--muted-fg);
+	font-weight: 400;
+}
+
+.read-only {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	font-size: 0.875rem;
+	line-height: 1.5rem;
+}
+
+.read-only span:first-child {
+	font-weight: 500;
+}
+
+.read-only span:last-child {
+	color: var(--muted-fg);
+	overflow-wrap: anywhere;
+}
+
+.object {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	min-inline-size: 0;
+	padding: 1rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+}
+
+.error {
+	color: var(--danger-subtle-fg);
+	font-size: 0.875rem;
+}
+
+.checkbox {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.options {
+	display: flex;
+	flex-direction: column;
+	align-items: start;
+	gap: 0.5rem;
+}
+
+.reference {
+	display: flex;
+	gap: 0.5rem;
+}
+</style>

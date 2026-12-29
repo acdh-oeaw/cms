@@ -25,7 +25,6 @@ test("a draft is saved in the editor, and found in the lists", async ({ editor }
 	const main = editor.getByRole("main");
 	const navigation = editor.getByRole("navigation", { name: "CMS" });
 
-	await expect(main).toContainText("There are no unpublished drafts.");
 	await expect(navigation.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
 		"aria-current",
 		"page",

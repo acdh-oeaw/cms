@@ -1,0 +1,338 @@
+<script setup lang="ts">
+import {
+	type EntryConfirmation,
+	entryActionLabels,
+	getConfirmationMessage,
+	getEntryStateLabel,
+	getEntryTitle,
+	getErrorMessage,
+	getIdMessage,
+	getResultMessage,
+} from "@acdh-oeaw/cms/admin/messages";
+import type { EditorProps } from "@acdh-oeaw/cms/admin/pages";
+import { getEditorLanguages, getTextLanguage } from "@acdh-oeaw/cms/editor";
+import { hasTranslations, isTranslatable } from "@acdh-oeaw/cms/schema";
+import {
+	ChevronLeft,
+	Copy,
+	EllipsisVertical,
+	ExternalLink,
+	Eye,
+	Globe,
+	Plus,
+	Trash2,
+	Undo2,
+} from "@lucide/vue";
+import { Button } from "@ui-sdk/vue/button";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/vue/field";
+import { Input } from "@ui-sdk/vue/input";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/vue/menu";
+
+import { config } from "../../../shared/cms/config.ts";
+import ButtonLink from "../button-link.vue";
+import EmptyState from "../empty-state.vue";
+import StatusBadge from "../status-badge.vue";
+import ConfirmDialog from "./confirm-dialog.vue";
+import EntryUsages from "./entry-usages.vue";
+import FieldsControl from "./fields-control.vue";
+import LanguageMenu from "./language-menu.vue";
+import { provideEntryEditor } from "./use-entry-editor.ts";
+
+/** Only works in the browser, and only with some fields, see `hasVueEditor()` in `server/admin/load-page.ts`. */
+const props = defineProps<{ editor: EditorProps }>();
+
+const { state, actions } = provideEntryEditor({ ...props.editor, config });
+
+const { locales } = config;
+/** Neither changes. */
+const { descriptor } = state.value;
+const { translatedFields } = descriptor;
+
+const translatedPath = computed(() => ["translations", state.value.locale!]);
+const languages = computed(() => {
+	const { locale } = state.value;
+
+	return isTranslatable(descriptor) && locale != null
+		? getEditorLanguages({ ...state.value, locale }, locales)
+		: undefined;
+});
+const textLanguage = computed(() => {
+	const { locale } = state.value;
+
+	return locale != null
+		? getTextLanguage(locale, locales[locale as keyof typeof locales])
+		: undefined;
+});
+
+const stateIntent = computed(() => {
+	const { hasDraft, isPublished } = state.value;
+
+	return isPublished ? (hasDraft ? "warning" : "success") : undefined;
+});
+
+const message = computed(() => {
+	const { status, isDirty } = state.value;
+
+	if (status.type === "busy") {
+		return entryActionLabels[status.action];
+	}
+
+	if (isDirty) {
+		return "Unsaved changes";
+	}
+
+	return status.type === "done" ? getResultMessage(status.result, locales) : "";
+});
+
+type Confirmation = Exclude<EntryConfirmation, { type: "copy-field" }>["type"];
+
+const isConfirming = shallowRef(false);
+/** Kept while the dialog closes. */
+const confirmation = shallowRef<Confirmation>("delete");
+const confirmationMessage = computed(() =>
+	getConfirmationMessage({ type: confirmation.value }, { ...actions, ...state.value }, locales),
+);
+
+function confirm(type: Confirmation): void {
+	confirmation.value = type;
+	isConfirming.value = true;
+}
+
+function onConfirm(): void {
+	if (confirmation.value === "remove-translation") {
+		actions.removeTranslation();
+	} else {
+		void actions.run(confirmation.value);
+	}
+}
+
+const canDiscard = computed(() => state.value.hasDraft && state.value.isPublished);
+</script>
+
+<template>
+	<form novalidate @submit.prevent="actions.run('save')">
+		<header>
+			<div class="heading">
+				<a :href="state.backUrl"><ChevronLeft aria-hidden="true" />{{ descriptor.label }}</a>
+				<h1>{{ getEntryTitle(state) }}</h1>
+				<div class="status">
+					<StatusBadge :intent="stateIntent">{{ getEntryStateLabel(state) }}</StatusBadge>
+					<span aria-live="polite">{{ message }}</span>
+				</div>
+			</div>
+			<div class="actions">
+				<LanguageMenu
+					v-if="languages != null"
+					:languages="languages"
+					@select="actions.selectLocale"
+					@remove="confirm('remove-translation')"
+				/>
+				<ButtonLink v-if="state.previewUrl != null" :href="state.previewUrl" target="_blank">
+					<Eye aria-hidden="true" />
+					Preview
+				</ButtonLink>
+				<ButtonLink v-if="state.siteUrl != null" :href="state.siteUrl" target="_blank">
+					<ExternalLink aria-hidden="true" />
+					View on site
+				</ButtonLink>
+				<Menu
+					v-if="canDiscard || state.canDelete || state.canPublishLocale"
+					@action="(type) => confirm(type as Confirmation)"
+				>
+					<MenuTrigger aria-label="More actions" :disabled="state.isBusy">
+						<EllipsisVertical aria-hidden="true" />
+					</MenuTrigger>
+					<MenuContent align="end">
+						<MenuItem v-if="state.canPublishLocale" value="publish-locale">
+							<Globe aria-hidden="true" />
+							Publish only {{ languages?.selected.label }}
+						</MenuItem>
+						<MenuItem v-if="canDiscard" value="discard">
+							<Undo2 aria-hidden="true" />
+							Discard draft
+						</MenuItem>
+						<MenuItem v-if="state.canDelete" value="delete" class="danger">
+							<Trash2 aria-hidden="true" />
+							Delete
+						</MenuItem>
+					</MenuContent>
+				</Menu>
+				<Button type="submit" :disabled="state.isBusy">Save draft</Button>
+				<Button data-variant="solid" :disabled="state.isBusy" @click="actions.run('publish')">
+					Publish
+				</Button>
+			</div>
+		</header>
+
+		<p v-if="state.status.type === 'error'" role="alert">
+			{{ getErrorMessage(state.status.error, locales) }}
+		</p>
+
+		<!-- The fields are created anew with other data, since some keep what is being entered. -->
+		<div class="card">
+			<Field v-if="state.isNew" :invalid="state.showIssues && state.idIssues.length > 0">
+				<FieldLabel>Id</FieldLabel>
+				<FieldDescription>
+					Used in the url. Derived from the title, unless changed. Cannot be changed later.
+				</FieldDescription>
+				<Input
+					:value="state.id"
+					@value-change="(id) => actions.setId(id !== '' ? id : undefined)"
+				/>
+				<FieldError v-if="state.showIssues && state.idIssues.length > 0" match>
+					{{ getIdMessage(state) }}
+				</FieldError>
+			</Field>
+			<EmptyState v-if="languages?.isMissing">
+				This entry is not translated to {{ languages.selected.label }} yet.
+				<div class="actions">
+					<Button @click="() => actions.addTranslation()">
+						<Plus aria-hidden="true" />
+						Add translation
+					</Button>
+					<Button
+						v-for="source in languages.others"
+						:key="source.id"
+						@click="() => actions.addTranslation(source.id)"
+					>
+						<Copy aria-hidden="true" />
+						Copy from {{ source.label }}
+					</Button>
+				</div>
+			</EmptyState>
+			<FieldsControl
+				v-else-if="translatedFields != null"
+				:key="`${state.locale}:${state.version}`"
+				:fields="translatedFields"
+				:path="translatedPath"
+				:language="textLanguage"
+			/>
+			<FieldsControl v-else :key="state.version" :fields="descriptor.fields" :path="[]" />
+		</div>
+
+		<div v-if="translatedFields != null && Object.keys(descriptor.fields).length > 0" class="card">
+			<div>
+				<h2>Shared content</h2>
+				<p>
+					{{
+						hasTranslations(descriptor.fields)
+							? "The same in all languages, except for fields which show a language."
+							: "The same in all languages."
+					}}
+				</p>
+			</div>
+			<FieldsControl :key="state.version" :fields="descriptor.fields" :path="[]" />
+		</div>
+	</form>
+
+	<!-- Outside of the form, since it would submit it. -->
+	<ConfirmDialog
+		v-model:open="isConfirming"
+		v-bind="confirmationMessage"
+		:is-destructive="confirmation !== 'publish-locale'"
+		@confirm="onConfirm"
+	>
+		<EntryUsages v-if="confirmation === 'delete'" :target="props.editor.target" />
+	</ConfirmDialog>
+</template>
+
+<style scoped>
+form {
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+}
+
+/** Spans the padding of the layout. Below the header of the layout on narrow viewports. */
+header {
+	position: sticky;
+	inset-block-start: 3.5rem;
+	z-index: 20;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	justify-content: space-between;
+	gap: 0.75rem 1.5rem;
+	margin-block-start: -1rem;
+	padding-block: 1rem;
+	border-block-end: 1px solid var(--border);
+	background: var(--bg);
+}
+
+@media (width >= 48rem) {
+	header {
+		inset-block-start: 0;
+	}
+}
+
+.heading {
+	min-inline-size: 0;
+}
+
+.heading a {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	color: var(--muted-fg);
+	font-size: 0.875rem;
+}
+
+.heading a svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
+h1 {
+	overflow: hidden;
+	font-size: 1.5rem;
+	font-weight: 600;
+	line-height: 2rem;
+	text-overflow: ellipsis;
+}
+
+.status,
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.status {
+	color: var(--muted-fg);
+	font-size: 0.875rem;
+	line-height: 1.5rem;
+}
+
+[role="alert"] {
+	padding: 0.75rem 1rem;
+	border-radius: var(--radius);
+	background: var(--danger-subtle);
+	color: var(--danger-subtle-fg);
+	font-size: 0.875rem;
+}
+
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+	padding: 1.5rem;
+	border: 1px solid var(--border);
+	border-radius: calc(var(--radius) * 1.4);
+	background: var(--card);
+}
+
+.card h2 {
+	font-size: 1.125rem;
+	font-weight: 600;
+}
+
+.card h2 + p {
+	color: var(--muted-fg);
+	font-size: 0.875rem;
+}
+
+.danger {
+	color: var(--danger-subtle-fg);
+}
+</style>
