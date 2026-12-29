@@ -65,6 +65,7 @@ import type { EntryEditorOptions } from "../../editor/entry-editor.ts";
 import { useEntryEditor } from "../../react/use-entry-editor.ts";
 import {
 	entryActionLabels,
+	getChangesDescription,
 	getConfirmationMessage,
 	getEntryStateLabel,
 	getEntryTitle,
@@ -509,9 +510,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 							<ModalContent size="3xl" isOpen={isShowingChanges} onOpenChange={setIsShowingChanges}>
 								<ModalHeader>
 									<ModalTitle>Changes</ModalTitle>
-									<ModalDescription>
-										{`Compared with the published version${isDirty ? ", including unsaved changes" : ""}.`}
-									</ModalDescription>
+									<ModalDescription>{getChangesDescription(editor)}</ModalDescription>
 								</ModalHeader>
 								<ModalBody>
 									<ChangesList changes={isShowingChanges ? editor.getChanges() : []} />

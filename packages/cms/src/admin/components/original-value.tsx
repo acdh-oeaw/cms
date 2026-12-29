@@ -2,6 +2,7 @@ import { type ComponentType, type ReactNode, memo, use } from "react";
 
 import { FormContext } from "./field-control.tsx";
 import { getTextLanguage } from "../../editor/language.ts";
+import { getFieldValues, getValueText, removeLinks } from "../../editor/values.ts";
 import { RichText } from "../../components/rich-text.tsx";
 import type { LocaleOptions } from "../../schema/config.ts";
 import {
@@ -9,38 +10,16 @@ import {
 	type BlocksField,
 	type Field,
 	type Fields,
-	type MultiSelectField,
 	type ObjectField,
-	type ReferenceField,
-	type SelectField,
-	translationsKey,
 } from "../../schema/fields.ts";
 import {
 	type RichTextDocument,
 	type RichTextField,
-	type RichTextNode,
 	getCustomNodes,
-	isTextNode,
 } from "../../schema/rich-text.ts";
 
 function toRecord(value: unknown): Record<string, unknown> {
 	return value != null && typeof value === "object" ? (value as Record<string, unknown>) : {};
-}
-
-/** Links would leave the form, and those to entries have no url here, so they are only underlined. */
-export function removeLinks(nodes: ReadonlyArray<RichTextNode>): Array<RichTextNode> {
-	return nodes.map((node) => {
-		if (isTextNode(node)) {
-			return node.marks != null
-				? {
-						...node,
-						marks: node.marks.map((mark) => (mark.type === "link" ? { type: "underline" } : mark)),
-					}
-				: node;
-		}
-
-		return node.content != null ? { ...node, content: removeLinks(node.content) } : node;
-	});
 }
 
 function RichTextValue(props: { field: RichTextField; value: RichTextDocument }): ReactNode {
@@ -78,62 +57,36 @@ function RichTextValue(props: { field: RichTextField; value: RichTextDocument })
 
 function FieldsValue(props: { fields: Fields; value: unknown; isInline?: boolean }): ReactNode {
 	const { fields, value, isInline = false } = props;
-	const data = toRecord(value);
-	const entries = Object.entries(fields).filter(
-		([name]) => data[name] != null && data[name] !== "",
-	);
+	const { translation } = use(FormContext);
+	const values = getFieldValues(fields, value);
 
 	if (isInline) {
-		return entries.map(([name, field], index) => (
+		return values.map(({ name, field, value }, index) => (
 			<span key={name}>
 				{index > 0 && " · "}
-				<Value field={field} value={data[name]} />
+				<Value field={field} value={value} />
 			</span>
 		));
 	}
 
 	return (
 		<dl className="cms:flex cms:flex-col cms:gap-2">
-			{entries.map(([name, field]) =>
-				name === translationsKey && field.kind === "object" ? (
-					<TranslationsValue key={name} field={field as ObjectField} value={data[name]} />
-				) : (
+			{values.map(({ name, field, value, locale }) => {
+				const options = locale != null ? translation?.locales[locale] : undefined;
+
+				return (
 					<div key={name}>
 						<dt lang="en-GB" className="cms:text-xs/5 cms:text-muted-fg">
-							{field.label}
+							{locale != null ? (options?.label ?? locale) : field.label}
 						</dt>
-						<dd>
-							<Value field={field} value={data[name]} />
+						<dd {...(options != null ? getTextLanguage(locale!, options) : undefined)}>
+							<Value field={field} value={value} />
 						</dd>
 					</div>
-				),
-			)}
+				);
+			})}
 		</dl>
 	);
-}
-
-/** Of a section, by language. */
-function TranslationsValue(props: { field: ObjectField; value: unknown }): ReactNode {
-	const { field, value } = props;
-	const { translation } = use(FormContext);
-	const translations = toRecord(value);
-
-	return Object.entries(field.fields)
-		.filter(([locale]) => translations[locale] != null)
-		.map(([locale, item]) => {
-			const options = translation?.locales[locale];
-
-			return (
-				<div key={locale}>
-					<dt lang="en-GB" className="cms:text-xs/5 cms:text-muted-fg">
-						{options?.label ?? locale}
-					</dt>
-					<dd {...(options != null ? getTextLanguage(locale, options) : undefined)}>
-						<Value field={item} value={translations[locale]} />
-					</dd>
-				</div>
-			);
-		});
 }
 
 export function Value(props: { field: Field; value: unknown }): ReactNode {
@@ -184,32 +137,12 @@ export function Value(props: { field: Field; value: unknown }): ReactNode {
 			);
 		}
 
-		case "image":
-		case "reference": {
-			const options = referenceOptions[(field as ReferenceField).collection];
-
-			return options?.find(({ id }) => id === value)?.label ?? String(value);
-		}
-
-		case "select": {
-			const { options } = field as SelectField;
-
-			return options.find((option) => option.value === value)?.label ?? String(value);
-		}
-
-		case "multiSelect": {
-			return (field as MultiSelectField).options
-				.filter((option) => (value as Array<string>).includes(option.value))
-				.map((option) => option.label)
-				.join(", ");
-		}
-
-		case "boolean": {
-			return value === true ? "Yes" : "No";
-		}
-
 		default: {
-			return <span className="cms:break-words cms:whitespace-pre-line">{String(value)}</span>;
+			return (
+				<span className="cms:break-words cms:whitespace-pre-line">
+					{getValueText(field, value, referenceOptions)}
+				</span>
+			);
 		}
 	}
 }

@@ -1,6 +1,7 @@
 import type { Change } from "../../schema/changes.ts";
 import type { Locales } from "../../schema/config.ts";
-import type { Blocks } from "../../schema/fields.ts";
+import type { CommentField } from "../../schema/comment-fields.ts";
+import type { Blocks, Field } from "../../schema/fields.ts";
 import type { IssueReason } from "../../schema/messages.ts";
 import type {
 	EntryAction,
@@ -18,7 +19,7 @@ import type {
 	TextStyle,
 } from "../../editor/rich-text-toolbar.ts";
 import type { NavigationItem, NavigationSection } from "./options.ts";
-import type { EntrySummary } from "../../summaries.ts";
+import type { CommentSummary, EntrySummary, VersionSummary } from "../../summaries.ts";
 import type { EntryFilterStatus } from "./entry-filter.ts";
 import type { EntryList } from "./entry-list.ts";
 import type { PageTitle, ReviewSummary, SignInError } from "../page-props.ts";
@@ -580,6 +581,57 @@ export const changeLabels: Readonly<Record<Change["type"], string>> = {
 	moved: "New order",
 	removed: "Removed",
 };
+
+/** Instead of the paragraphs, or items, which did not change. */
+export function getUnchangedMessage(field: Field, count: number): string {
+	const [one, many] =
+		field.kind === "richText" ? ["paragraph or block", "paragraphs or blocks"] : ["item", "items"];
+
+	return `${String(count)} unchanged ${count === 1 ? one! : many!}`;
+}
+
+export function getChangesDescription({ isDirty }: Pick<EntryEditorState, "isDirty">): string {
+	return `Compared with the published version${isDirty ? ", including unsaved changes" : ""}.`;
+}
+
+/** For the list of published versions, or the one which is compared. */
+export function getHistoryMessage(version: VersionSummary | undefined): {
+	title: string;
+	description: string;
+} {
+	return version != null
+		? {
+				title: `Version of ${formatDateTime(version.at)}`,
+				description: `By ${version.author}. This is what restoring it would change in the editor, where you can check it before you save.`,
+			}
+		: { title: "History", description: "All published versions of this entry." };
+}
+
+/** What a version uses, but is gone, see `getMissingReferences()` of the editor. */
+export function getMissingReferencesMessage(
+	missing: ReturnType<EntryEditor["getMissingReferences"]>,
+	collectionLabels: EntryEditor["collectionLabels"],
+): string {
+	const entries = missing.map(
+		({ collection, id }) => `${collectionLabels[collection] ?? collection} “${id}”`,
+	);
+
+	return `This version uses entries which are not published, or do not exist anymore: ${entries.join(", ")}. The website leaves them out.`;
+}
+
+/** What a comment is about, if it still exists. */
+export function getCommentFieldLabel(field: CommentField | undefined): string {
+	return field != null ? field.labels.join(" › ") : "About something which was removed";
+}
+
+/** `undefined` for open comments. */
+export function getResolvedMessage(comment: CommentSummary): string | undefined {
+	const { resolvedAt, resolvedBy = "" } = comment;
+
+	return resolvedAt != null
+		? `Resolved by ${resolvedBy}, ${formatDateTime(resolvedAt)}`
+		: undefined;
+}
 
 /** Who did what last, and when. */
 export function getReviewDescription(review: ReviewSummary): string {

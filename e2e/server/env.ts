@@ -48,4 +48,5 @@ export const nuxtEnv = {
 	PORT: new URL(nuxtUrl).port,
 	BASE_URL: nuxtUrl,
 	CMS_GITHUB_REPOSITORY: "owner/nuxt",
+	CMS_GITHUB_WEBHOOK_SECRET: webhookSecret,
 };

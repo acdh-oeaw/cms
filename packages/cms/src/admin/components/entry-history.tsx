@@ -3,7 +3,12 @@ import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { EditorTarget } from "../../editor/client.ts";
 import type { EntryEditor } from "../../editor/entry-editor.ts";
 import { useEntryHistory } from "../../react/use-entry-history.ts";
-import { formatDateTime, getErrorMessage } from "../shared/messages.ts";
+import {
+	formatDateTime,
+	getErrorMessage,
+	getHistoryMessage,
+	getMissingReferencesMessage,
+} from "../shared/messages.ts";
 import { ChangesList } from "./changes-list.tsx";
 import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";
@@ -47,17 +52,13 @@ export function EntryHistory(props: {
 		[selected, changes, getMissingReferences],
 	);
 
+	const { title, description } = getHistoryMessage(selected?.version);
+
 	return (
 		<>
 			<ModalHeader>
-				<ModalTitle>
-					{selected != null ? `Version of ${formatDateTime(selected.version.at)}` : "History"}
-				</ModalTitle>
-				<ModalDescription>
-					{selected != null
-						? `By ${selected.version.author}. This is what restoring it would change in the editor, where you can check it before you save.`
-						: "All published versions of this entry."}
-				</ModalDescription>
+				<ModalTitle>{title}</ModalTitle>
+				<ModalDescription>{description}</ModalDescription>
 			</ModalHeader>
 			{/* Starts at the top again, instead of where the list was scrolled to. */}
 			<ModalBody key={selectedRevision}>
@@ -79,12 +80,7 @@ export function EntryHistory(props: {
 							<>
 								{missing.length > 0 && (
 									<Note intent="warning">
-										{`This version uses entries which are not published, or do not exist anymore: ${missing
-											.map(
-												({ collection, id }) =>
-													`${collectionLabels[collection] ?? collection} “${id}”`,
-											)
-											.join(", ")}. The website leaves them out.`}
+										{getMissingReferencesMessage(missing, collectionLabels)}
 									</Note>
 								)}
 								<ChangesList changes={changes} />

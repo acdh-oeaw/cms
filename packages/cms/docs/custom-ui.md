@@ -134,6 +134,9 @@ export function Editor(props: EditorProps) {
 - `editor.getChanges()` returns how the entry differs from its published version, field by field, with a `type`, e.g. `added`,
   `labels`, a `locale`, and the values `before` and `after`. `diffText()` compares two texts by word, and `diffItems()` two
   lists, or the `content` of two rich texts. `getChanges()` compares any two versions.
+- To show values without editing them, e.g. in a list of changes: `getFieldValues()` returns the fields of an object, or a
+  section, which have a value, and `getValueText()` the text of one, e.g. the title of an entry it references. `diffRichText()`
+  compares two rich texts, and adds where links lead to. `removeLinks()` underlines links instead.
 - Comments are separate from the editor: `useComments()`, or `createCommentsStore()`, loads, adds, and resolves them.
   `getCommentFields()` returns what they can be about, with labels.
 - If `editor.hasHistory` is set, `useEntryHistory()`, or `createEntryHistoryStore()`, loads the published versions.

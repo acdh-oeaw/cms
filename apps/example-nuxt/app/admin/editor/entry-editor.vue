@@ -19,11 +19,13 @@ import {
 	ExternalLink,
 	Eye,
 	Globe,
+	History,
 	Plus,
 	Trash2,
 	Undo2,
 } from "@lucide/vue";
 import { Button } from "@ui-sdk/vue/button";
+import { Dialog, DialogBackdrop, DialogContent } from "@ui-sdk/vue/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/vue/field";
 import { Input } from "@ui-sdk/vue/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/vue/menu";
@@ -33,6 +35,9 @@ import ButtonLink from "../button-link.vue";
 import EmptyState from "../empty-state.vue";
 import StatusBadge from "../status-badge.vue";
 import ConfirmDialog from "./confirm-dialog.vue";
+import EntryChanges from "./entry-changes.vue";
+import EntryComments from "./entry-comments.vue";
+import EntryHistory from "./entry-history.vue";
 import EntryUsages from "./entry-usages.vue";
 import FieldsControl from "./fields-control.vue";
 import LanguageMenu from "./language-menu.vue";
@@ -98,6 +103,16 @@ function confirm(type: Confirmation): void {
 	isConfirming.value = true;
 }
 
+const isShowingHistory = shallowRef(false);
+
+function onAction(action: string): void {
+	if (action === "history") {
+		isShowingHistory.value = true;
+	} else {
+		confirm(action as Confirmation);
+	}
+}
+
 function onConfirm(): void {
 	if (confirmation.value === "remove-translation") {
 		actions.removeTranslation();
@@ -144,6 +159,8 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 					@select="actions.selectLocale"
 					@remove="confirm('remove-translation')"
 				/>
+				<EntryChanges v-if="state.isPublished && (state.hasDraft || state.isDirty)" />
+				<EntryComments v-if="!state.isNew" :target="props.editor.target" />
 				<ButtonLink v-if="state.previewUrl != null" :href="state.previewUrl" target="_blank">
 					<Eye aria-hidden="true" />
 					Preview
@@ -153,8 +170,8 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 					View on site
 				</ButtonLink>
 				<Menu
-					v-if="canDiscard || state.canDelete || state.canPublishLocale"
-					@action="(type) => confirm(type as Confirmation)"
+					v-if="canDiscard || state.canDelete || state.hasHistory || state.canPublishLocale"
+					@action="onAction"
 				>
 					<MenuTrigger aria-label="More actions" :disabled="state.isBusy">
 						<EllipsisVertical aria-hidden="true" />
@@ -163,6 +180,10 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 						<MenuItem v-if="state.canPublishLocale" value="publish-locale">
 							<Globe aria-hidden="true" />
 							Publish only {{ languages?.selected.label }}
+						</MenuItem>
+						<MenuItem v-if="state.hasHistory" value="history">
+							<History aria-hidden="true" />
+							History
 						</MenuItem>
 						<MenuItem v-if="canDiscard" value="discard">
 							<Undo2 aria-hidden="true" />
@@ -251,6 +272,12 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 	>
 		<EntryUsages v-if="confirmation === 'delete'" :target="props.editor.target" />
 	</ConfirmDialog>
+	<Dialog v-model:open="isShowingHistory">
+		<DialogBackdrop />
+		<DialogContent class="wide-dialog">
+			<EntryHistory :target="props.editor.target" @close="isShowingHistory = false" />
+		</DialogContent>
+	</Dialog>
 </template>
 
 <style scoped>
