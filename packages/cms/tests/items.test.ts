@@ -10,6 +10,7 @@ import {
 	getMovedIndex,
 	getSectionSummary,
 	getSummary,
+	hasCollapsibleItems,
 	hasLongFields,
 	isAllCollapsed,
 	isMove,
@@ -56,6 +57,18 @@ test("only items with lists, or long texts, can be collapsed", () => {
 			links: fields.array(fields.object({ label: "Link", fields: { title } }), { label: "Links" }),
 		}),
 	).toBe(true);
+});
+
+test("only items which are groups with long fields can be collapsed", () => {
+	const title = fields.text({ label: "Title" });
+	const text = fields.richText({ label: "Text", nodes: ["heading"] });
+	const list = (item: Parameters<typeof fields.array>[0]) => fields.array(item, { label: "List" });
+
+	expect(hasCollapsibleItems(list(fields.object({ label: "Item", fields: { text } })))).toBe(true);
+	expect(hasCollapsibleItems(list(fields.object({ label: "Item", fields: { title } })))).toBe(
+		false,
+	);
+	expect(hasCollapsibleItems(list(text))).toBe(false);
 });
 
 function createList(...items: Array<string>): KeyedItems<string> {

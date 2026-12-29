@@ -147,6 +147,28 @@ export const config = defineConfig({
 						deadline: optional(fields.datetime({ label: "Deadline" })),
 					},
 				}),
+				links: fields.array(link, { label: "Links" }),
+				programme: fields.blocks({
+					label: "Programme",
+					blocks: {
+						talk: block({
+							label: "Talk",
+							fields: {
+								speakers: fields.array(
+									fields.reference({ label: "Speaker", collection: "people" }),
+									{ label: "Speakers" },
+								),
+							},
+							translatedFields: {
+								title: fields.text({ label: "Title", validation: [v.minLength(1)] }),
+							},
+						}),
+						break: block({
+							label: "Break",
+							fields: { minutes: fields.number({ label: "Minutes", integer: true }) },
+						}),
+					},
+				}),
 				isCancelled: optional(fields.boolean({ label: "Cancelled" })),
 			},
 			translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },

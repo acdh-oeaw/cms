@@ -102,7 +102,7 @@ export async function useContent<T>(path: string) {
 ## Admin UI
 
 The example app has an admin UI in Vue, with [UI SDK](https://ui-sdk.dev). Its editor has
-fields for text, numbers, dates, options, references, and groups of them. Entries with other fields, contributors, drafts which
+fields for text, numbers, dates, options, references, and groups, lists, and sections of them. Entries with other fields, contributors, drafts which
 are reviewed, and media use the React components of the default admin UI, which are rendered inside of it. The editor in Vue
 has no comments, history, or list of changes yet. Copy `app/admin/`, `app/pages/admin/`,
 `app/styles/admin.css`, `app/styles/admin-ui-sdk.css`, `server/admin/`, and `server/api/admin/`, and add what they use:

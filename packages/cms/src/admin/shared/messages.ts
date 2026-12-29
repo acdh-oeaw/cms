@@ -1,5 +1,6 @@
 import type { Change } from "../../schema/changes.ts";
 import type { Locales } from "../../schema/config.ts";
+import type { Blocks } from "../../schema/fields.ts";
 import type { IssueReason } from "../../schema/messages.ts";
 import type {
 	EntryAction,
@@ -117,6 +118,29 @@ export function getMissingTranslations(missing: ReadonlyArray<string>, count: nu
 	return missing.length <= 2
 		? `Not translated: ${missing.join(", ")}`
 		: `Translated to ${String(count - missing.length)} of ${String(count)}`;
+}
+
+/** E.g. "Link 2", to tell the items of a list apart. */
+export function getItemLabel(label: string, index: number): string {
+	return `${label} ${String(index + 1)}`;
+}
+
+export function getSectionLabel(blocks: Blocks, type: string, index: number): string {
+	return getItemLabel(blocks[type]?.label ?? type, index);
+}
+
+export function getUnknownSectionMessage(type: string): string {
+	return `Unknown block type "${type}".`;
+}
+
+/** Sections can only be translated to languages the entry is translated to. */
+export function getMissingSectionTranslationMessage(
+	language: string,
+	isEntryTranslated: boolean,
+): string {
+	return isEntryTranslated
+		? `This section is not translated to ${language} yet.`
+		: `This entry is not translated to ${language} yet. Add the translation above.`;
 }
 
 /** For screen readers, after moving the item of a list to `index`. */
