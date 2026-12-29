@@ -5,7 +5,7 @@ import { I18nProvider } from "react-aria-components/I18nProvider";
 import type { Option } from "../../editor/options.ts";
 import { fileTypes, imageTypes } from "../../editor/media-uploads.ts";
 import { useMediaUploads } from "../../react/use-media-uploads.ts";
-import { getErrorMessage } from "../shared/messages.ts";
+import { getFileTypesMessage, getUploadMessage } from "../shared/messages.ts";
 import { DropZone } from "./ui/drop-zone.tsx";
 import { FileTrigger } from "./ui/file-trigger.tsx";
 import { Loader } from "./ui/loader.tsx";
@@ -48,11 +48,7 @@ export function MediaUploader(props: {
 					>
 						{allowsMultiple ? "Choose files" : "Choose a file"}
 					</FileTrigger>
-					<Text className="cms:text-xs/5">
-						{onlyImages
-							? "Images (jpeg, png, webp, avif, gif, svg)."
-							: "Images (jpeg, png, webp, avif, gif, svg), documents (pdf, docx, pptx, xlsx, csv, rmd), mp4, and zip."}
-					</Text>
+					<Text className="cms:text-xs/5">{getFileTypesMessage(onlyImages)}</Text>
 				</DropZone>
 				{uploads.length > 0 && (
 					<ul aria-live="polite" className="cms:flex cms:flex-col cms:gap-1 cms:text-sm/6">
@@ -74,14 +70,7 @@ export function MediaUploader(props: {
 								) : (
 									<CircleAlert aria-hidden={true} className="cms:block-4 cms:inline-4" />
 								)}
-								<span className="cms:truncate cms:min-inline-0">
-									{item.name}:{" "}
-									{item.status === "uploading"
-										? "uploading…"
-										: item.status === "done"
-											? "uploaded."
-											: getErrorMessage(item.error)}
-								</span>
+								<span className="cms:truncate cms:min-inline-0">{getUploadMessage(item)}</span>
 							</li>
 						))}
 					</ul>

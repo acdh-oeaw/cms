@@ -13,7 +13,7 @@ import {
 } from "@acdh-oeaw/cms/editor";
 import type { ComputedRef, Ref } from "vue";
 
-import { useEntryEditor } from "./use-entry-editor.ts";
+import { useForm } from "./use-entry-editor.ts";
 
 export interface ItemList<T> {
 	items: ComputedRef<ReadonlyArray<T>>;
@@ -33,10 +33,10 @@ export interface ItemList<T> {
 
 /** The items of an array, or blocks field. `copyItem` returns what is added when duplicating one. */
 export function useItemList<T>(getPath: () => Path, copyItem: (item: T) => T): ItemList<T> {
-	const { state, actions } = useEntryEditor();
+	const { getValue, setValue } = useForm();
 
 	const items = computed(() => {
-		const value = state.value.getValue(getPath());
+		const value = getValue(getPath());
 
 		return Array.isArray(value) ? (value as ReadonlyArray<T>) : [];
 	});
@@ -54,7 +54,7 @@ export function useItemList<T>(getPath: () => Path, copyItem: (item: T) => T): I
 
 	function commit(next: KeyedItems<T>): void {
 		keys.value = next.keys;
-		actions.setValue(getPath(), [...next.items]);
+		setValue(getPath(), [...next.items]);
 	}
 
 	function getList(): KeyedItems<T> {

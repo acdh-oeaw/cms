@@ -2,11 +2,12 @@ import { FileText, ImageIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 
-import { getContentTypeLabel, isImage } from "../../shared/content-types.ts";
+import { getContentTypeLabel } from "../../shared/content-types.ts";
+import { getNoImageMessage } from "../shared/messages.ts";
 import { tv } from "./ui/class-names.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { MediaUploader } from "./media-uploader.tsx";
-import type { Option } from "../../editor/options.ts";
+import { type Option, filterImages } from "../../editor/options.ts";
 import { Button } from "./ui/button.tsx";
 import {
 	Modal,
@@ -75,11 +76,7 @@ export function ImageControl(props: {
 
 	const options = [...uploaded, ...props.options];
 	const selected = options.find((option) => option.id === value);
-	const visible = options.filter(
-		(option) =>
-			isImage(option.contentType) &&
-			option.label.toLowerCase().includes(query.trim().toLowerCase()),
-	);
+	const visible = filterImages(options, query);
 
 	return (
 		<div
@@ -111,7 +108,7 @@ export function ImageControl(props: {
 						<span className="cms:flex cms:items-center cms:justify-center cms:rounded-md cms:bg-muted cms:block-16 cms:inline-16">
 							<ImageIcon aria-hidden={true} className="cms:block-5 cms:inline-5" />
 						</span>
-						{value !== "" ? `Missing media "${value}"` : "No image selected."}
+						{getNoImageMessage(value)}
 					</span>
 				)}
 				<Modal isOpen={isOpen} onOpenChange={setOpen}>

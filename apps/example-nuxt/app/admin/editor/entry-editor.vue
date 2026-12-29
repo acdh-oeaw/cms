@@ -38,7 +38,7 @@ import FieldsControl from "./fields-control.vue";
 import LanguageMenu from "./language-menu.vue";
 import { provideEntryEditor } from "./use-entry-editor.ts";
 
-/** Only works in the browser, and only with some fields, see `hasVueEditor()` in `server/admin/load-page.ts`. */
+/** Only works in the browser. */
 const props = defineProps<{ editor: EditorProps }>();
 
 const { state, actions } = provideEntryEditor({ ...props.editor, config });
@@ -106,12 +106,29 @@ function onConfirm(): void {
 	}
 }
 
+/** Changes with the title, and when the buttons wrap. The toolbars of rich text fields stay below it. */
+const header = useTemplateRef("header");
+const headerSize = shallowRef(0);
+onMounted(() => {
+	const observer = new ResizeObserver(([entry]) => {
+		headerSize.value = entry!.borderBoxSize[0]!.blockSize;
+	});
+	observer.observe(header.value!);
+	onScopeDispose(() => {
+		observer.disconnect();
+	});
+});
+
 const canDiscard = computed(() => state.value.hasDraft && state.value.isPublished);
 </script>
 
 <template>
-	<form novalidate @submit.prevent="actions.run('save')">
-		<header>
+	<form
+		novalidate
+		:style="{ '--entry-header-block-size': `${headerSize}px` }"
+		@submit.prevent="actions.run('save')"
+	>
+		<header ref="header">
 			<div class="heading">
 				<a :href="state.backUrl"><ChevronLeft aria-hidden="true" />{{ descriptor.label }}</a>
 				<h1>{{ getEntryTitle(state) }}</h1>

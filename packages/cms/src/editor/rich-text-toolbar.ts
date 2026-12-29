@@ -1,3 +1,4 @@
+import { mediaCollectionName } from "../shared/media-collection.ts";
 import type { Editor } from "@tiptap/core";
 
 import {
@@ -280,4 +281,9 @@ export function applyLink(
 
 export function removeLink(editor: Editor): void {
 	editor.chain().focus().extendMarkRange("link").unsetLink().run();
+}
+
+/** Whether links can lead to a heading of an entry. Files have none. */
+export function hasHeadings(collection: string): boolean {
+	return collection !== mediaCollectionName;
 }

@@ -7,12 +7,13 @@ import { Button } from "@ui-sdk/vue/button";
 
 import { config } from "../../../shared/cms/config.ts";
 import FieldsControl from "./fields-control.vue";
-import { useEntryEditor } from "./use-entry-editor.ts";
+import { useEntryEditor, useForm } from "./use-entry-editor.ts";
 
 /** The fields of a section, the translated ones in the language which is edited. */
 const props = defineProps<{ block: Block | TranslatedBlock; path: Path }>();
 
-const { state, actions } = useEntryEditor();
+const { state } = useEntryEditor();
+const { getValue, setValue } = useForm();
 
 const dataPath = computed(() => [...props.path, "data"]);
 const translation = computed(() => {
@@ -34,7 +35,7 @@ const translation = computed(() => {
 	};
 });
 const isTranslated = computed(
-	() => translation.value != null && state.value.getValue(translation.value.path) != null,
+	() => translation.value != null && getValue(translation.value.path) != null,
 );
 const isEntryTranslated = computed(
 	() => translation.value != null && state.value.entryLocales.includes(translation.value.locale),
@@ -42,7 +43,7 @@ const isEntryTranslated = computed(
 
 function addTranslation(): void {
 	const { path, fields } = translation.value!;
-	actions.setValue(path, createDefaultValue(fields));
+	setValue(path, createDefaultValue(fields));
 }
 </script>
 

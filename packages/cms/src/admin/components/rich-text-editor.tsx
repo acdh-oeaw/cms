@@ -45,7 +45,7 @@ import { Form } from "react-aria-components/Form";
 
 import { CollapseButton, CollapsibleContent } from "./collapsible.tsx";
 import { getSummary, isCompactField } from "../../editor/items.ts";
-import { groupIssues, validate } from "../../editor/form.ts";
+import { getBlockAttributes, getBlockIssues, getBlockText } from "../../editor/rich-text-blocks.ts";
 import { FieldsControl, FormContext } from "./field-control.tsx";
 import { TextLanguageContext } from "./text-language-context.ts";
 import { FieldLabel } from "./field-label.tsx";
@@ -62,6 +62,7 @@ import {
 	getRichTextToolbar,
 	getRichTextToolbarState,
 	getTableActions,
+	hasHeadings,
 	insertBlock,
 	removeLink,
 	runRichTextAction,
@@ -86,20 +87,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "./ui/select.ts
 import { TextField } from "./ui/text-field.tsx";
 import { Text } from "./ui/text.tsx";
 import { Toolbar, ToolbarGroup, ToolbarItem, ToolbarSeparator } from "./ui/toolbar.tsx";
-import { mediaCollectionName } from "../../shared/media-collection.ts";
 import type { Block } from "../../schema/fields.ts";
 import type { RichTextField } from "../../schema/rich-text.ts";
-import { extractText } from "../../shared/text.ts";
 
 function useBlockNode(props: NodeViewProps) {
 	const { node, extension } = props;
 	const block = (extension.options as { block: Block }).block;
 
-	/** Validated here, since issue paths from the whole document cannot be mapped back to a node. */
-	const issues = useMemo(
-		() => groupIssues(validate(block.schema, node.attrs)),
-		[block, node.attrs],
-	);
+	const issues = useMemo(() => getBlockIssues(block, node.attrs), [block, node.attrs]);
 
 	return { block, issues };
 }
@@ -116,13 +111,7 @@ function BlockFields(props: NodeViewProps): ReactNode {
 				path={[]}
 				value={node.attrs}
 				onChange={(attrs) => {
-					/** Attributes are merged, so cleared optional fields, which are left out of the value, must be reset. */
-					const cleared = Object.keys(block.fields).map((name) => [name, undefined]);
-
-					updateAttributes({
-						...Object.fromEntries(cleared),
-						...(attrs as Record<string, unknown>),
-					});
+					updateAttributes(getBlockAttributes(block, attrs));
 				}}
 			/>
 		</FormContext>
@@ -180,8 +169,7 @@ function InlineBlockNodeView(props: NodeViewProps): ReactNode {
 		storage.openNext = false;
 	}, [storage]);
 
-	/** The first text in the block, e.g. the label of a button, or the start of a footnote. */
-	const text = extractText(block.fields, node.attrs).split("\n")[0]!;
+	const text = getBlockText(block, node.attrs);
 
 	return (
 		<NodeViewWrapper as="span" className="not-prose">
@@ -570,7 +558,7 @@ function LinkButton(props: {
 								</ComboBoxContent>
 							</ComboBox>
 						)}
-						{target !== urlOption && target !== mediaCollectionName && (
+						{target !== urlOption && hasHeadings(target) && (
 							<TextField
 								value={draft.hash}
 								onChange={(hash) => {
