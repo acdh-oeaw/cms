@@ -235,6 +235,8 @@ interface InternalState {
 	showIssues: boolean;
 	serverIssues: ReadonlyArray<Pick<Issue, "path" | "reason">>;
 	customId: string | undefined;
+	/** Of the draft of a new entry, which is saved before a review is requested. */
+	createdId: string | undefined;
 	mergeCount: number;
 	copies: Readonly<Record<string, number>>;
 	locale: string | undefined;
@@ -290,6 +292,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		showIssues: false,
 		serverIssues: [],
 		customId: undefined,
+		createdId: undefined,
 		mergeCount: 0,
 		copies: {},
 		/** What is edited, and linked to. Without translated fields, links lead to the page in the first locale. */
@@ -551,6 +554,9 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 		const client = createEntryClient(target.kind === "collection" ? { ...target, id } : target);
 
+		/** Fails if there already is an entry with this id. Requesting a review can be tried again with the draft it saved. */
+		const creates = isNew && id !== store.getState().createdId ? { isNew } : {};
+
 		/** Sends an action's request, based on `base` - the loaded revision, or that of a draft saved right before. */
 		function request(
 			action: Exclude<EntryAction, "save">,
@@ -558,11 +564,11 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		): Promise<ApiResult<Partial<PublishedEntry & ReviewedDraft>>> {
 			switch (action) {
 				case "publish": {
-					return client.publish({ data, revision: base });
+					return client.publish({ data, revision: base, ...creates });
 				}
 
 				case "publish-locale": {
-					return client.publish({ data, revision: base, locale });
+					return client.publish({ data, revision: base, locale, ...creates });
 				}
 
 				case "review": {
@@ -601,7 +607,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 			/** A review is of what the editor sees, so unsaved changes are saved first. */
 			if (action === "review" && (isDirty || !hasDraft)) {
-				const saved = await client.saveDraft({ data, revision: base });
+				const saved = await client.saveDraft({ data, revision: base, ...creates });
 
 				if (!saved.ok) {
 					handleError(saved.error);
@@ -620,12 +626,12 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 					return;
 				}
 
-				update(changes);
+				update({ ...changes, createdId: isNew ? id : undefined });
 			}
 
 			const result =
 				action === "save"
-					? await client.saveDraft({ data, revision: base })
+					? await client.saveDraft({ data, revision: base, ...creates })
 					: await request(action, base);
 
 			if (!result.ok) {

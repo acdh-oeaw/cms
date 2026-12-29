@@ -39,3 +39,16 @@ test("contributors save drafts, but cannot publish", async ({ contributor, publi
 	await expect(contributor.getByRole("button", { name: "Request review" })).toBeVisible();
 	await expect(contributor.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
 });
+
+test("a new entry does not replace one with the same id", async ({ editor, publishNews }) => {
+	const entry = await publishNews(createNews({ title: "Taken" }));
+
+	await editor.goto("/admin/collections/news/new");
+	/** The id is derived from the title. */
+	await getTitle(editor).fill(entry.siteUrl.split("/").at(-1)!);
+	await editor.getByRole("button", { name: "Save draft" }).click();
+	await expect(editor.getByText("There already is an entry with this id.")).toBeVisible();
+
+	await openEntry(editor, entry);
+	await expect(getTitle(editor)).toHaveValue("Taken");
+});

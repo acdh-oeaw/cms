@@ -389,8 +389,42 @@ test("derives the id of new entries from the title, and opens them once saved", 
 	expect(editor.getState().id).toBe("jane-doe");
 
 	await editor.run("save");
+	expect(getRequest().body).toMatchObject({ isNew: true });
 	expect(navigation).toEqual(["/admin/collections/people/entries/jane-doe"]);
 	expect(editor.getState().isDirty).toBe(false);
+});
+
+test("requests a review of a new entry again, with the draft it created", async () => {
+	const editor = edit({
+		target: { kind: "collection", collection: "people" },
+		initialData: { name: "", role: "" },
+		canPublish: false,
+		isPublished: false,
+		publishedData: undefined,
+	});
+	editor.setValue(["name"], "Jane");
+	editor.setValue(["role"], "Editor");
+
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "b" }));
+	fetchSpy.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+	await editor.run("review");
+	expect(getRequest().body).toMatchObject({ isNew: true });
+	expect(editor.getState().status).toMatchObject({ type: "error" });
+
+	/** The entry exists now. */
+	fetchSpy.mockClear();
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "c" }));
+	fetchSpy.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+	editor.setValue(["role"], "Author");
+	await editor.run("review");
+	expect(getRequest().body).toEqual({ data: { name: "Jane", role: "Author" }, revision: "b" });
+
+	/** But not with another id. */
+	fetchSpy.mockClear();
+	fetchSpy.mockResolvedValueOnce(Response.json({ revision: "e" }));
+	editor.setId("john");
+	await editor.run("save");
+	expect(getRequest().body).toMatchObject({ isNew: true });
 });
 
 test("deletes published entries, and discards drafts of others", async () => {

@@ -70,7 +70,12 @@ export function toErrorResponse(error: WriteError): Response {
 
 const RevisionSchema = v.pipe(v.string(), v.nonEmpty());
 
-const DataBodySchema = v.object({ data: v.unknown(), revision: RevisionSchema });
+const DataBodySchema = v.object({
+	data: v.unknown(),
+	revision: RevisionSchema,
+	/** Fails if the entry exists already, see `Drafts`. */
+	isNew: v.optional(v.boolean()),
+});
 
 const PublishBodySchema = v.object({
 	/** Without it, the draft is published as it was saved. */
@@ -78,6 +83,7 @@ const PublishBodySchema = v.object({
 	revision: RevisionSchema,
 	/** Publishes only this language, see `Drafts`. */
 	locale: v.optional(v.string()),
+	isNew: v.optional(v.boolean()),
 });
 
 const RevisionBodySchema = v.object({ revision: RevisionSchema });
@@ -149,6 +155,7 @@ export function createEntryHandlers(cms: Cms): {
 				target,
 				data: body.data.data,
 				revision: body.data.revision,
+				isNew: body.data.isNew,
 				actor: session,
 			});
 
@@ -271,6 +278,7 @@ export function createEntryHandlers(cms: Cms): {
 				target,
 				data: body.data.data,
 				locale: body.data.locale,
+				isNew: body.data.isNew,
 				revision: body.data.revision,
 				actor: session,
 			});

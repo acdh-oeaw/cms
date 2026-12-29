@@ -273,6 +273,36 @@ describe("drafts", () => {
 		expect(published.isErr() && EntryExistsError.is(published.error)).toBe(true);
 	});
 
+	test("new entries fail if there already was one with the same id", async () => {
+		const { github, drafts, file } = setup();
+		const taken = { title: "Taken" };
+		github.push("main", { "content/news/b/index.json": JSON.stringify(taken) });
+		const { revision } = (await drafts.load(b)).published;
+		const params = { target: b, data: { title: "B" }, revision, actor, isNew: true };
+
+		const draft = await drafts.save(params);
+		const published = await drafts.publish(params);
+
+		expect(draft.isErr() && EntryExistsError.is(draft.error)).toBe(true);
+		expect(published.isErr() && EntryExistsError.is(published.error)).toBe(true);
+		expect(file("main", "b")).toEqual(taken);
+		expect((await drafts.load(b)).draft).toBeUndefined();
+	});
+
+	test("new entries fail if there is a draft with the same id", async () => {
+		const { drafts } = setup();
+		const { revision } = (await drafts.load(b)).published;
+		const params = { target: b, data: { title: "B" }, revision, actor, isNew: true };
+		expect((await drafts.save(params)).isOk()).toBe(true);
+
+		const again = await drafts.save({ ...params, data: { title: "C" } });
+		const published = await drafts.publish({ ...params, data: { title: "C" } });
+
+		expect(again.isErr() && EntryExistsError.is(again.error)).toBe(true);
+		expect(published.isErr() && EntryExistsError.is(published.error)).toBe(true);
+		expect((await drafts.load(b)).draft?.data).toEqual({ title: "B" });
+	});
+
 	test("discarding deletes the draft, unless someone else changed it", async () => {
 		const { github, drafts } = setup();
 		const published = (await drafts.load(a)).published.revision;
