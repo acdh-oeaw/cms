@@ -74,6 +74,7 @@ import {
 	getResultMessage,
 	getReviewDescription,
 } from "../shared/messages.ts";
+import { getReviewActions } from "../../editor/reviews.ts";
 import { maxReviewNoteLength } from "../../shared/review-note.ts";
 import { mediaCollectionName } from "../../shared/media-collection.ts";
 import { hasTranslations } from "../../schema/fields.ts";
@@ -121,8 +122,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const [isShowingHistory, setIsShowingHistory] = useState(false);
 	const [isRequestingChanges, setIsRequestingChanges] = useState(false);
 	const [note, setNote] = useState("");
-	/** Contributors, who cannot publish. Again after making the changes which were requested. */
-	const canRequestReview = !canPublish && (review == null || review.status === "changes-requested");
+	const reviewActions = getReviewActions(editor);
 	const [copy, setCopy] = useState<{ path: Path; source: Path; label: string; from: string }>();
 
 	/**
@@ -299,7 +299,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 										</Link>
 									)}
 									{((hasDraft && isPublished) ||
-										(hasDraft && review != null) ||
+										reviewActions.canWithdraw ||
 										canDelete ||
 										hasHistory ||
 										canPublishLocale) && (
@@ -341,22 +341,19 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 														<MenuLabel>Publish only {localeLabel}</MenuLabel>
 													</MenuItem>
 												)}
-												{hasDraft &&
-													canPublish &&
-													review != null &&
-													review.status !== "approved" && (
-														<MenuItem id="approve" textValue="Approve">
-															<Check aria-hidden={true} />
-															<MenuLabel>Approve</MenuLabel>
-														</MenuItem>
-													)}
-												{hasDraft && canPublish && review != null && (
+												{reviewActions.canApprove && (
+													<MenuItem id="approve" textValue="Approve">
+														<Check aria-hidden={true} />
+														<MenuLabel>Approve</MenuLabel>
+													</MenuItem>
+												)}
+												{reviewActions.canRequestChanges && (
 													<MenuItem id="request-changes" textValue="Request changes">
 														<MessageSquareReply aria-hidden={true} />
 														<MenuLabel>Request changes</MenuLabel>
 													</MenuItem>
 												)}
-												{hasDraft && review != null && (
+												{reviewActions.canWithdraw && (
 													<MenuItem id="withdraw-review" textValue="Withdraw review request">
 														<MessageSquareX aria-hidden={true} />
 														<MenuLabel>Withdraw review request</MenuLabel>
@@ -385,12 +382,12 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									)}
 									<Button
 										type="submit"
-										intent={canPublish || canRequestReview ? "outline" : "primary"}
+										intent={canPublish || reviewActions.canRequest ? "outline" : "primary"}
 										isDisabled={isBusy}
 									>
 										Save draft
 									</Button>
-									{canRequestReview && (
+									{reviewActions.canRequest && (
 										<Button
 											isDisabled={isBusy}
 											onPress={() => {

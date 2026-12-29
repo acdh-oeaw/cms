@@ -59,6 +59,7 @@ export { type EditorLanguages, type LanguageStatus, getEditorLanguages } from ".
 export { type TextLanguage, getTextLanguage } from "./language.ts";
 export { type Option, filterImages } from "./options.ts";
 export { getContentTypeLabel } from "../shared/content-types.ts";
+export { type ReviewActions, getReviewActions } from "./reviews.ts";
 export { maxReviewNoteLength } from "../shared/review-note.ts";
 export type { CommentSummary, ReviewSummary, VersionSummary } from "../summaries.ts";
 export { type BlockStorage, createRichTextExtensions } from "./rich-text.ts";

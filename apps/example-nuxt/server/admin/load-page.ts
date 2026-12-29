@@ -1,7 +1,6 @@
 import type { Session } from "@acdh-oeaw/cms";
 import {
 	type Brand,
-	type EditorProps,
 	type PageResult,
 	getCurrentRoute,
 	getNavigation,
@@ -18,23 +17,6 @@ import {
 import { cms } from "../cms/server.ts";
 
 const brand: Brand = { name: "Example CMS", logo: "/logo.svg", icon: "/logo.svg" };
-
-/** The editor in vue has no reviews yet, so contributors, who need to request them, use the one in react. */
-function hasVueEditor({ canPublish, review }: EditorProps): boolean {
-	return canPublish && review == null;
-}
-
-async function withEditor(result: Promise<PageResult<EditorProps>>) {
-	const page = await result;
-
-	if (page.type !== "ok") {
-		return page;
-	}
-
-	return hasVueEditor(page.props)
-		? { ...page, view: "editor" as const }
-		: { ...page, view: "react-editor" as const };
-}
 
 /** Adds which view shows the props. */
 async function withView<const TView extends string, TProps>(
@@ -71,7 +53,7 @@ function loadView(session: Session | undefined, url: URL) {
 	}
 
 	if (section === "singletons" && name != null && rest.length === 0) {
-		return withEditor(loadSingleton(cms, session, { singleton: name }));
+		return withView("editor", loadSingleton(cms, session, { singleton: name }));
 	}
 
 	if (section === "collections" && name != null) {
@@ -82,11 +64,11 @@ function loadView(session: Session | undefined, url: URL) {
 		}
 
 		if (rest.length === 1 && action === "new") {
-			return withEditor(loadNewEntry(cms, session, { collection: name }));
+			return withView("editor", loadNewEntry(cms, session, { collection: name }));
 		}
 
 		if (rest.length === 2 && action === "entries") {
-			return withEditor(loadEntry(cms, session, { collection: name, id: id! }));
+			return withView("editor", loadEntry(cms, session, { collection: name, id: id! }));
 		}
 	}
 

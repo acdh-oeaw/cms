@@ -1,40 +1,9 @@
-import { randomUUID } from "node:crypto";
-
-import type { APIRequestContext, Page } from "@playwright/test";
-
-import { githubUrl, nuxtUrl } from "../server/env.ts";
+import { nuxtUrl } from "../server/env.ts";
 import { expect, getTitle, paragraph, publish, selectAction, test } from "./fixtures.ts";
+import { openNews } from "./nuxt-news.ts";
 
 /** Changes, earlier versions, and comments in the editor in vue. */
 test.use({ baseURL: nuxtUrl });
-
-/** Publishes versions of a new entry, one after another, and opens it. News are not translated in this app. */
-async function openNews(
-	page: Page,
-	request: APIRequestContext,
-	...versions: Array<{ title: string; authors?: Array<string>; content?: Array<object> }>
-): Promise<void> {
-	const id = `news-${randomUUID().slice(0, 8)}`;
-	const response = await request.post(`${githubUrl}/test/push`, {
-		data: {
-			repository: "nuxt",
-			entry: `content/news/${id}`,
-			versions: versions.map(({ title, authors = [], content = [paragraph("Text.")] }) => {
-				return {
-					title,
-					summary: "A summary.",
-					publicationDate: "2026-12-01",
-					authors,
-					content: { type: "doc", content },
-				};
-			}),
-		},
-	});
-	expect(response.ok()).toBe(true);
-
-	await page.goto(`/admin/collections/news/entries/${id}`);
-	await expect(page.getByRole("button", { name: "Save draft" })).toBeVisible();
-}
 
 test("shows what changed since an entry was published in vue", async ({ editor, request }) => {
 	const link = [{ type: "link", attrs: { href: "entry:pages/about" } }];

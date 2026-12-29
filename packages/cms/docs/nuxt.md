@@ -101,9 +101,9 @@ export async function useContent<T>(path: string) {
 
 ## Admin UI
 
-The example app has an admin UI in Vue, with [UI SDK](https://ui-sdk.dev). Its editor has no
-reviews yet, and does not show other languages next to the one which is edited. So contributors, and drafts which are
-reviewed, get the React component of the default admin UI, which is rendered inside of it, and so do media. Copy
+The example app has an admin UI in Vue, with [UI SDK](https://ui-sdk.dev). Its editor does
+not show other languages next to the one which is edited yet. Media are still managed with the React components of the
+default admin UI, which are rendered inside of it. Copy
 `app/admin/`, `app/components/rich-text.ts`, `app/pages/admin/`,
 `app/styles/admin.css`, `app/styles/admin-ui-sdk.css`, `server/admin/`, and `server/api/admin/`, and add what they use:
 
