@@ -9,7 +9,8 @@ last of which does not include the pages of the admin UI. [Other frameworks](doc
 connected too.
 
 Public pages can be rendered on demand, or prerendered at build time, see [Astro](docs/astro.md#rendering), and
-[Next.js](docs/next.md#reading-content-and-caching). The admin UI needs a server in both cases.
+[Next.js](docs/next.md#reading-content-and-caching). The admin UI needs a server in both cases, but does not have
+to be part of the site, see [sites without a server](docs/astro.md#sites-without-a-server).
 
 ## Documentation
 
@@ -21,6 +22,7 @@ Public pages can be rendered on demand, or prerendered at build time, see [Astro
 
 There are complete example sites for [Astro](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro),
 [Astro with prerendered pages](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro-prerendered),
+[Astro without a server](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro-static),
 [Next.js](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next), and
 [Nuxt](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt).
 
@@ -39,5 +41,5 @@ This site uses `@acdh-oeaw/cms`. Before changing content, its schema, or code wh
 - Routes are fixed: `/admin`, `/api/cms`, `/api/webhooks`, and `/media`. A base path is not supported.
 - Content must be stored below `content/`, and published content is read from the `main` branch.
 - The admin UI is in English.
-- Sites without any server are [not supported yet](https://github.com/acdh-oeaw/cms/issues/68): public pages can be static files,
-  but the admin UI, and images, need one.
+- Sites without any server are only supported [with Astro](docs/astro.md#sites-without-a-server). The admin UI is then part of the
+  development server, or hosted separately.

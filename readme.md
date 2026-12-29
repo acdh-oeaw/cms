@@ -8,6 +8,7 @@ Monorepo for the `@acdh-oeaw/cms` package, and example apps.
 - `apps/example-astro` – example Astro site consuming the built library (`packages/cms/dist`) via `workspace:*`
 - `apps/example-astro-prerendered` – a smaller Astro site, whose public pages are built ahead of time, with previews, a deploy hook,
   and search with [Pagefind](https://pagefind.app)
+- `apps/example-astro-static` – a small Astro site without a server, whose content is edited in the development server
 - `apps/example-next` – the same site with Next.js
 - `apps/example-nuxt` – the same site with Nuxt. It adds the pages of the admin UI itself, in `app/admin`, and
   `server/admin`, because the module does not include them. The site uses components of [UI SDK](https://ui-sdk.dev)
@@ -33,6 +34,7 @@ bun install
 ```sh
 bun run dev           # build packages/cms, then run the Astro example at http://localhost:4321
 bun run dev:astro-prerendered # the same with the prerendered Astro example
+bun run dev:astro-static # the same with the static Astro example
 bun run dev:next      # the same with the Next.js example, at http://localhost:3000
 bun run dev:nuxt      # the same with the Nuxt example, at http://localhost:3000
 bun run build         # build packages/cms to dist (JS, d.ts, Astro components, and CSS)

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
 
 import type { Brand, NavigationLink } from "../admin/shared/options.ts";
+import { type StaticFiles, collectStaticFiles } from "../static-files.ts";
 
 export interface CmsIntegrationOptions {
 	/**
@@ -35,6 +36,11 @@ export interface CmsIntegrationOptions {
 	 * it to build all of them with components of your own, which the api, and the middleware, still work with.
 	 */
 	pages?: boolean;
+	/**
+	 * For sites without a server, whose pages are all prerendered. Builds have no admin ui, and no api, and include the
+	 * files, and resized images, which pages use. The development server still has all of it.
+	 */
+	static?: boolean;
 }
 
 export type { Brand, NavigationLink } from "../admin/shared/options.ts";
@@ -103,7 +109,11 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 		styles = [],
 		middleware = true,
 		pages = true,
+		static: isStaticSite = false,
 	} = options;
+
+	/** Set in builds of static sites. */
+	let staticFiles: StaticFiles | undefined;
 
 	return {
 		name: packageName,
@@ -115,6 +125,23 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 				) {
 					throw new Error(`${packageName} requires the "@astrojs/react" integration.`);
 				}
+
+				const hasServer = !isStaticSite || command === "dev";
+				const isStaticBuild = isStaticSite && command === "build";
+
+				if (isStaticBuild) {
+					/** Both render pages where their files cannot be collected - or not at all, if they did not change. */
+					for (const name of ["incrementalBuild", "parallelPrerender"] as const) {
+						if (config.experimental[name]) {
+							throw new Error(
+								`${packageName} does not support \`experimental.${name}\` with the option \`static\`.`,
+							);
+						}
+					}
+				}
+
+				const files = collectStaticFiles(isStaticBuild);
+				staticFiles = isStaticBuild ? files : undefined;
 
 				const resolve = (file: string): string =>
 					JSON.stringify(fileURLToPath(new URL(file, config.root)));
@@ -139,7 +166,7 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 					? pageRoutes.filter(([pattern]) => !hasPage(config.srcDir, pattern))
 					: [];
 
-				for (const [pattern, file] of [...defaultPages, ...apiRoutes]) {
+				for (const [pattern, file] of hasServer ? [...defaultPages, ...apiRoutes] : []) {
 					injectRoute({ pattern, entrypoint: new URL(file, import.meta.url), prerender: false });
 				}
 
@@ -187,7 +214,13 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 				});
 			},
 
-			"astro:config:done"({ config, injectTypes }) {
+			"astro:config:done"({ config, buildOutput, injectTypes }) {
+				if (staticFiles != null && buildOutput === "server") {
+					throw new Error(
+						`${packageName} is configured with the option \`static\`, but the site needs a server. Prerender all pages, and remove the adapter, or the option.`,
+					);
+				}
+
 				const file = JSON.stringify(fileURLToPath(new URL(options.config, config.root)));
 
 				injectTypes({
@@ -223,6 +256,19 @@ declare namespace App {
 }
 `,
 				});
+			},
+
+			/** Before the bundle which rendered the pages, and which the cms is part of, is removed. */
+			async "astro:build:generated"({ dir, logger }) {
+				if (staticFiles == null) {
+					return;
+				}
+
+				/** Not needed otherwise, e.g. in development. */
+				const { writeStaticFiles } = await import("./static-media.ts");
+
+				await writeStaticFiles(staticFiles, fileURLToPath(dir));
+				logger.info(`Added ${String(staticFiles.size)} media files.`);
 			},
 		},
 	};

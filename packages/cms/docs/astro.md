@@ -58,7 +58,7 @@ For a site in several languages, read from `Astro.locals.content.withLocale(loca
 
 Public pages can be rendered on demand, or prerendered at build time. Both are fully supported, also side by side in one
 site. The admin UI, its API, and files below `/media` are always rendered on demand, so the site needs an adapter in both
-cases.
+cases - except for [sites without a server](#sites-without-a-server).
 
 |                             | On demand                                                                      | Prerendered                                                                                            |
 | --------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
@@ -147,6 +147,42 @@ sitemap, and a search with [Pagefind](https://pagefind.app): it indexes the buil
 The build reads what is published from the storage, so it needs the same environment variables as the server for it. Pass
 `auth` to `createCms()` as a function, so that the build does not need its secrets too.
 
+## Sites without a server
+
+If the site is hosted as static files, set `static`, and leave out the adapter:
+
+```ts
+// astro.config.ts
+export default defineConfig({
+	integrations: [
+		react(),
+		cms({
+			config: "./src/cms/config.ts",
+			server: "./src/cms/server.ts",
+			static: true,
+		}),
+	],
+});
+```
+
+All pages have to be prerendered, as described [above](#prerendering). Builds have no admin UI, and no API. To edit content, either
+
+- run `astro dev`, which still has the admin UI, and commit the changes, or
+- host the admin UI as another app, with a server, which uses the same config, and storage. Publishing has to trigger a
+  build of the site.
+
+**Files** are part of the build: whatever `CmsImage`, `resolveLinks()`, `cms.getImageUrl()`, `cms.getImageSrcSet()`, and
+`cms.getMediaUrl()` return a URL for, while pages are rendered, is written to `media/`, with images in all requested sizes. The
+build fails if a file is missing. Do not store these URLs elsewhere: those of resized images differ from those of a site
+with a server. With [imgproxy](layers.md), images are resized by it instead, and only originals which it reads from the
+site are included.
+
+**Previews** with `?preview` need a server, so these sites have none.
+
+`experimental.incrementalBuild`, and `experimental.parallelPrerender`, are not supported with this option.
+
+See [the static example](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro-static).
+
 ## Caching
 
 With an [Astro cache provider](https://docs.astro.build/en/guides/caching/), pages are tagged with the content they
@@ -194,6 +230,7 @@ they are sent, instead of streaming them, see [astro#18499](https://github.com/w
   `@acdh-oeaw/cms/astro/middleware` in their own, e.g. to skip it for health checks. Without it, the pages of the admin
   UI do not work. The API guards itself.
 - `pages: false` leaves out the pages of the admin UI, to build [one of your own](custom-ui.md).
+- `static: true` leaves out everything which needs a server, see [sites without a server](#sites-without-a-server).
 
 To use a font which is configured with `fonts` in `astro.config.ts`, render it in the `head` component, and set
 `--cms-font-sans` in a stylesheet:

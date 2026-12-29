@@ -46,7 +46,8 @@ the config, so run the type checker after every change to it. Do not import from
 9. **Prerendered pages are supported, as much as pages rendered on demand.** Keep what the site does: do not switch an Astro
    site to `output: "server"`, or remove `prerender = true`, because of the CMS. Prerendered Astro pages need a new build
    after publishing, and pages of their own for previews, see [rendering](docs/astro.md#rendering). Only the admin UI, its
-   API, and `/media` need a server.
+   API, and `/media` need a server - and with `static: true` in the options of the Astro integration, the site has none: do not
+   add an adapter, or pages with `prerender = false`, see [sites without a server](docs/astro.md#sites-without-a-server).
 
 ## If something does not work
 

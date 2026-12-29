@@ -1,0 +1,32 @@
+---
+import CmsImage from "@acdh-oeaw/cms/astro/components/cms-image.astro";
+import RichText from "@acdh-oeaw/cms/astro/components/rich-text.astro";
+
+import { cms } from "../../cms/server.ts";
+import Layout from "../../layouts/layout.astro";
+
+/** Has no access to `Astro.locals`, so it needs a reader of its own. */
+export async function getStaticPaths() {
+	const news = await cms.createReader().list("news");
+
+	return news.map((entry) => {
+		return { params: { id: entry.id } };
+	});
+}
+
+const entry = await Astro.locals.content.entry("news", Astro.params.id);
+const content =
+	entry != null ? await Astro.locals.content.resolveLinks(entry.data.content) : undefined;
+---
+
+{entry != null && content != null && (
+	<Layout title={entry.data.title}>
+		<article>
+			<h1>{entry.data.title}</h1>
+			<p>{entry.data.publicationDate}</p>
+			{/** The build includes the image in all sizes of its `srcset`, and files which the text links to. */}
+			{entry.data.image != null && <CmsImage id={entry.data.image} sizes="45rem" loading="eager" />}
+			<RichText value={content} />
+		</article>
+	</Layout>
+)}

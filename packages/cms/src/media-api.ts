@@ -118,7 +118,7 @@ export async function completeUpload(
  */
 export async function serveFile(
 	cms: Cms,
-	context: RequestContext,
+	context: Pick<RequestContext, "url">,
 	params: { id: string; file: string },
 ): Promise<Response> {
 	const { id, file } = params;
