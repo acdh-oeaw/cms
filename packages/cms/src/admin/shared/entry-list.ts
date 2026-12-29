@@ -17,6 +17,8 @@ export {
 	parseEntryFilter,
 } from "./entry-filter.ts";
 
+export { getEntryUrl } from "./urls.ts";
+
 /** What the page of a collection shows, without any ui, and for any framework. */
 export interface EntryList {
 	/** What matches the filter. In a language, entries which are not translated to it go last. */

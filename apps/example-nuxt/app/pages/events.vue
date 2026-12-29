@@ -10,7 +10,10 @@ useHead({ title: "Upcoming events" });
 	<div>
 		<h1>Upcoming events</h1>
 		<ul>
-			<li v-for="event of data" :key="event.id">{{ event.title }} ({{ event.date }})</li>
+			<li v-for="event of data" :key="event.id">
+				{{ event.title }} ({{ event.date }}<template v-if="event.isOnline">, online</template
+				><template v-if="event.isCancelled">, cancelled</template>)
+			</li>
 		</ul>
 	</div>
 </template>

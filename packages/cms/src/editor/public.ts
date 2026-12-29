@@ -52,6 +52,7 @@ export { type CommentField, getCommentFields, maxCommentLength } from "../schema
 export { type Change, getChanges } from "../schema/changes.ts";
 export { type DiffPart, type TextDiffPart, diffItems, diffText } from "../schema/diff.ts";
 export type { IssueReason } from "../schema/messages.ts";
+export { type EditorLanguages, type LanguageStatus, getEditorLanguages } from "./languages.ts";
 export { type TextLanguage, getTextLanguage } from "./language.ts";
 export type { Option } from "./options.ts";
 export { maxReviewNoteLength } from "../shared/review-note.ts";

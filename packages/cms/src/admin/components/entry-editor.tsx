@@ -61,11 +61,15 @@ import { TextField } from "./ui/text-field.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 import { Text } from "./ui/text.tsx";
 import type { Path } from "../../editor/form.ts";
-import type { EntryAction, EntryEditorOptions } from "../../editor/entry-editor.ts";
+import type { EntryEditorOptions } from "../../editor/entry-editor.ts";
 import { useEntryEditor } from "../../react/use-entry-editor.ts";
 import {
+	entryActionLabels,
+	getConfirmationMessage,
+	getEntryStateLabel,
+	getEntryTitle,
 	getErrorMessage,
-	getIssueMessage,
+	getIdMessage,
 	getResultMessage,
 	getReviewDescription,
 } from "../shared/messages.ts";
@@ -75,18 +79,6 @@ import { hasTranslations } from "../../schema/fields.ts";
 import { isTranslatable } from "../../schema/translations.ts";
 
 export type EntryEditorProps = EntryEditorOptions;
-
-const busyLabels: Record<EntryAction, string> = {
-	approve: "Approving…",
-	delete: "Deleting…",
-	discard: "Discarding draft…",
-	publish: "Publishing…",
-	"publish-locale": "Publishing…",
-	"request-changes": "Requesting changes…",
-	review: "Requesting review…",
-	save: "Saving draft…",
-	"withdraw-review": "Withdrawing review request…",
-};
 
 /** For the inputs in the form: issues are shown by the form itself, not by the browser. */
 const formProps: FormProps = { validationBehavior: "aria" };
@@ -119,7 +111,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		previewUrl,
 	} = editor;
 
-	const title = editor.title ?? `New ${descriptor.label.toLowerCase()} entry`;
+	const title = getEntryTitle(editor);
 
 	const [confirm, setConfirm] = useState<
 		"copy-field" | "delete" | "discard" | "publish-locale" | "remove-translation" | null
@@ -154,64 +146,26 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const localeLabel = locale != null ? config.locales[locale]?.label : undefined;
 	const isMedia = target.kind === "collection" && target.collection === mediaCollectionName;
 
-	const state: { label: string; intent: BadgeProps["intent"] } = isPublished
+	const stateIntent: BadgeProps["intent"] = isPublished
 		? hasDraft
-			? { label: "Unpublished changes", intent: "warning" }
-			: { label: "Published", intent: "success" }
+			? "warning"
+			: "success"
 		: hasDraft
-			? { label: "Draft, not published yet", intent: "secondary" }
-			: { label: "Not saved yet", intent: "outline" };
+			? "secondary"
+			: "outline";
 
 	const hasOwnFields =
 		descriptor.translatedFields == null || Object.keys(descriptor.translatedFields).length > 0;
 	const isTranslationMissing =
 		isTranslatable(descriptor) && locale != null && !entryLocales.includes(locale);
 
-	function describePublishLocale(): string {
-		const { sharedChanges, hasNewSections } = editor.getSharedChanges();
-
-		return [
-			"Changes to other languages stay in the draft.",
-			sharedChanges.length > 0 &&
-				`These changes are for all languages, and are published too: ${sharedChanges.join(", ")}.`,
-			hasNewSections && "New sections are published in all languages.",
-		]
-			.filter((sentence) => sentence !== false)
-			.join(" ");
-	}
-
-	const confirmation: { title: string; description: string; action: string } =
-		confirm === "publish-locale"
-			? {
-					title: `Publish only ${localeLabel}?`,
-					description: describePublishLocale(),
-					action: `Publish ${localeLabel}`,
-				}
-			: confirm === "discard"
-				? {
-						title: "Discard this draft?",
-						description: `The unpublished changes to “${title}” will be lost. The published version stays as it is.`,
-						action: "Discard draft",
-					}
-				: confirm === "remove-translation"
-					? {
-							title: `Remove the ${localeLabel} translation?`,
-							description: `Everything entered in ${localeLabel} will be removed from this entry. It stays on the website until you publish.`,
-							action: "Remove translation",
-						}
-					: confirm === "copy-field"
-						? {
-								title: `Replace “${copy?.label}” in ${localeLabel}?`,
-								description: `What was entered will be replaced with a copy from ${copy?.from}.`,
-								action: "Replace",
-							}
-						: {
-								title: "Delete this entry?",
-								description: isPublished
-									? `“${title}” will be removed from the website, together with any unpublished changes. It can only be restored from the repository history.`
-									: `The draft of “${title}” will be deleted.`,
-								action: "Delete",
-							};
+	const confirmation = getConfirmationMessage(
+		confirm === "copy-field"
+			? { type: "copy-field", label: copy?.label ?? "", from: copy?.from ?? "" }
+			: { type: confirm ?? "delete" },
+		editor,
+		config.locales,
+	);
 
 	const { compareLocale, copies, getValue } = editor;
 	const isTranslated = isTranslatable(descriptor);
@@ -284,10 +238,10 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									</Link>
 									<Heading className="cms:truncate">{title}</Heading>
 									<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2 cms:text-sm/6">
-										<Badge intent={state.intent}>{state.label}</Badge>
+										<Badge intent={stateIntent}>{getEntryStateLabel(editor)}</Badge>
 										{hasDraft && review != null && <ReviewBadge status={review.status} />}
 										<span aria-live="polite" className="cms:text-muted-fg">
-											{status.type === "busy" && busyLabels[status.action]}
+											{status.type === "busy" && entryActionLabels[status.action]}
 											{status.type === "done" &&
 												!isDirty &&
 												getResultMessage(status.result, config.locales)}
@@ -598,13 +552,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 													description="Used in the url. Derived from the title, unless changed. Cannot be changed later."
 												/>
 												<Input className="cms:font-mono" />
-												<FieldError>
-													{id === ""
-														? "Enter an id."
-														: editor.idIssues
-																.map((issue) => getIssueMessage(issue.reason))
-																.join(" ")}
-												</FieldError>
+												<FieldError>{getIdMessage(editor)}</FieldError>
 											</TextField>
 										)}
 										{isTranslationMissing ? (

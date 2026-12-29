@@ -15,7 +15,7 @@ import type { ReactPage } from "./types.ts";
 
 function renderView(page: ReactPage): ReactNode {
 	switch (page.view) {
-		case "editor": {
+		case "react-editor": {
 			return createElement(EntryEditor, { ...page.props, config });
 		}
 

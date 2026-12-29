@@ -26,7 +26,7 @@ import {
 	hasLongFields,
 } from "../../editor/items.ts";
 import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "../../editor/form.ts";
-import { getIssueMessage } from "../shared/messages.ts";
+import { getIssueMessage, getMissingReferenceMessage } from "../shared/messages.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
 import { getTextLanguage } from "../../editor/language.ts";
@@ -369,10 +369,7 @@ function FieldInput(props: FieldControlProps): ReactNode {
 			/** Otherwise, the input is just empty, although there is a value. */
 			const isMissing =
 				typeof value === "string" && value !== "" && !options.some(({ id }) => id === value);
-			const description = [
-				field.description,
-				isMissing && `Missing entry “${value}”: it is not published, or does not exist anymore.`,
-			]
+			const description = [field.description, isMissing && getMissingReferenceMessage(value)]
 				.filter((sentence) => typeof sentence === "string")
 				.join(" ");
 

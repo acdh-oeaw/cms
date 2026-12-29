@@ -1,4 +1,19 @@
 {
-	"title": "Anniversary",
-	"date": "2050-06-01"
+	"date": "2050-06-01",
+	"format": "on-site",
+	"audience": ["public"],
+	"host": "jane-doe",
+	"seats": 120,
+	"registration": {
+		"url": "https://example.org/register",
+		"deadline": "2050-05-01T10:00:00.000Z"
+	},
+	"translations": {
+		"en": {
+			"title": "Anniversary"
+		},
+		"de": {
+			"title": "Jubiläum"
+		}
+	}
 }

@@ -144,7 +144,10 @@ export function Editor(props: EditorProps) {
   keys if the items were changed elsewhere. `createSection()` returns a new item for `blocks`, and `renewSectionIds()` a copy
   with IDs of its own.
 - Collapse long items: `hasLongFields()` returns which are, and `getSummary()`, or `getSectionSummary()`, what to show instead.
-- Ask for confirmation before `editor.run("delete")`, or `"discard"`. The editor does not.
+- For entries with translations, see `isTranslatable()` from `@acdh-oeaw/cms/schema`, `getEditorLanguages(editor, locales)` returns
+  what to show in a menu to switch the language, e.g. which ones are incomplete.
+- Ask for confirmation before `editor.run("delete")`, or `"discard"`. The editor does not. `getConfirmationMessage()` from
+  `@acdh-oeaw/cms/admin/messages` returns the texts of the default admin UI.
 
 With other frameworks, use the store itself. It has the same functions, `getState()` for everything else, which returns the
 same object until something changes, and `subscribe()`. Call `connect()` while the editor is shown, to warn before unsaved
