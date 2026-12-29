@@ -4,7 +4,7 @@ import * as v from "valibot";
 import { cacheTags } from "./cache.ts";
 import {
 	type MediaEntryData,
-	getMediaUrl,
+	getMediaUrl as getMediaFileUrl,
 	mediaCollectionName,
 } from "./shared/media-collection.ts";
 import type {
@@ -31,6 +31,8 @@ import {
 	localize,
 } from "./schema/translations.ts";
 import { type ContentStorage, type Ref, type Revision, resolveRef } from "./storage/types.ts";
+
+type GetMediaUrl = typeof getMediaFileUrl;
 
 export interface Entry<TCollection extends string = string, TData = unknown> {
 	collection: TCollection;
@@ -182,8 +184,17 @@ export function createReader<TConfig extends Config>(params: {
 	 * published version is read instead if anything else is.
 	 */
 	overlays?: ReadonlyArray<{ path: string; revision: Revision }>;
+	/** For links to files, see `resolveLinks()`. */
+	getMediaUrl?: GetMediaUrl;
 }): Reader<TConfig> {
-	const { config, storage, ref = storage.publishedRef, onRead, overlays = [] } = params;
+	const {
+		config,
+		storage,
+		ref = storage.publishedRef,
+		onRead,
+		overlays = [],
+		getMediaUrl = getMediaFileUrl,
+	} = params;
 
 	const overlayRevisions = new Map(overlays.map((overlay) => [overlay.path, overlay.revision]));
 
@@ -310,11 +321,13 @@ export function createReader<TConfig extends Config>(params: {
 				);
 			}
 
-			return resolveEntryLinks(value, (name, id) => getLinkPath(config, reader, { name, id }));
+			return resolveEntryLinks(value, (name, id) =>
+				getLinkPath(config, reader, getMediaUrl, { name, id }),
+			);
 		},
 
 		withLocale(locale) {
-			return createLocalizedReader(config, reader, locale);
+			return createLocalizedReader(config, reader, getMediaUrl, locale);
 		},
 	};
 
@@ -324,6 +337,7 @@ export function createReader<TConfig extends Config>(params: {
 async function getLinkPath<TConfig extends Config>(
 	config: TConfig,
 	reader: Reader<TConfig>,
+	getMediaUrl: GetMediaUrl,
 	link: { name: CollectionName<TConfig>; id: string },
 	locale?: string,
 ): Promise<string | undefined> {
@@ -343,6 +357,7 @@ async function getLinkPath<TConfig extends Config>(
 function createLocalizedReader<TConfig extends Config>(
 	config: TConfig,
 	reader: Reader<TConfig>,
+	getMediaUrl: GetMediaUrl,
 	locale: string,
 ): LocalizedReader<TConfig> {
 	/** Locales often come from urls, which have to be checked before - this would otherwise look like missing content. */
@@ -422,7 +437,7 @@ function createLocalizedReader<TConfig extends Config>(
 
 		resolveLinks<TValue>(value: TValue) {
 			return resolveEntryLinks(value, (name, id) => {
-				return getLinkPath(config, reader, { name, id }, locale);
+				return getLinkPath(config, reader, getMediaUrl, { name, id }, locale);
 			});
 		},
 	} as LocalizedReader<TConfig>;

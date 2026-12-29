@@ -7,7 +7,7 @@ import { type Logger, getLogger } from "./logger.ts";
 import type { AssetStorage } from "./media/assets.ts";
 import {
 	type MediaEntryData,
-	getMediaUrl,
+	getMediaUrl as getMediaFileUrl,
 	mediaCollectionName,
 } from "./shared/media-collection.ts";
 import { isRasterImage } from "./shared/content-types.ts";
@@ -20,6 +20,7 @@ import type { InvalidateTags } from "./request.ts";
 import type { Config } from "./schema/config.ts";
 import { type SearchIndex, type SearchOptions, createSearchIndex } from "./search/index.ts";
 import type { SearchQuery, SearchResults } from "./search/types.ts";
+import { getStaticFiles, getStaticPath } from "./static-files.ts";
 import { type ContentStorage, resolvePublished } from "./storage/types.ts";
 import type { ContentWebhook } from "./webhooks/types.ts";
 
@@ -200,9 +201,42 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 			return undefined;
 		}
 
-		const url = getMediaUrl(id, data);
+		const url = getMediaFileUrl(id, data);
 
 		return { url, source: asset.getSourceUrl(data.key, new URL(url, baseUrl).href) };
+	}
+
+	/** Without a server, the build has to write the file, see `static-files.ts`. */
+	function addStaticFile(url: string): string {
+		const files = getStaticFiles();
+
+		if (files == null) {
+			return url;
+		}
+
+		const path = getStaticPath(url);
+		files.set(path, { cms, url });
+
+		return path;
+	}
+
+	function getMediaUrl(id: string, data: Pick<MediaEntryData, "key">): string {
+		return addStaticFile(getMediaFileUrl(id, data));
+	}
+
+	function getVariantUrl(image: ImageSource, imageOptions: ImageOptions): string {
+		const url = images.loader.getUrl(image, { ...defaultImageOptions, ...imageOptions });
+
+		if (images.transform != null) {
+			return addStaticFile(url);
+		}
+
+		/** An external image service may read the original from the site. */
+		if (image.source === new URL(image.url, baseUrl).href || url.includes(image.url)) {
+			addStaticFile(image.url);
+		}
+
+		return url;
 	}
 
 	function logSearchError(error: unknown): void {
@@ -232,7 +266,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		searchIndex.sync().catch(logSearchError);
 	}
 
-	return {
+	const cms: Cms<TConfig> = {
 		config,
 		baseUrl,
 		storage,
@@ -265,6 +299,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 			return createReader({
 				config,
 				storage,
+				getMediaUrl,
 				onRead:
 					onRead != null
 						? (tags) => {
@@ -278,6 +313,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 			return createReader({
 				config,
 				storage,
+				getMediaUrl,
 				overlays: items.map((draft) => {
 					return { path: draft.path, revision: draft.revision };
 				}),
@@ -289,9 +325,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		getImageUrl(id, data, imageOptions = {}) {
 			const image = getImageSource(id, data);
 
-			return image != null
-				? images.loader.getUrl(image, { ...defaultImageOptions, ...imageOptions })
-				: getMediaUrl(id, data);
+			return image != null ? getVariantUrl(image, imageOptions) : getMediaUrl(id, data);
 		},
 
 		getImageSrcSet(id, data, widths, imageOptions = {}) {
@@ -312,7 +346,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 			return candidates
 				.map(
 					({ width, descriptor }) =>
-						`${images.loader.getUrl(image, { ...defaultImageOptions, ...imageOptions, width })} ${String(descriptor)}w`,
+						`${getVariantUrl(image, { ...imageOptions, width })} ${String(descriptor)}w`,
 				)
 				.join(", ");
 		},
@@ -343,4 +377,6 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 			});
 		},
 	};
+
+	return cms;
 }

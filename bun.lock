@@ -49,6 +49,24 @@
         "typescript": "^7.1.2",
       },
     },
+    "apps/example-astro-static": {
+      "name": "@acdh-oeaw/cms-example-astro-static",
+      "dependencies": {
+        "@acdh-oeaw/cms": "workspace:*",
+        "@astrojs/react": "^7.1.10",
+        "astro": "^7.5.2",
+        "react": "^19.3.0",
+        "react-dom": "^19.3.0",
+        "sharp": "^0.35.6",
+        "valibot": "^1.6.0",
+      },
+      "devDependencies": {
+        "@astrojs/ts-content-mapper": "^0.2.1",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "typescript": "^7.1.2",
+      },
+    },
     "apps/example-next": {
       "name": "@acdh-oeaw/cms-example-next",
       "dependencies": {
@@ -170,6 +188,8 @@
     "@acdh-oeaw/cms-example-astro": ["@acdh-oeaw/cms-example-astro@workspace:apps/example-astro"],
 
     "@acdh-oeaw/cms-example-astro-prerendered": ["@acdh-oeaw/cms-example-astro-prerendered@workspace:apps/example-astro-prerendered"],
+
+    "@acdh-oeaw/cms-example-astro-static": ["@acdh-oeaw/cms-example-astro-static@workspace:apps/example-astro-static"],
 
     "@acdh-oeaw/cms-example-next": ["@acdh-oeaw/cms-example-next@workspace:apps/example-next"],
 

@@ -1,0 +1,22 @@
+{
+	"title": "Hello world",
+	"publicationDate": "2026-12-01",
+	"image": "harbour-k3x9a1",
+	"content": {
+		"type": "doc",
+		"content": [
+			{
+				"type": "paragraph",
+				"content": [
+					{ "type": "text", "text": "This site has no server. Download the " },
+					{
+						"type": "text",
+						"text": "programme",
+						"marks": [{ "type": "link", "attrs": { "href": "entry:media/programme-p7d2m4" } }]
+					},
+					{ "type": "text", "text": "." }
+				]
+			}
+		]
+	}
+}
