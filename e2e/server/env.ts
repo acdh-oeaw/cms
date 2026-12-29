@@ -5,6 +5,7 @@ export const githubUrl = "http://localhost:3458";
 /** The prerendered example, and its deploy hook. */
 export const prerenderedUrl = "http://localhost:3459";
 export const prerenderedDeployUrl = "http://localhost:3460";
+export const nuxtUrl = "http://localhost:3461";
 
 export const webhookSecret = "browser-tests-webhook-secret";
 
@@ -40,4 +41,11 @@ export const prerenderedEnv = {
 	BASE_URL: prerenderedUrl,
 	CMS_GITHUB_REPOSITORY: "owner/prerendered",
 	DEPLOY_HOOK_URL: prerenderedDeployUrl,
+};
+
+export const nuxtEnv = {
+	...commonEnv,
+	PORT: new URL(nuxtUrl).port,
+	BASE_URL: nuxtUrl,
+	CMS_GITHUB_REPOSITORY: "owner/nuxt",
 };

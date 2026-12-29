@@ -1,20 +1,21 @@
-import { ChevronRight, Eye, FileText, Image, PanelsTopLeft } from "lucide-react";
+import { ChevronRight, Eye } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { mediaCollectionName } from "../../shared/media-collection.ts";
+import { navigationIcons } from "../components/navigation-icons.ts";
 import { PageHeader } from "../components/page-header.tsx";
 import { ReviewBadge } from "../components/review-badge.tsx";
 import { Badge } from "../components/ui/badge.tsx";
 import { buttonStyles } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
 import { Heading } from "../components/ui/heading.tsx";
+import { getDashboard } from "../shared/dashboard.ts";
 import { getReviewDescription, navigationSections } from "../shared/messages.ts";
 import type { DashboardProps } from "../page-props.ts";
 
 export function DashboardView(props: DashboardProps): ReactNode {
-	const { collections, singletons, drafts, previewUrl } = props;
+	const { drafts, previewUrl } = props;
 
-	const reviewCount = drafts.filter((link) => link.review?.status === "requested").length;
+	const { items, reviewCount } = getDashboard(props);
 
 	return (
 		<>
@@ -23,25 +24,8 @@ export function DashboardView(props: DashboardProps): ReactNode {
 				description="Edit the website's content, and manage its media."
 			/>
 			<ul className="cms:grid cms:gap-4 cms:sm:grid-cols-2 cms:lg:grid-cols-3" role="list">
-				{[
-					...collections.map((collection) => {
-						return {
-							href: collection.href,
-							label: collection.label,
-							description: `${String(collection.count)} ${collection.count === 1 ? "entry" : "entries"}`,
-							icon: collection.name === mediaCollectionName ? Image : FileText,
-						};
-					}),
-					...singletons.map((singleton) => {
-						return {
-							href: `/admin/singletons/${singleton.name}`,
-							label: singleton.label,
-							description: "Page",
-							icon: PanelsTopLeft,
-						};
-					}),
-				].map((item) => {
-					const Icon = item.icon;
+				{items.map((item) => {
+					const Icon = navigationIcons[item.icon];
 
 					return (
 						<li key={item.href}>

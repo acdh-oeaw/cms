@@ -101,6 +101,13 @@ export async function useContent<T>(path: string) {
 
 ## Admin UI
 
-The example app renders the default admin UI, which uses React, in a page of Nuxt. Copy `app/admin/`,
-`app/pages/admin/`, `app/styles/admin.css`, `server/admin/`, and `server/api/admin/`. To build another one, see
-[an admin UI of your own](custom-ui.md).
+The example app has an admin UI in Vue, with [UI SDK](https://ui-sdk.dev). Entries, and media, are still edited with the
+React components of the default admin UI, which are rendered inside of it. Copy `app/admin/`, `app/pages/admin/`,
+`app/styles/admin.css`, `app/styles/admin-ui-sdk.css`, `server/admin/`, and `server/api/admin/`, and add what they use:
+
+```sh
+bun add @lucide/vue @ui-sdk/core @ui-sdk/vue
+```
+
+The stylesheet of UI SDK must not be on pages with React components, since both use `data-slot` attributes. To build another
+admin UI, see [an admin UI of your own](custom-ui.md).

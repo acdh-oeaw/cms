@@ -1,0 +1,101 @@
+import { nuxtUrl } from "../server/env.ts";
+import { expect, getTitle, test } from "./fixtures.ts";
+
+/** The admin ui in vue, and the react components in it. */
+test.use({ baseURL: nuxtUrl });
+
+test("the sign-in page works without javascript", async ({ browser }) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const page = await context.newPage();
+
+	await page.goto("/admin/login?error=denied");
+	await expect(page.getByRole("alert")).toHaveText("Sign-in was cancelled.");
+	await page.getByRole("link", { name: "Sign in with GitHub" }).click();
+	await expect(page).toHaveTitle("GitHub");
+	await context.close();
+});
+
+test("a draft is saved in the editor, and found in the lists", async ({ editor }) => {
+	const warnings: Array<string> = [];
+	editor.on("console", (message) => {
+		if (["error", "warning"].includes(message.type())) {
+			warnings.push(message.text());
+		}
+	});
+	const main = editor.getByRole("main");
+	const navigation = editor.getByRole("navigation", { name: "CMS" });
+
+	await expect(main).toContainText("There are no unpublished drafts.");
+	await expect(navigation.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+
+	await navigation.getByRole("link", { name: "News" }).click();
+	const entries = main.getByRole("list").getByRole("link");
+	await expect(entries).toHaveCount(1);
+	await main.getByRole("link", { name: "New entry" }).click();
+	await getTitle(editor).fill("Älter");
+	await editor.getByRole("button", { name: "Save draft" }).click();
+	/** The page of the new entry. */
+	await expect(main).toContainText("Draft, not published yet");
+	await expect(editor).not.toHaveURL(/\/new$/);
+
+	await editor.goto("/admin");
+	await main.getByRole("link", { name: /^Älter/ }).click();
+	await expect(getTitle(editor)).toHaveValue("Älter");
+	await expect(navigation.getByRole("link", { name: "News" })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+
+	await editor.goto("/admin/collections/news");
+	const search = main.getByRole("searchbox", { name: "Search entries" });
+	await expect(entries).toHaveCount(2);
+	await search.fill("alter");
+	await expect(entries).toHaveCount(1);
+	await expect(main.getByRole("status")).toHaveText("1 of 2 entries");
+	await main.getByRole("button", { name: "Clear search" }).click();
+	await expect(entries).toHaveCount(2);
+
+	/** The styles of ui sdk are not overridden by the ones of the react components. */
+	await expect(main.getByRole("combobox", { name: "Show" })).toHaveCSS("border-top-width", "1px");
+	await expect(main.getByRole("link", { name: "New entry" })).toHaveCSS("padding-left", "12px");
+	await main.getByRole("combobox", { name: "Show" }).click();
+	await editor.getByRole("option", { name: /^Not published yet/ }).click();
+	await expect(entries).toHaveCount(1);
+	await expect(editor).toHaveURL("/admin/collections/news?status=draft");
+	await entries.click();
+	await expect(getTitle(editor)).toHaveValue("Älter");
+	await editor.goBack();
+	await expect(entries).toHaveCount(1);
+
+	await search.fill("no such entry");
+	await main.getByRole("button", { name: "Show all entries" }).click();
+	await expect(search).toBeFocused();
+	await expect(entries).toHaveCount(2);
+	await expect(editor).toHaveURL("/admin/collections/news");
+
+	expect(warnings).toEqual([]);
+});
+
+test("the navigation is in a drawer on narrow viewports", async ({ editor }) => {
+	await editor.setViewportSize({ width: 390, height: 800 });
+	const navigation = editor.getByRole("navigation", { name: "CMS" });
+
+	/** With, and without the react components. */
+	for (const url of ["/admin", "/admin/media"]) {
+		await editor.goto(url);
+		await expect(navigation).toBeHidden();
+		const trigger = editor.getByRole("button", { name: "Open navigation" });
+		await trigger.click();
+		await expect(navigation).toBeVisible();
+		await editor.keyboard.press("Escape");
+		await expect(navigation).toBeHidden();
+		await expect(trigger).toBeFocused();
+	}
+
+	await editor.getByRole("button", { name: "Open navigation" }).click();
+	await editor.getByRole("button", { name: "Sign out" }).click();
+	await expect(editor).toHaveURL("/admin/login");
+});

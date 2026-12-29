@@ -1,0 +1,22 @@
+/** The colours, and corners, of the admin ui for the components of ui sdk. */
+:root {
+	color-scheme: light;
+	--ui-background: var(--bg);
+	--ui-foreground: var(--fg);
+	--ui-muted: var(--muted);
+	--ui-muted-foreground: var(--muted-fg);
+	--ui-border: var(--border);
+	--ui-input: var(--input);
+	--ui-primary: var(--primary);
+	--ui-primary-foreground: var(--primary-fg);
+	--ui-destructive: var(--danger);
+	--ui-ring: var(--ring);
+	--ui-ring-border: var(--ring);
+	--ui-radius: calc(var(--radius) * 0.8);
+	--ui-font-size: 0.875rem;
+}
+
+/** Links are part of the navigation, a list, or look like buttons. */
+a {
+	text-decoration: none;
+}

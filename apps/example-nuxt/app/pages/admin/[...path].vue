@@ -2,14 +2,19 @@
 /** Added to the page below, so that they never apply to the site, see `layouts/default.vue`. */
 import adminStyles from "@acdh-oeaw/cms/admin/admin.css?raw";
 import { getPageTitle } from "@acdh-oeaw/cms/admin/messages";
+import uiStyles from "@ui-sdk/core/web.css?raw";
 
 import type { loadAdminPage } from "../../../server/admin/load-page.ts";
+import AdminLayout from "../../admin/admin-layout.vue";
+import CollectionView from "../../admin/collection-view.vue";
+import DashboardView from "../../admin/dashboard-view.vue";
+import LoginView from "../../admin/login-view.vue";
+import ReactPage from "../../admin/react-page.vue";
+import { isReactPage } from "../../admin/types.ts";
 import adminTheme from "../../styles/admin.css?raw";
+import uiTheme from "../../styles/admin-ui-sdk.css?raw";
 
-/**
- * All pages of the admin ui. Their data is loaded on the server, and they are rendered in the browser. All links in the
- * admin ui load the page anew.
- */
+/** All pages of the admin ui. All links in it load the page anew, since pages have different styles. */
 definePageMeta({ layout: false });
 
 const { data, error } = await useFetch<Awaited<ReturnType<typeof loadAdminPage>>>(
@@ -30,7 +35,6 @@ if (data.value.type === "redirect") {
 }
 
 const page = data.value.type === "ok" ? data.value : undefined;
-const container = useTemplateRef("container");
 
 useHead({
 	title: page != null ? `${getPageTitle(page.title)} | ${page.brand.name}` : undefined,
@@ -40,25 +44,26 @@ useHead({
 		{ name: "color-scheme", content: "light" },
 	],
 	link: [{ rel: "icon", href: page?.brand.icon }],
-	style: [adminStyles, adminTheme],
-});
-
-let unmount: (() => void) | undefined;
-
-onMounted(async () => {
-	/** Only loaded in the browser. */
-	const { renderPage } = await import("../../admin/render-page.ts");
-
-	if (page != null && container.value != null) {
-		unmount = renderPage(container.value, page);
-	}
-});
-
-onBeforeUnmount(() => {
-	unmount?.();
+	/**
+	 * The styles of ui sdk are only on pages without react components, which use the same `data-slot` attributes. They are in
+	 * another layer, since ui sdk adds its own one before all others in the browser, i.e. also before the reset in the
+	 * styles of the admin ui.
+	 */
+	style: [
+		adminStyles,
+		...(page != null && !isReactPage(page) ? [`@layer admin-ui { ${uiStyles} }`, uiTheme] : []),
+		adminTheme,
+	],
 });
 </script>
 
 <template>
-	<div ref="container" />
+	<template v-if="page != null">
+		<LoginView v-if="page.view === 'login'" v-bind="page.props" />
+		<AdminLayout v-else-if="page.navigation != null" :navigation="page.navigation">
+			<DashboardView v-if="page.view === 'dashboard'" v-bind="page.props" />
+			<CollectionView v-else-if="page.view === 'collection'" v-bind="page.props" />
+			<ReactPage v-else :page="page" />
+		</AdminLayout>
+	</template>
 </template>

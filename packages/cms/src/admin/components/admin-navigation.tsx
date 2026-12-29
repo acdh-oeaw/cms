@@ -1,13 +1,4 @@
-import {
-	ChartColumn,
-	FileText,
-	Image,
-	LayoutDashboard,
-	Link as LinkIcon,
-	LogOut,
-	type LucideIcon,
-	PanelsTopLeft,
-} from "lucide-react";
+import { LogOut } from "lucide-react";
 import type { ReactNode } from "react";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 
@@ -25,31 +16,14 @@ import {
 	SidebarSection,
 	SidebarTrigger,
 } from "./ui/sidebar.tsx";
-import { getNavigationLabel, navigationSections } from "../shared/messages.ts";
-import type { Brand, Navigation, NavigationIcon } from "../shared/options.ts";
+import { navigationIcons } from "./navigation-icons.ts";
+import { getInitials, getNavigationLabel, navigationSections } from "../shared/messages.ts";
+import type { Brand, Navigation } from "../shared/options.ts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.tsx";
-
-const icons = {
-	dashboard: LayoutDashboard,
-	analytics: ChartColumn,
-	collection: FileText,
-	link: LinkIcon,
-	media: Image,
-	singleton: PanelsTopLeft,
-} satisfies Record<NavigationIcon, LucideIcon>;
 
 export interface AdminNavigationProps extends Navigation {
 	/** The `href` of the item for the current page, which may be a parent page of it. */
 	currentRoute: string | null;
-}
-
-function getInitials(name: string): string {
-	return name
-		.split(/\s+/)
-		.filter((part) => part !== "")
-		.slice(0, 2)
-		.map((part) => part[0]!.toUpperCase())
-		.join("");
 }
 
 function BrandLink(props: { brand: Brand }): ReactNode {
@@ -93,7 +67,7 @@ export function AdminNavigation(props: AdminNavigationProps): ReactNode {
 									: {})}
 							>
 								{section.items.map((item) => {
-									const Icon = icons[item.icon];
+									const Icon = navigationIcons[item.icon];
 
 									return (
 										<SidebarItem

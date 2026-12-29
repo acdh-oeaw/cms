@@ -54,10 +54,11 @@ which is the smallest adapter:
 - Route `/api/cms/**`, `/api/webhooks/**`, and `/media/**` to `createApiHandler(cms)`.
 - Check the session with `cms.getAuth().getSession(cookies)`: for all pages below `/admin`, and wherever drafts are read
   with `cms.createPreviewReader()`.
-- To use the default admin UI, like [the example app for Nuxt](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt), load a page with the functions above, and render it with React in the browser: views from
+- To use the default admin UI, load a page with the functions above, and render it with React in the browser: views from
   `@acdh-oeaw/cms/admin/views`, `AdminNavigation` from `@acdh-oeaw/cms/admin/components/admin-navigation`, and `EntryEditor`
   from `@acdh-oeaw/cms/admin/components/entry-editor`, with the stylesheet `@acdh-oeaw/cms/admin/admin.css`. Do not load the
-  styles of the site on these pages.
+  styles of the site on these pages. [The example app for Nuxt](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt)
+  does so for the editor, and media, and has the other pages in Vue.
 - To cache pages, keep the tags passed to `onRead` of `cms.createReader()` with each page, and pass a function to the handler
   as `invalidate` which removes the pages with the given tags. Never cache drafts, or pages which depend on the session.
 - Render rich text with `getTableRows()`, `getLinkHref()`, and `isTextNode()` from `@acdh-oeaw/cms/schema`.
@@ -78,6 +79,8 @@ const list = getEntryList(page.props, filter);
 /** After every change. Waits a little, so cancel it before the next one. */
 const cancel = saveEntryFilter({ ...filter, query: "summer" });
 ```
+
+`getDashboard(props)` from `@acdh-oeaw/cms/admin/dashboard` does the same for the props of `loadDashboard()`.
 
 ## Editor
 

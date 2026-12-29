@@ -87,7 +87,7 @@ export async function loadAdminPage(session: Session | undefined, url: URL) {
 	}
 
 	if (session == null) {
-		return { ...page, brand };
+		return { ...page, brand, navigation: undefined };
 	}
 
 	const navigation = getNavigation(cms, { brand, links: [], userName: session.identity.name });

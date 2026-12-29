@@ -21,18 +21,23 @@ async function createRepository(app: string) {
 }
 
 const github = await createRepository("example-next");
-const prerendered = await createRepository("example-astro-prerendered");
+/** By the name of the repository. */
+const repositories: Record<string, typeof github> = {
+	repo: github,
+	prerendered: await createRepository("example-astro-prerendered"),
+	nuxt: await createRepository("example-nuxt"),
+};
 
 /** Each fake has a single repository, which is always called `owner/repo`. */
 function handleApi(url: URL, request: Request, body: string): Promise<Response> {
-	const isPrerendered =
-		url.pathname.startsWith("/repos/owner/prerendered/") ||
-		(url.pathname === "/graphql" &&
-			(JSON.parse(body) as { variables: { repo: string } }).variables.repo === "prerendered");
+	const name =
+		url.pathname === "/graphql"
+			? (JSON.parse(body) as { variables: { repo: string } }).variables.repo
+			: url.pathname.split("/")[3];
 	const target = new URL(url);
-	target.pathname = url.pathname.replace("/repos/owner/prerendered/", "/repos/owner/repo/");
+	target.pathname = url.pathname.replace(/^\/repos\/owner\/[^/]+/, "/repos/owner/repo");
 
-	return (isPrerendered ? prerendered : github).fetch(target, {
+	return (repositories[name ?? ""] ?? github).fetch(target, {
 		method: request.method,
 		headers: request.headers,
 		body: body || undefined,
