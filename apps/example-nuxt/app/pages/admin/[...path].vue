@@ -45,11 +45,13 @@ useHead({
 	],
 	link: [{ rel: "icon", href: page?.brand.icon }],
 	/**
-	 * The styles of ui sdk are only on pages without react components, which use the same `data-slot` attributes. They are in
-	 * another layer, since ui sdk adds its own one before all others in the browser, i.e. also before the reset in the
-	 * styles of the admin ui.
+	 * The styles of ui sdk are in a layer after the reset of the admin ui, and before its classes. They cannot stay in their
+	 * own layer, since ui sdk adds that before all others in the browser. They are only on pages without react components,
+	 * which use some of the same `data-slot` attributes, and would get e.g. borders from them. Once all pages are in vue, they
+	 * can be on all of them.
 	 */
 	style: [
+		"@layer properties, theme, base, admin-ui, components, utilities;",
 		adminStyles,
 		...(page != null && !isReactPage(page) ? [`@layer admin-ui { ${uiStyles} }`, uiTheme] : []),
 		adminTheme,

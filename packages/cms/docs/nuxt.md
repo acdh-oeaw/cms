@@ -109,5 +109,6 @@ React components of the default admin UI, which are rendered inside of it. Copy 
 bun add @lucide/vue @ui-sdk/core @ui-sdk/vue
 ```
 
-The stylesheet of UI SDK must not be on pages with React components, since both use `data-slot` attributes. To build another
+The stylesheet of UI SDK is only added to pages without React components: it selects elements by their `data-slot`
+attributes, and the React components use some of the same names, e.g. for menus. To build another
 admin UI, see [an admin UI of your own](custom-ui.md).
