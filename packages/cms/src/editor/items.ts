@@ -1,4 +1,11 @@
-import type { ArrayField, Block, Field, Fields, ImageField } from "../schema/fields.ts";
+import type {
+	ArrayField,
+	Block,
+	Field,
+	Fields,
+	ImageField,
+	ObjectField,
+} from "../schema/fields.ts";
 import type { ReferenceField, TranslatedBlock } from "../schema/fields.ts";
 import type { RichTextField } from "../schema/rich-text.ts";
 import { createDefaultValue } from "../schema/fields.ts";
@@ -143,6 +150,13 @@ export function hasLongFields(fields: Fields): boolean {
 			}
 		}
 	});
+}
+
+/** Whether the items of a list can be collapsed. Short ones are always shown in full. */
+export function hasCollapsibleItems({ item }: ArrayField): boolean {
+	return (
+		item.kind === "object" && item.readOnly !== true && hasLongFields((item as ObjectField).fields)
+	);
 }
 
 type ReferenceOptions = Readonly<Record<string, ReadonlyArray<Option>>>;

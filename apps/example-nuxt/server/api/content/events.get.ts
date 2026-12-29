@@ -11,8 +11,17 @@ export default defineEventHandler(async (event) => {
 	return events
 		.filter(({ data }) => data.date >= today)
 		.map(({ id, data }) => {
-			const { title, date, format, isCancelled } = data;
+			const { title, date, format, isCancelled, programme } = data;
 
-			return { id, title, date, isOnline: format === "online", isCancelled };
+			return {
+				id,
+				title,
+				date,
+				isOnline: format === "online",
+				isCancelled,
+				talks: programme.flatMap((section) =>
+					section.type === "talk" ? [{ id: section.id, title: section.data.title }] : [],
+				),
+			};
 		});
 });

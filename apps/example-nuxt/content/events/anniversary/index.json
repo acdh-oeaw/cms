@@ -8,6 +8,21 @@
 		"url": "https://example.org/register",
 		"deadline": "2050-05-01T10:00:00.000Z"
 	},
+	"links": [{ "label": "Directions", "href": "/about" }],
+	"programme": [
+		{
+			"id": "opening",
+			"type": "talk",
+			"data": {
+				"speakers": ["jane-doe"],
+				"translations": {
+					"en": { "title": "Opening" },
+					"de": { "title": "Eröffnung" }
+				}
+			}
+		},
+		{ "id": "coffee", "type": "break", "data": { "minutes": 30 } }
+	],
 	"translations": {
 		"en": {
 			"title": "Anniversary"

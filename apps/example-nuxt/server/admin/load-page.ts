@@ -15,13 +15,13 @@ import {
 	loadSingleton,
 } from "@acdh-oeaw/cms/admin/pages";
 
-import type { Fields, ObjectField } from "@acdh-oeaw/cms/schema";
+import type { ArrayField, BlocksField, Field, Fields, ObjectField } from "@acdh-oeaw/cms/schema";
 
 import { cms } from "../cms/server.ts";
 
 const brand: Brand = { name: "Example CMS", logo: "/logo.svg", icon: "/logo.svg" };
 
-/** What the editor in vue can edit already. Rich text, lists, sections, and images need the one in react. */
+/** What the editor in vue can edit already. Rich text, and images need the one in react. */
 const vueFields = new Set([
 	"boolean",
 	"date",
@@ -29,7 +29,6 @@ const vueFields = new Set([
 	"email",
 	"multiSelect",
 	"number",
-	"object",
 	"reference",
 	"select",
 	"text",
@@ -37,12 +36,30 @@ const vueFields = new Set([
 	"url",
 ]);
 
+function isVueField(field: Field): boolean {
+	switch (field.kind) {
+		case "array": {
+			return isVueField((field as ArrayField).item);
+		}
+
+		case "blocks": {
+			return Object.values((field as BlocksField).blocks).every(
+				(block) => hasVueFields(block.fields) && hasVueFields(block.translatedFields),
+			);
+		}
+
+		case "object": {
+			return hasVueFields((field as ObjectField).fields);
+		}
+
+		default: {
+			return vueFields.has(field.kind);
+		}
+	}
+}
+
 function hasVueFields(fields: Fields = {}): boolean {
-	return Object.values(fields).every(
-		(field) =>
-			vueFields.has(field.kind) &&
-			(field.kind !== "object" || hasVueFields((field as ObjectField).fields)),
-	);
+	return Object.values(fields).every(isVueField);
 }
 
 /** The editor in vue has no reviews yet, so contributors, who need to request them, use the one in react as well. */

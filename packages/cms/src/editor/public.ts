@@ -37,6 +37,7 @@ export {
 	getMovedIndex,
 	getSectionSummary,
 	getSummary,
+	hasCollapsibleItems,
 	hasLongFields,
 	isAllCollapsed,
 	isCompactField,
@@ -47,6 +48,7 @@ export {
 	toggleAllCollapsed,
 	toggleCollapsed,
 } from "./items.ts";
+export { createDefaultValue } from "../schema/fields.ts";
 export { renewSectionIds } from "../schema/section-ids.ts";
 export { type CommentField, getCommentFields, maxCommentLength } from "../schema/comment-fields.ts";
 export { type Change, getChanges } from "../schema/changes.ts";

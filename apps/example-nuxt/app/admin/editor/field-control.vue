@@ -2,6 +2,8 @@
 import { getIssueMessage, getMissingReferenceMessage } from "@acdh-oeaw/cms/admin/messages";
 import { type Path, toDotPath } from "@acdh-oeaw/cms/editor";
 import type {
+	ArrayField,
+	BlocksField,
 	Field,
 	MultiSelectField,
 	ObjectField,
@@ -32,8 +34,11 @@ import { Input } from "@ui-sdk/vue/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/vue/select";
 import { Textarea } from "@ui-sdk/vue/textarea";
 
+import ArrayControl from "./array-control.vue";
+import BlocksControl from "./blocks-control.vue";
 import DateControl from "./date-control.vue";
 import FieldsControl from "./fields-control.vue";
+import ItemIssues from "./item-issues.vue";
 import NumberControl from "./number-control.vue";
 import { textLanguageKey, useEntryEditor } from "./use-entry-editor.ts";
 
@@ -52,6 +57,8 @@ const error = computed(() =>
 		: "",
 );
 const isInvalid = computed(() => error.value !== "");
+
+const isGroup = computed(() => ["array", "blocks", "object"].includes(props.field.kind));
 
 function setValue(next: unknown): void {
 	actions.setValue(props.path, next);
@@ -105,11 +112,13 @@ const description = computed(() => {
 		<span>{{ ["string", "number", "boolean"].includes(typeof value) ? String(value) : "–" }}</span>
 	</div>
 
-	<FieldSet v-else-if="field.kind === 'object'" class="object">
+	<FieldSet v-else-if="isGroup" class="group">
 		<FieldLegend>{{ field.label }}</FieldLegend>
 		<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
-		<FieldsControl :fields="(field as ObjectField).fields" :path="path" />
-		<p v-if="isInvalid" class="error">{{ error }}</p>
+		<ArrayControl v-if="field.kind === 'array'" :field="field as ArrayField" :path="path" />
+		<BlocksControl v-else-if="field.kind === 'blocks'" :field="field as BlocksField" :path="path" />
+		<FieldsControl v-else :fields="(field as ObjectField).fields" :path="path" />
+		<ItemIssues :path="path" />
 	</FieldSet>
 
 	<FieldRoot v-else-if="field.kind === 'boolean'" :invalid="isInvalid">
@@ -235,7 +244,7 @@ const description = computed(() => {
 	overflow-wrap: anywhere;
 }
 
-.object {
+.group {
 	display: flex;
 	flex-direction: column;
 	gap: 1rem;
@@ -243,11 +252,6 @@ const description = computed(() => {
 	padding: 1rem;
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
-}
-
-.error {
-	color: var(--danger-subtle-fg);
-	font-size: 0.875rem;
 }
 
 .checkbox {

@@ -61,6 +61,15 @@ const cmsModule: NuxtModule<CmsModuleOptions> = defineNuxtModule<CmsModuleOption
 			inline: [...(nitro.externals?.inline ?? []), packageName],
 		};
 
+		/**
+		 * The messages for validations are registered with valibot, and would be missing if the config of the app used another
+		 * copy of it.
+		 */
+		nuxt.options.vite.resolve = {
+			...nuxt.options.vite.resolve,
+			dedupe: [...(nuxt.options.vite.resolve?.dedupe ?? []), "valibot"],
+		};
+
 		for (const path of apiPaths) {
 			addServerHandler({
 				route: `${path}/**`,

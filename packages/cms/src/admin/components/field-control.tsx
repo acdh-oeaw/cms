@@ -23,10 +23,17 @@ import {
 	createSection,
 	getSectionSummary,
 	getSummary,
-	hasLongFields,
+	hasCollapsibleItems,
 } from "../../editor/items.ts";
 import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "../../editor/form.ts";
-import { getIssueMessage, getMissingReferenceMessage } from "../shared/messages.ts";
+import {
+	getIssueMessage,
+	getItemLabel,
+	getMissingReferenceMessage,
+	getMissingSectionTranslationMessage,
+	getSectionLabel,
+	getUnknownSectionMessage,
+} from "../shared/messages.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
 import { getTextLanguage } from "../../editor/language.ts";
@@ -640,7 +647,7 @@ function ArrayControl(
 	const items = Array.isArray(value) ? (value as Array<unknown>) : [];
 
 	function getLabel(index: number): string {
-		return `${field.item.label} ${String(index + 1)}`;
+		return getItemLabel(field.item.label, index);
 	}
 
 	const sortable = useSortableItems({
@@ -650,10 +657,7 @@ function ArrayControl(
 		copyItem: (item) => renewSectionIds(field.item, item),
 	});
 	const collapsed = useCollapsedItems(sortable.keys);
-	const isCollapsible =
-		field.item.kind === "object" &&
-		field.item.readOnly !== true &&
-		hasLongFields((field.item as ObjectField).fields);
+	const isCollapsible = hasCollapsibleItems(field);
 
 	return (
 		<Fieldset legend={field.label} description={field.description} errors={errors}>
@@ -798,7 +802,7 @@ function BlockTranslationControl(props: {
 				/>
 			) : entryLocales.includes(locale) ? (
 				<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2">
-					<Text>This section is not translated to {label} yet.</Text>
+					<Text>{getMissingSectionTranslationMessage(label, true)}</Text>
 					<Button
 						intent="outline"
 						size="sm"
@@ -811,7 +815,7 @@ function BlockTranslationControl(props: {
 					</Button>
 				</div>
 			) : (
-				<Text>This entry is not translated to {label} yet. Add the translation above.</Text>
+				<Text>{getMissingSectionTranslationMessage(label, false)}</Text>
 			)}
 		</div>
 	);
@@ -959,7 +963,7 @@ function BlockItem(props: {
 					)}
 				</div>
 			) : (
-				<Text className="cms:text-danger-subtle-fg">Unknown block type "{item.type}".</Text>
+				<Text className="cms:text-danger-subtle-fg">{getUnknownSectionMessage(item.type)}</Text>
 			)}
 		</CollapsibleItem>
 	);
@@ -974,9 +978,7 @@ function BlocksControl(
 	const { translation } = use(FormContext);
 
 	function getLabel(index: number): string {
-		const item = items[index]!;
-
-		return `${blocks[item.type]?.label ?? item.type} ${String(index + 1)}`;
+		return getSectionLabel(blocks, items[index]!.type, index);
 	}
 
 	const sortable = useSortableItems({

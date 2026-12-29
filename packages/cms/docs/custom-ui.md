@@ -143,7 +143,8 @@ export function Editor(props: EditorProps) {
   `addItem()`, `moveKeyedItem()`, `duplicateItem()`, and `removeItem()`. Before showing the items, `syncKeys()` replaces the
   keys if the items were changed elsewhere. `createSection()` returns a new item for `blocks`, and `renewSectionIds()` a copy
   with IDs of its own.
-- Collapse long items: `hasLongFields()` returns which are, and `getSummary()`, or `getSectionSummary()`, what to show instead.
+- Collapse long items: `hasCollapsibleItems()` returns whether an `array` has them, those of `blocks` always are, and `getSummary()`,
+  or `getSectionSummary()`, what to show instead. `createDefaultValue()` returns the value for a missing translation of a section.
 - For entries with translations, see `isTranslatable()` from `@acdh-oeaw/cms/schema`, `getEditorLanguages(editor, locales)` returns
   what to show in a menu to switch the language, e.g. which ones are incomplete.
 - Ask for confirmation before `editor.run("delete")`, or `"discard"`. The editor does not. `getConfirmationMessage()` from
