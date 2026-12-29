@@ -168,8 +168,21 @@ export function useEntryEditor(options: Parameters<typeof createEntryEditorStore
 
 For rich text fields, pass `createRichTextExtensions()` to the editor of tiptap, so that only what the field allows can be
 entered. Its second argument renders custom blocks: create the views with tiptap's package for the framework, e.g. with
-`ReactNodeViewRenderer()`. `createMediaUploadsStore()` uploads files, with `useMediaUploads()` for React, and
-`createEntryClient()` calls the API without the store.
+`ReactNodeViewRenderer()`. The rest works with the editor of any framework:
+
+- `getRichTextToolbar(field)` returns what to show in the toolbar, and `getRichTextToolbarState(editor, field)` what is
+  active, or disabled, at the selection: read it again after every `transaction` of the editor. `runRichTextAction()`,
+  `setTextStyle()`, `runTableAction()`, and `insertBlock()` do what the buttons say.
+- `getLinkDraft(editor)` returns the values for a form to edit a link, and `applyLink()` changes the link, or returns what is
+  wrong with them.
+- Report `getRichTextValue(editor, field)` with every `update`, and call `setRichTextValue()` when the value was changed by
+  something else, e.g. when a block with a rich text field is undone in the editor around it.
+
+Tiptap focuses the editor in the next frame. A popover which closes when it loses focus, e.g. with the form of a new block,
+must be opened after that.
+
+`createMediaUploadsStore()` uploads files, with `useMediaUploads()` for React, and `createEntryClient()` calls the API without
+the store.
 
 ## Texts
 

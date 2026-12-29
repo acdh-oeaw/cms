@@ -1,9 +1,4 @@
-import { Extension, type Extensions, type JSONContent, Node, createDocument } from "@tiptap/core";
-import { Code as CodeExtension } from "@tiptap/extension-code";
-import { Subscript as SubscriptExtension } from "@tiptap/extension-subscript";
-import { Superscript as SuperscriptExtension } from "@tiptap/extension-superscript";
-import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
-import { Selection, TextSelection } from "@tiptap/pm/state";
+import type { JSONContent } from "@tiptap/core";
 import {
 	type Editor,
 	EditorContent,
@@ -13,7 +8,6 @@ import {
 	useEditor,
 	useEditorState,
 } from "@tiptap/react";
-import { StarterKit } from "@tiptap/starter-kit";
 import {
 	Bold,
 	ChevronDown,
@@ -57,6 +51,30 @@ import { TextLanguageContext } from "./text-language-context.ts";
 import { FieldLabel } from "./field-label.tsx";
 import type { Option } from "../../editor/options.ts";
 import { type BlockStorage, createRichTextExtensions } from "../../editor/rich-text.ts";
+import {
+	type LinkDraft,
+	type LinkError,
+	type RichTextAction,
+	type TableAction,
+	type TextStyle,
+	applyLink,
+	getLinkDraft,
+	getRichTextToolbar,
+	getRichTextToolbarState,
+	getTableActions,
+	insertBlock,
+	removeLink,
+	runRichTextAction,
+	runTableAction,
+	setTextStyle,
+} from "../../editor/rich-text-toolbar.ts";
+import { getRichTextValue, setRichTextValue } from "../../editor/rich-text-value.ts";
+import {
+	getLinkErrorMessage,
+	getTextStyleLabel,
+	richTextActionLabels,
+	tableActionLabels,
+} from "../shared/messages.ts";
 import { Button, buttonStyles } from "./ui/button.tsx";
 import { ComboBox, ComboBoxContent, ComboBoxInput, ComboBoxItem } from "./ui/combo-box.tsx";
 import { Dialog } from "./ui/dialog.tsx";
@@ -70,17 +88,7 @@ import { Text } from "./ui/text.tsx";
 import { Toolbar, ToolbarGroup, ToolbarItem, ToolbarSeparator } from "./ui/toolbar.tsx";
 import { mediaCollectionName } from "../../shared/media-collection.ts";
 import type { Block } from "../../schema/fields.ts";
-import {
-	type RichTextDocument,
-	type RichTextField,
-	type RichTextMarkType,
-	createEntryLink,
-	getCustomNodes,
-	hasRichTextContent,
-	isAllowedLink,
-	isSafeHref,
-	parseEntryLink,
-} from "../../schema/rich-text.ts";
+import type { RichTextField } from "../../schema/rich-text.ts";
 import { extractText } from "../../shared/text.ts";
 
 function useBlockNode(props: NodeViewProps) {
@@ -275,42 +283,22 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 	);
 }
 
-const markButtons: Record<
-	Exclude<RichTextMarkType, "link">,
-	{ label: string; icon: LucideIcon }
-> = {
-	bold: { label: "Bold", icon: Bold },
-	italic: { label: "Italic", icon: Italic },
-	underline: { label: "Underline", icon: Underline },
-	strike: { label: "Strikethrough", icon: Strikethrough },
-	code: { label: "Code", icon: Code },
-	subscript: { label: "Subscript", icon: Subscript },
-	superscript: { label: "Superscript", icon: Superscript },
+const actionIcons: Readonly<Record<RichTextAction, LucideIcon>> = {
+	bold: Bold,
+	italic: Italic,
+	underline: Underline,
+	strike: Strikethrough,
+	code: Code,
+	subscript: Subscript,
+	superscript: Superscript,
+	bulletList: List,
+	orderedList: ListOrdered,
+	blockquote: Quote,
+	codeBlock: SquareCode,
+	horizontalRule: Minus,
+	undo: Undo2,
+	redo: Redo2,
 };
-
-/** A toggle for an inline mark, or a block type. */
-function toggle(
-	key: string,
-	name: string,
-	Icon: LucideIcon,
-	isSelected: boolean,
-	onChange: () => void,
-	isDisabled = false,
-): ReactNode {
-	return (
-		<ToolbarItem
-			isDisabled={isDisabled}
-			key={key}
-			aria-label={name}
-			size="sq-sm"
-			intent="plain"
-			isSelected={isSelected}
-			onChange={onChange}
-		>
-			<Icon aria-hidden={true} />
-		</ToolbarItem>
-	);
-}
 
 function EditorToolbar(props: {
 	editor: Editor;
@@ -319,137 +307,89 @@ function EditorToolbar(props: {
 	className: string;
 }): ReactNode {
 	const { editor, field, label, className } = props;
-	const isCompact = isCompactField(field);
-	const nodes = new Set(field.nodes);
-
+	const toolbar = getRichTextToolbar(field);
 	const state = useEditorState({
 		editor,
-		selector({ editor }) {
-			const level = field.headingLevels.find((level) => editor.isActive("heading", { level }));
-
-			return {
-				marks: Object.fromEntries(field.marks.map((mark) => [mark, editor.isActive(mark)])),
-				textStyle: level != null ? `heading-${String(level)}` : "paragraph",
-				bulletList: editor.isActive("bulletList"),
-				orderedList: editor.isActive("orderedList"),
-				blockquote: editor.isActive("blockquote"),
-				codeBlock: editor.isActive("codeBlock"),
-				/** Cells only have text, so everything else is turned off in them. */
-				isInTable: editor.isActive("table"),
-				canUndo: editor.can().undo(),
-				canRedo: editor.can().redo(),
-			};
-		},
+		selector: ({ editor }) => getRichTextToolbarState(editor, field),
 	});
 
-	const textStyles = [
-		{ id: "paragraph", label: "Paragraph" },
-		...field.headingLevels.map((level) => {
-			return { id: `heading-${String(level)}`, label: `Heading ${String(level)}` };
-		}),
-	];
+	/** A toggle for an inline mark, or a block type, or a button for what cannot be turned off again. */
+	function renderAction(action: RichTextAction): ReactNode {
+		const Icon = actionIcons[action];
+		const label = richTextActionLabels[action];
+		const isDisabled = state.disabled[action] === true;
 
-	const blocks = Object.entries(state.isInTable ? field.inlineBlocks : getCustomNodes(field));
+		if (action === "horizontalRule" || action === "undo" || action === "redo") {
+			return (
+				<Button
+					key={action}
+					intent="plain"
+					size="sq-sm"
+					aria-label={label}
+					isDisabled={isDisabled}
+					onPress={() => {
+						runRichTextAction(editor, action);
+					}}
+				>
+					<Icon aria-hidden={true} />
+				</Button>
+			);
+		}
+
+		return (
+			<ToolbarItem
+				key={action}
+				isDisabled={isDisabled}
+				aria-label={label}
+				size="sq-sm"
+				intent="plain"
+				isSelected={state.active[action] === true}
+				onChange={() => {
+					runRichTextAction(editor, action);
+				}}
+			>
+				<Icon aria-hidden={true} />
+			</ToolbarItem>
+		);
+	}
 
 	return (
 		<Toolbar aria-label={`${label} formatting`} className={className}>
-			{nodes.has("heading") && (
+			{toolbar.textStyles.length > 0 && (
 				<Select
 					aria-label="Text style"
 					isDisabled={state.isInTable}
 					value={state.textStyle}
 					onChange={(style) => {
-						const chain = editor.chain().focus();
-						const level = Number(String(style).replace("heading-", "")) as 1 | 2 | 3 | 4 | 5 | 6;
-						(style === "paragraph" ? chain.setParagraph() : chain.setHeading({ level })).run();
+						setTextStyle(editor, style as TextStyle);
 					}}
 					className="cms:inline-36"
 				>
 					<SelectTrigger className="cms:bg-bg cms:py-1 cms:sm:py-[calc(--spacing(1)-1px)]" />
-					<SelectContent items={textStyles}>
+					<SelectContent
+						items={toolbar.textStyles.map((style) => {
+							return { id: style, label: getTextStyleLabel(style) };
+						})}
+					>
 						{(item) => <SelectItem id={item.id}>{item.label}</SelectItem>}
 					</SelectContent>
 				</Select>
 			)}
 			<ToolbarGroup aria-label="Text formatting">
-				{field.marks
-					.filter((mark) => mark !== "link")
-					.map((mark) => {
-						const { label: name, icon } = markButtons[mark];
-
-						return toggle(mark, name, icon, state.marks[mark] === true, () => {
-							editor.chain().focus().toggleMark(mark).run();
-						});
-					})}
-				{field.marks.includes("link") && (
+				{toolbar.marks.map(renderAction)}
+				{toolbar.hasLinks && (
 					<LinkButton
 						editor={editor}
 						linkCollections={field.linkCollections}
-						isActive={state.marks.link === true}
+						isActive={state.isLink}
 					/>
 				)}
 			</ToolbarGroup>
-			{!isCompact && <ToolbarSeparator />}
+			{toolbar.hasHistory && <ToolbarSeparator />}
 			<ToolbarGroup aria-label="Blocks">
-				{nodes.has("bulletList") &&
-					toggle(
-						"bulletList",
-						"Bulleted list",
-						List,
-						state.bulletList,
-						() => {
-							editor.chain().focus().toggleBulletList().run();
-						},
-						state.isInTable,
-					)}
-				{nodes.has("orderedList") &&
-					toggle(
-						"orderedList",
-						"Numbered list",
-						ListOrdered,
-						state.orderedList,
-						() => {
-							editor.chain().focus().toggleOrderedList().run();
-						},
-						state.isInTable,
-					)}
-				{nodes.has("blockquote") &&
-					toggle(
-						"blockquote",
-						"Quote",
-						Quote,
-						state.blockquote,
-						() => {
-							editor.chain().focus().toggleBlockquote().run();
-						},
-						state.isInTable,
-					)}
-				{nodes.has("codeBlock") &&
-					toggle(
-						"codeBlock",
-						"Code block",
-						SquareCode,
-						state.codeBlock,
-						() => {
-							editor.chain().focus().toggleCodeBlock().run();
-						},
-						state.isInTable,
-					)}
-				{nodes.has("horizontalRule") && (
-					<Button
-						intent="plain"
-						size="sq-sm"
-						aria-label="Horizontal rule"
-						isDisabled={state.isInTable}
-						onPress={() => {
-							editor.chain().focus().setHorizontalRule().run();
-						}}
-					>
-						<Minus aria-hidden={true} />
-					</Button>
-				)}
-				{nodes.has("table") && <TableMenu editor={editor} isInTable={state.isInTable} />}
-				{blocks.length > 0 && (
+				{toolbar.nodes.map(renderAction)}
+				{toolbar.hasTables && <TableMenu editor={editor} isInTable={state.isInTable} />}
+				{state.blocks.length > 0 && (
 					<Menu>
 						<MenuTrigger className={buttonStyles({ intent: "plain", size: "sm" })}>
 							<Plus aria-hidden={true} />
@@ -458,24 +398,13 @@ function EditorToolbar(props: {
 						</MenuTrigger>
 						<MenuContent
 							placement="bottom start"
-							items={blocks.map(([type, block]) => {
-								return { id: type, label: block.label };
-							})}
+							items={state.blocks}
 							onAction={(type) => {
-								const name = String(type);
-								const block = getCustomNodes(field)[name]!;
-
-								(editor.storage as unknown as Record<string, BlockStorage>)[name]!.openNext = true;
-
-								editor
-									.chain()
-									.focus()
-									.insertContent({ type: name, attrs: block.defaultValue() })
-									.run();
+								insertBlock(editor, field, String(type));
 							}}
 						>
 							{(item) => (
-								<MenuItem id={item.id} textValue={item.label}>
+								<MenuItem id={item.name} textValue={item.label}>
 									<MenuLabel>{item.label}</MenuLabel>
 								</MenuItem>
 							)}
@@ -484,32 +413,12 @@ function EditorToolbar(props: {
 				)}
 			</ToolbarGroup>
 			{/* With the keyboard only in compact fields, like in a text input. */}
-			{!isCompact && (
+			{toolbar.hasHistory && (
 				<>
 					<ToolbarSeparator />
 					<ToolbarGroup aria-label="History">
-						<Button
-							intent="plain"
-							size="sq-sm"
-							aria-label="Undo"
-							isDisabled={!state.canUndo}
-							onPress={() => {
-								editor.chain().focus().undo().run();
-							}}
-						>
-							<Undo2 aria-hidden={true} />
-						</Button>
-						<Button
-							intent="plain"
-							size="sq-sm"
-							aria-label="Redo"
-							isDisabled={!state.canRedo}
-							onPress={() => {
-								editor.chain().focus().redo().run();
-							}}
-						>
-							<Redo2 aria-hidden={true} />
-						</Button>
+						{renderAction("undo")}
+						{renderAction("redo")}
 					</ToolbarGroup>
 				</>
 			)}
@@ -517,50 +426,8 @@ function EditorToolbar(props: {
 	);
 }
 
-/** Deleting the only row, or column, deletes the table. */
-const tableActions: ReadonlyArray<{ id: string; label: string; run: (editor: Editor) => void }> = [
-	{ id: "row-above", label: "Add row above", run: (editor) => editor.commands.addRowBefore() },
-	{ id: "row-below", label: "Add row below", run: (editor) => editor.commands.addRowAfter() },
-	{
-		id: "column-before",
-		label: "Add column before",
-		run: (editor) => editor.commands.addColumnBefore(),
-	},
-	{
-		id: "column-after",
-		label: "Add column after",
-		run: (editor) => editor.commands.addColumnAfter(),
-	},
-	{
-		id: "header-row",
-		label: "Turn header row on or off",
-		run: (editor) => editor.commands.toggleHeaderRow(),
-	},
-	{
-		id: "header-column",
-		label: "Turn header column on or off",
-		run: (editor) => editor.commands.toggleHeaderColumn(),
-	},
-	{
-		id: "delete-row",
-		label: "Delete row",
-		run: (editor) => editor.commands.deleteRow() || editor.commands.deleteTable(),
-	},
-	{
-		id: "delete-column",
-		label: "Delete column",
-		run: (editor) => editor.commands.deleteColumn() || editor.commands.deleteTable(),
-	},
-	{ id: "delete-table", label: "Delete table", run: (editor) => editor.commands.deleteTable() },
-];
-
-const insertTableActions: typeof tableActions = [
-	{ id: "insert", label: "Insert table", run: (editor) => editor.commands.insertTable() },
-];
-
 function TableMenu(props: { editor: Editor; isInTable: boolean }): ReactNode {
 	const { editor, isInTable } = props;
-	const actions = isInTable ? tableActions : insertTableActions;
 
 	return (
 		<Menu>
@@ -574,10 +441,11 @@ function TableMenu(props: { editor: Editor; isInTable: boolean }): ReactNode {
 			</MenuTrigger>
 			<MenuContent
 				placement="bottom start"
-				items={actions}
+				items={getTableActions(isInTable).map((action) => {
+					return { id: action, label: tableActionLabels[action] };
+				})}
 				onAction={(id) => {
-					editor.commands.focus();
-					actions.find((action) => action.id === id)!.run(editor);
+					runTableAction(editor, id as TableAction);
 				}}
 			>
 				{(item) => (
@@ -601,13 +469,11 @@ function LinkButton(props: {
 	const { editor, linkCollections, isActive } = props;
 	const { referenceOptions, collectionLabels } = use(FormContext);
 	const [isOpen, setOpen] = useState(false);
-	const [target, setTarget] = useState(urlOption);
-	const [href, setHref] = useState("");
-	const [entryId, setEntryId] = useState<string>();
-	const [hash, setHash] = useState("");
-	const [error, setError] = useState<string>();
-	const [hashError, setHashError] = useState<string>();
+	const [draft, setDraft] = useState<LinkDraft>(() => getLinkDraft(editor));
+	const [error, setError] = useState<LinkError>();
 
+	const target = draft.collection ?? urlOption;
+	const message = error != null ? getLinkErrorMessage(error) : undefined;
 	const options = referenceOptions[target] ?? [];
 	const targets = [
 		{ id: urlOption, label: "Url" },
@@ -621,15 +487,8 @@ function LinkButton(props: {
 			isOpen={isOpen}
 			onOpenChange={(isOpen) => {
 				if (isOpen) {
-					const href = (editor.getAttributes("link") as { href?: string }).href ?? "";
-					const entry = parseEntryLink(href);
-
-					setTarget(entry?.collection ?? urlOption);
-					setEntryId(entry?.id);
-					setHash(entry?.hash ?? "");
-					setHref(entry != null ? "" : href);
+					setDraft(getLinkDraft(editor));
 					setError(undefined);
-					setHashError(undefined);
 				}
 				setOpen(isOpen);
 			}}
@@ -645,66 +504,28 @@ function LinkButton(props: {
 							event.preventDefault();
 							/** React events bubble through portals, so this would also submit the form of the entry, i.e. save it. */
 							event.stopPropagation();
-							setError(undefined);
-							setHashError(undefined);
-							let url = href.trim();
-							/** Inserted if no text is selected. */
-							let text = url;
 
-							if (target === urlOption) {
-								if (!isSafeHref(url)) {
-									setError("Enter an http(s), mailto, tel, or relative url.");
-									return;
-								}
-							} else {
-								const entry = options.find((option) => option.id === entryId);
+							const linkError = applyLink(editor, draft, options);
 
-								if (entry == null) {
-									setError("Choose an entry.");
-									return;
-								}
+							setError(linkError);
 
-								const id = hash.trim().replace(/^#/, "");
-
-								if (/[\s#]/.test(id)) {
-									setHashError("Enter an ID without spaces.");
-									return;
-								}
-
-								url = createEntryLink({
-									collection: target,
-									id: entry.id,
-									hash: id !== "" ? id : undefined,
-								});
-								text = entry.label;
+							if (linkError == null) {
+								setOpen(false);
 							}
-
-							const chain = editor.chain().focus().extendMarkRange("link");
-
-							if (editor.state.selection.empty && !isActive) {
-								chain
-									.insertContent({
-										type: "text",
-										text,
-										marks: [{ type: "link", attrs: { href: url } }],
-									})
-									.run();
-							} else {
-								chain.setLink({ href: url }).run();
-							}
-
-							setOpen(false);
 						}}
 					>
 						{linkCollections.length > 0 && (
 							<Select
 								value={target}
 								onChange={(key) => {
-									setTarget(String(key));
-									setEntryId(undefined);
-									setHash("");
+									setDraft({
+										collection: key !== urlOption ? String(key) : undefined,
+										/** Kept, in case it was only changed by mistake. */
+										href: draft.href,
+										entryId: undefined,
+										hash: "",
+									});
 									setError(undefined);
-									setHashError(undefined);
 								}}
 							>
 								<Label>Link to</Label>
@@ -716,15 +537,17 @@ function LinkButton(props: {
 						)}
 						{target === urlOption ? (
 							<TextField
-								value={href}
-								onChange={setHref}
-								isInvalid={error != null}
+								value={draft.href}
+								onChange={(href) => {
+									setDraft({ ...draft, href });
+								}}
+								isInvalid={error?.field === "href"}
 								validationBehavior="aria"
 								autoFocus={true}
 							>
 								<Label>Url</Label>
 								<Input placeholder="https://" />
-								<FieldError>{error}</FieldError>
+								<FieldError>{message}</FieldError>
 							</TextField>
 						) : (
 							<ComboBox
@@ -732,16 +555,16 @@ function LinkButton(props: {
 								key={target}
 								defaultItems={options}
 								menuTrigger="focus"
-								value={entryId ?? null}
+								value={draft.entryId ?? null}
 								onChange={(key) => {
-									setEntryId(key != null ? String(key) : undefined);
+									setDraft({ ...draft, entryId: key != null ? String(key) : undefined });
 								}}
-								isInvalid={error != null}
+								isInvalid={error?.field === "entry"}
 								validationBehavior="aria"
 							>
 								<Label>Entry</Label>
 								<ComboBoxInput placeholder="Search…" />
-								<FieldError>{error}</FieldError>
+								<FieldError>{message}</FieldError>
 								<ComboBoxContent>
 									{(option: Option) => <ComboBoxItem id={option.id}>{option.label}</ComboBoxItem>}
 								</ComboBoxContent>
@@ -749,15 +572,17 @@ function LinkButton(props: {
 						)}
 						{target !== urlOption && target !== mediaCollectionName && (
 							<TextField
-								value={hash}
-								onChange={setHash}
-								isInvalid={hashError != null}
+								value={draft.hash}
+								onChange={(hash) => {
+									setDraft({ ...draft, hash });
+								}}
+								isInvalid={error?.field === "hash"}
 								validationBehavior="aria"
 							>
 								<Label>Heading ID (optional)</Label>
 								<Input />
 								<Description>Links to a heading on the page, e.g. “introduction”.</Description>
-								<FieldError>{hashError}</FieldError>
+								<FieldError>{message}</FieldError>
 							</TextField>
 						)}
 						<div className="cms:flex cms:justify-end cms:gap-2">
@@ -766,7 +591,7 @@ function LinkButton(props: {
 									intent="plain"
 									size="sm"
 									onPress={() => {
-										editor.chain().focus().extendMarkRange("link").unsetLink().run();
+										removeLink(editor);
 										setOpen(false);
 									}}
 								>
@@ -824,19 +649,14 @@ export function RichTextEditor(props: {
 			},
 		},
 		onUpdate({ editor }) {
-			const document = editor.getJSON() as RichTextDocument;
-
-			const next = field.optional === true && !hasRichTextContent(document) ? undefined : document;
+			const next = getRichTextValue(editor, field);
 
 			currentValue.current = next;
 			onChange(next);
 		},
 	});
 
-	/**
-	 * The value can also change from outside, e.g. in a block of another editor, when a change is undone there. This is
-	 * not a step in the history of this editor, and not reported back, which would discard what can be redone.
-	 */
+	/** The value can also change from outside, see `setRichTextValue()`. */
 	useEffect(() => {
 		if (value === currentValue.current) {
 			return;
@@ -844,16 +664,7 @@ export function RichTextEditor(props: {
 
 		currentValue.current = value;
 
-		const content = (value ?? null) as JSONContent | null;
-
-		/** Keeps the selection when only the object is a different one. */
-		if (!createDocument(content, editor.schema).eq(editor.state.doc)) {
-			editor
-				.chain()
-				.setMeta("addToHistory", false)
-				.setContent(content, { emitUpdate: false })
-				.run();
-		}
+		setRichTextValue(editor, value);
 	}, [editor, value]);
 
 	return (
