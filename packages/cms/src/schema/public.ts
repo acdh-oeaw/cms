@@ -21,6 +21,7 @@ export {
 } from "./fields.ts";
 export type { RichTextField } from "./rich-text.ts";
 export * from "./index.ts";
+export { isEqual } from "./is-equal.ts";
 export { type NumberedBlock, numberBlocks } from "./number-blocks.ts";
 export { type EntryReference, collectReferences } from "./references.ts";
 export {

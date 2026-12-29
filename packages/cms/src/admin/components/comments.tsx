@@ -10,7 +10,12 @@ import {
 } from "../../schema/comment-fields.ts";
 import type { AnyCollection, AnySingleton, Locales } from "../../schema/config.ts";
 import type { CommentSummary } from "../../summaries.ts";
-import { formatDateTime, getErrorMessage } from "../shared/messages.ts";
+import {
+	formatDateTime,
+	getCommentFieldLabel,
+	getErrorMessage,
+	getResolvedMessage,
+} from "../shared/messages.ts";
 import { FieldLabel } from "./field-label.tsx";
 import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";
@@ -50,15 +55,13 @@ function CommentItem(props: {
 			</div>
 			{comment.field != null && (
 				<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2 cms:text-xs/5 cms:text-muted-fg">
-					{field != null ? field.labels.join(" › ") : "About something which was removed"}
+					{getCommentFieldLabel(field)}
 					{locale != null && <Badge intent="outline">{locales[locale]?.label ?? locale}</Badge>}
 				</div>
 			)}
 			<p className="cms:break-words cms:whitespace-pre-wrap">{comment.text}</p>
 			{comment.resolvedAt != null && (
-				<p className="cms:text-xs/5 cms:text-muted-fg">
-					{`Resolved by ${comment.resolvedBy ?? ""}, ${formatDateTime(comment.resolvedAt)}`}
-				</p>
+				<p className="cms:text-xs/5 cms:text-muted-fg">{getResolvedMessage(comment)}</p>
 			)}
 			{isRemoving ? (
 				<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2">
@@ -223,7 +226,7 @@ export function Comments(props: {
 									<SelectItem id={entryOption}>The whole entry</SelectItem>
 									{options.map((option) => (
 										<SelectItem key={option.path} id={option.path}>
-											{option.labels.join(" › ")}
+											{getCommentFieldLabel(option)}
 										</SelectItem>
 									))}
 								</SelectContent>

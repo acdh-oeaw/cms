@@ -32,7 +32,9 @@ test("a draft is saved in the editor, and found in the lists", async ({ editor }
 
 	await navigation.getByRole("link", { name: "News" }).click();
 	const entries = main.getByRole("list").getByRole("link");
-	await expect(entries).toHaveCount(1);
+	await expect(entries.first()).toBeVisible();
+	/** Other tests publish news too. */
+	const count = await entries.count();
 	await main.getByRole("link", { name: "New entry" }).click();
 	await getTitle(editor).fill("Älter");
 	await editor.getByRole("button", { name: "Save draft" }).click();
@@ -50,12 +52,12 @@ test("a draft is saved in the editor, and found in the lists", async ({ editor }
 
 	await editor.goto("/admin/collections/news");
 	const search = main.getByRole("searchbox", { name: "Search entries" });
-	await expect(entries).toHaveCount(2);
+	await expect(entries).toHaveCount(count + 1);
 	await search.fill("alter");
 	await expect(entries).toHaveCount(1);
-	await expect(main.getByRole("status")).toHaveText("1 of 2 entries");
+	await expect(main.getByRole("status")).toHaveText(`1 of ${String(count + 1)} entries`);
 	await main.getByRole("button", { name: "Clear search" }).click();
-	await expect(entries).toHaveCount(2);
+	await expect(entries).toHaveCount(count + 1);
 
 	/** The styles of ui sdk are not overridden by the ones of the react components. */
 	await expect(main.getByRole("combobox", { name: "Show" })).toHaveCSS("border-top-width", "1px");
@@ -72,7 +74,7 @@ test("a draft is saved in the editor, and found in the lists", async ({ editor }
 	await search.fill("no such entry");
 	await main.getByRole("button", { name: "Show all entries" }).click();
 	await expect(search).toBeFocused();
-	await expect(entries).toHaveCount(2);
+	await expect(entries).toHaveCount(count + 1);
 	await expect(editor).toHaveURL("/admin/collections/news");
 
 	expect(warnings).toEqual([]);

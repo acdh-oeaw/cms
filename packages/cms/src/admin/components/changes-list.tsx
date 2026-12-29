@@ -1,22 +1,14 @@
 import { type ReactNode, use } from "react";
 
 import { getTextLanguage } from "../../editor/language.ts";
-import type { Option } from "../../editor/options.ts";
+import { diffRichText } from "../../editor/values.ts";
 import type { Change } from "../../schema/changes.ts";
 import { type DiffPart, diffItems, diffText } from "../../schema/diff.ts";
 import type { ArrayField, BlocksField, Field } from "../../schema/fields.ts";
 import { isEqual } from "../../schema/is-equal.ts";
-import {
-	type RichTextDocument,
-	type RichTextField,
-	type RichTextMark,
-	type RichTextNode,
-	getVisibleNodes,
-	isTextNode,
-	parseEntryLink,
-} from "../../schema/rich-text.ts";
-import { changeLabels } from "../shared/messages.ts";
-import { getSummary } from "../../editor/items.ts";
+import type { RichTextDocument } from "../../schema/rich-text.ts";
+import { changeLabels, getUnchangedMessage } from "../shared/messages.ts";
+import { getSectionSummary } from "../../editor/items.ts";
 import { FormContext } from "./field-control.tsx";
 import { Value } from "./original-value.tsx";
 import { Badge } from "./ui/badge.tsx";
@@ -30,52 +22,6 @@ const intents = {
 
 const removedStyles = "cms:bg-danger-subtle cms:text-danger-subtle-fg";
 const addedStyles = "cms:bg-success-subtle cms:text-success-subtle-fg";
-
-function getLink(node: RichTextNode | undefined): RichTextMark | undefined {
-	return node != null && isTextNode(node)
-		? node.marks?.find((mark) => mark.type === "link")
-		: undefined;
-}
-
-/** The url, or the title of the entry it leads to: these links have no url here. */
-function getLinkTarget(
-	{ attrs }: RichTextMark,
-	referenceOptions: Readonly<Record<string, ReadonlyArray<Option>>>,
-): string {
-	const link = parseEntryLink(attrs?.href);
-
-	if (link == null) {
-		return String(attrs?.href);
-	}
-
-	const { collection, id, hash } = link;
-	const label = referenceOptions[collection]?.find((option) => option.id === id)?.label;
-
-	return `${label ?? `${collection}/${id}`}${hash != null ? `#${hash}` : ""}`;
-}
-
-/** Adds the target after links, since it can be the only thing which changed. */
-function showLinkTargets(
-	nodes: ReadonlyArray<RichTextNode>,
-	getTarget: (link: RichTextMark) => string,
-): Array<RichTextNode> {
-	return nodes.flatMap((node, index): Array<RichTextNode> => {
-		if (!isTextNode(node)) {
-			return [
-				node.content != null
-					? { ...node, content: showLinkTargets(node.content, getTarget) }
-					: node,
-			];
-		}
-
-		const link = getLink(node);
-
-		/** The text of a link can have several parts, e.g. if some of it is bold. */
-		return link == null || isEqual(link, getLink(nodes[index + 1]))
-			? [node]
-			: [node, { type: "text", text: ` (${getTarget(link)})` }];
-	});
-}
 
 function Removed(props: { children: ReactNode }): ReactNode {
 	return (
@@ -99,12 +45,11 @@ function Added(props: { children: ReactNode }): ReactNode {
 
 /** Only shows what changed in a list, and how much is left out. */
 function ItemsDiff<T>(props: {
+	field: Field;
 	parts: ReadonlyArray<DiffPart<T>>;
-	/** For one, and several items. */
-	names: readonly [string, string];
 	children: (items: ReadonlyArray<T>) => ReactNode;
 }): ReactNode {
-	const { parts, names, children } = props;
+	const { field, parts, children } = props;
 
 	return (
 		<div className="cms:flex cms:flex-col cms:gap-2">
@@ -124,7 +69,7 @@ function ItemsDiff<T>(props: {
 						return (
 							// oxlint-disable-next-line react/no-array-index-key
 							<p key={index} className="cms:px-3 cms:text-xs/5 cms:text-muted-fg">
-								{`${String(items.length)} unchanged ${items.length === 1 ? names[0] : names[1]}`}
+								{getUnchangedMessage(field, items.length)}
 							</p>
 						);
 					}
@@ -163,18 +108,16 @@ function ChangedValue(props: { field: Field; before: unknown; after: unknown }):
 		}
 
 		case "richText": {
-			const [previous, next] = [before, after].map((value) =>
-				showLinkTargets(getVisibleNodes(value as RichTextDocument), (link) =>
-					getLinkTarget(link, referenceOptions),
-				),
-			);
-
 			return (
 				<ItemsDiff
-					parts={diffItems(previous!, next!, isEqual)}
-					names={["paragraph or block", "paragraphs or blocks"]}
+					field={field}
+					parts={diffRichText(
+						before as RichTextDocument,
+						after as RichTextDocument,
+						referenceOptions,
+					)}
 				>
-					{(content) => <Value field={field as RichTextField} value={{ type: "doc", content }} />}
+					{(content) => <Value field={field} value={{ type: "doc", content }} />}
 				</ItemsDiff>
 			);
 		}
@@ -184,8 +127,8 @@ function ChangedValue(props: { field: Field; before: unknown; after: unknown }):
 
 			return (
 				<ItemsDiff
+					field={field}
 					parts={diffItems(before as Array<unknown>, after as Array<unknown>, isEqual)}
-					names={["item", "items"]}
 				>
 					{(items) => (
 						<ul className="cms:flex cms:flex-col cms:gap-2">
@@ -231,12 +174,7 @@ function MovedSections(props: { field: BlocksField; sections: unknown }): ReactN
 						return null;
 					}
 
-					const translations = data.translations as Record<string, object> | undefined;
-					const summary = getSummary(
-						{ ...block.translatedFields, ...block.fields },
-						{ ...data, ...translations?.[translation?.locale ?? ""] },
-						referenceOptions,
-					);
+					const summary = getSectionSummary(block, data, referenceOptions, translation?.locale);
 
 					return (
 						<li key={id}>

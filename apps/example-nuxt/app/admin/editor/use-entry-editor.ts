@@ -9,6 +9,8 @@ import {
 } from "@acdh-oeaw/cms/editor";
 import type { ComputedRef, InjectionKey, ShallowRef } from "vue";
 
+import { useStore } from "./use-store.ts";
+
 export interface EntryEditorContext {
 	/** Replaced with every change. */
 	state: Readonly<ShallowRef<EntryEditorState>>;
@@ -30,17 +32,8 @@ const editorKey: InjectionKey<EntryEditorContext> = Symbol("entry editor");
 /** The state of the editor, for all components below. Only works in the browser. */
 export function provideEntryEditor(options: EntryEditorOptions): EntryEditorContext {
 	const store = createEntryEditorStore(options);
-	const state = shallowRef(store.getState());
-
-	const unsubscribe = store.subscribe(() => {
-		state.value = store.getState();
-	});
-	const disconnect = store.connect();
-
-	onScopeDispose(() => {
-		unsubscribe();
-		disconnect();
-	});
+	const state = useStore(store);
+	onScopeDispose(store.connect());
 
 	const context = { state, actions: store };
 	provide(editorKey, context);

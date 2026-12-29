@@ -111,3 +111,10 @@ export {
 	imageTypes,
 } from "./media-uploads.ts";
 export type { Store } from "./store.ts";
+export {
+	type FieldValue,
+	diffRichText,
+	getFieldValues,
+	getValueText,
+	removeLinks,
+} from "./values.ts";

@@ -83,6 +83,49 @@ a {
 	max-inline-size: none;
 }
 
+/** Dialogs with content which can be long: only that scrolls. */
+:is(.comments-dialog, .wide-dialog) {
+	overflow: hidden;
+	inline-size: 48rem;
+	max-inline-size: calc(100vw - 2rem);
+}
+
+.comments-dialog {
+	inline-size: 36rem;
+}
+
+.dialog-body {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	overflow: auto;
+	min-block-size: 0;
+	/** For the focus rings of what is in it. */
+	margin: -0.25rem;
+	padding: 0.25rem;
+	outline: none;
+	line-height: 1.5rem;
+}
+
+.dialog-body > * {
+	flex-shrink: 0;
+}
+
+.note {
+	padding: 0.75rem 1rem;
+	border-radius: var(--radius);
+}
+
+.note[data-intent="danger"] {
+	background: var(--danger-subtle);
+	color: var(--danger-subtle-fg);
+}
+
+.note[data-intent="warning"] {
+	background: var(--warning-subtle);
+	color: var(--warning-subtle-fg);
+}
+
 /** Like the other buttons in a toolbar. */
 [data-slot="toolbar"] :is([data-slot="menu-trigger"], [data-slot="popover-trigger"]) {
 	min-inline-size: 1.75rem;

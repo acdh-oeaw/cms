@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import * as path from "node:path";
 
 import { createFakeGitHub } from "../../packages/cms/tests/github/fake-github.ts";
-import { appUrl, githubUrl, users, webhookSecret } from "./env.ts";
+import { appUrl, githubUrl, nuxtUrl, users, webhookSecret } from "./env.ts";
 
 /**
  * Stands in for github: its api, on top of the fake used by the unit tests, and its sign-in. Everything is in memory, and
@@ -46,16 +46,21 @@ function handleApi(url: URL, request: Request, body: string): Promise<Response> 
 
 /** Commits versions of an entry, one after another, and announces them to the app like github does. */
 async function push(request: Request): Promise<Response> {
-	const { entry, versions } = (await request.json()) as { entry: string; versions: Array<unknown> };
-	const before = github.ref("main");
+	const {
+		entry,
+		versions,
+		repository = "repo",
+	} = (await request.json()) as { entry: string; versions: Array<unknown>; repository?: string };
+	const target = repositories[repository]!;
+	const before = target.ref("main");
 
 	for (const data of versions) {
-		github.push("main", { [`${entry}/index.json`]: JSON.stringify(data) });
+		target.push("main", { [`${entry}/index.json`]: JSON.stringify(data) });
 	}
 
-	const body = JSON.stringify({ ref: "refs/heads/main", before, after: github.ref("main") });
+	const body = JSON.stringify({ ref: "refs/heads/main", before, after: target.ref("main") });
 	const signature = createHmac("sha256", webhookSecret).update(body).digest("hex");
-	const response = await fetch(`${appUrl}/api/webhooks/github`, {
+	const response = await fetch(`${repository === "nuxt" ? nuxtUrl : appUrl}/api/webhooks/github`, {
 		method: "POST",
 		headers: { "x-github-event": "push", "x-hub-signature-256": `sha256=${signature}` },
 		body,
