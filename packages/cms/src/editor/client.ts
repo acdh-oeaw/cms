@@ -77,8 +77,12 @@ async function send<TData>(
  * returned by the last change.
  */
 export interface EntryClient {
-	/** Also creates new entries. */
-	saveDraft: (params: { data: unknown; revision: string }) => Promise<ApiResult<SavedDraft>>;
+	/** Also creates new entries: set `isNew`, so that it fails instead of changing one which already has the id. */
+	saveDraft: (params: {
+		data: unknown;
+		revision: string;
+		isNew?: boolean;
+	}) => Promise<ApiResult<SavedDraft>>;
 	discardDraft: (params: { revision: string }) => Promise<ApiResult<object>>;
 	requestReview: (params: { revision: string }) => Promise<ApiResult<ReviewedDraft>>;
 	/** Only for editors, like `requestChanges()`. A review has to be requested before. */
@@ -92,6 +96,8 @@ export interface EntryClient {
 		revision: string;
 		/** Publishes only this language. */
 		locale?: string;
+		/** For new entries without a draft, see `saveDraft()`. */
+		isNew?: boolean;
 	}) => Promise<ApiResult<PublishedEntry>>;
 	/** For published entries. Others only exist as a draft, which can be discarded. */
 	remove: (params: { revision: string }) => Promise<ApiResult<object>>;

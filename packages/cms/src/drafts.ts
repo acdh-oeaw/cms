@@ -195,12 +195,16 @@ export interface Drafts {
 	 * started. `revision` is the revision the editor loaded: of the draft, or of the published content if there was no
 	 * draft yet. If someone else changed the entry since, e.g. in another language, their changes are merged - unless both
 	 * changed the same field.
+	 *
+	 * With `isNew`, fails if there already is an entry, or a draft, with this id. Without it, an entry which existed at
+	 * `revision` is changed.
 	 */
 	save: (params: {
 		target: EntryTarget;
 		data: unknown;
 		revision: Revision;
 		actor: Actor;
+		isNew?: boolean;
 	}) => Promise<Result<SaveResult, WriteError>>;
 	/**
 	 * Only for editors. Publishes `data` - usually the draft's, possibly with further changes - and deletes the draft.
@@ -208,6 +212,8 @@ export interface Drafts {
 	 *
 	 * With a `locale`, other translations stay as published, and changes to them stay in the draft. Everything which is
 	 * not translated is published too, since it is the same in all languages.
+	 *
+	 * `isNew` is the same as for `save()`.
 	 */
 	publish: (params: {
 		target: EntryTarget;
@@ -215,6 +221,7 @@ export interface Drafts {
 		revision: Revision;
 		actor: Actor;
 		locale?: string;
+		isNew?: boolean;
 	}) => Promise<Result<PublishResult, WriteError>>;
 	/** The review of a draft, if one was requested. `revision` is the draft's. */
 	getReview: (params: { target: EntryTarget; revision: Revision }) => Promise<Review | undefined>;
@@ -271,6 +278,10 @@ const draftChangedError = (): EntryConflictError =>
 		code: "entry-changed",
 		message: "Someone else changed this entry in the meantime.",
 	});
+
+function entryExistsError(): EntryExistsError {
+	return new EntryExistsError({ message: "There already is an entry with this id." });
+}
 
 /** Saving merges the changes, but what is published should have been seen by the editor. */
 const publishConflictError = (): EntryConflictError =>
@@ -486,8 +497,9 @@ export function createDrafts(params: {
 		actor: Actor;
 		/** Whether to merge changes someone else made since `revision`. */
 		canMerge: boolean;
+		isNew?: boolean;
 	}): Promise<Result<SaveResult, WriteError>> {
-		const { target, revision, actor, canMerge } = params;
+		const { target, revision, actor, canMerge, isNew = false } = params;
 		const author = getAuthor(actor);
 		const resolved = resolveTarget(config, target);
 
@@ -511,11 +523,14 @@ export function createDrafts(params: {
 
 			let merged: unknown;
 
+			/** Also if it did when the editor was opened, where the id was not known yet. */
+			if (isNew && current !== undefined) {
+				return Result.err(entryExistsError());
+			}
+
 			if (!isDeepStrictEqual(loaded, current)) {
 				if (loaded === undefined) {
-					return Result.err(
-						new EntryExistsError({ message: "There already is an entry with this id." }),
-					);
+					return Result.err(entryExistsError());
 				}
 
 				if (current === undefined) {
@@ -641,7 +656,7 @@ export function createDrafts(params: {
 
 		save: (params) => saveDraft({ ...params, canMerge: true }),
 
-		async publish({ target, data: input, revision, actor, locale }) {
+		async publish({ target, data: input, revision, actor, locale, isNew = false }) {
 			if (!canPublish(actor)) {
 				return Result.err(createForbiddenError());
 			}
@@ -656,6 +671,13 @@ export function createDrafts(params: {
 			const { descriptor, path, getLabel } = resolved.value;
 			const ref = getDraftRef(resolved.value);
 			const draftHead = await storage.resolve(ref);
+
+			if (
+				isNew &&
+				(await storage.read(draftHead ?? (await resolvePublished()), path)) !== undefined
+			) {
+				return Result.err(entryExistsError());
+			}
 
 			if (draftHead != null && draftHead !== revision) {
 				/** Without changes of their own, there is nothing to merge: only the new version has to be seen. */
