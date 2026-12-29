@@ -13,6 +13,7 @@ useHead({ title: "Upcoming events" });
 			<li v-for="event of data" :key="event.id">
 				{{ event.title }} ({{ event.date }}<template v-if="event.isOnline">, online</template
 				><template v-if="event.isCancelled">, cancelled</template>)
+				<RichText v-if="event.description != null" :value="event.description" />
 				<ul v-if="event.talks.length > 0">
 					<li v-for="talk of event.talks" :key="talk.id">{{ talk.title }}</li>
 				</ul>

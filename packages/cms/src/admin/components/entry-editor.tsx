@@ -33,7 +33,6 @@ import {
 	FormContext,
 	type FormContextValue,
 	GetValueContext,
-	isEmptyValue,
 } from "./field-control.tsx";
 import { FieldLabel } from "./field-label.tsx";
 import { LanguageMenu } from "./language-menu.tsx";
@@ -74,6 +73,7 @@ import {
 	getResultMessage,
 	getReviewDescription,
 } from "../shared/messages.ts";
+import { isEmptyValue } from "../../editor/translated-fields.ts";
 import { getReviewActions } from "../../editor/reviews.ts";
 import { maxReviewNoteLength } from "../../shared/review-note.ts";
 import { mediaCollectionName } from "../../shared/media-collection.ts";

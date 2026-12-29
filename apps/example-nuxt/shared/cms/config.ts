@@ -171,7 +171,12 @@ export const config = defineConfig({
 				}),
 				isCancelled: optional(fields.boolean({ label: "Cancelled" })),
 			},
-			translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
+			translatedFields: {
+				title: fields.text({ label: "Title", validation: [v.minLength(1)] }),
+				description: optional(
+					fields.richText({ label: "Description", marks: ["bold", "italic", "link"] }),
+				),
+			},
 			preview() {
 				return "/events";
 			},

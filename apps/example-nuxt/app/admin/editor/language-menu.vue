@@ -8,7 +8,10 @@ import type { EditorLanguages } from "@acdh-oeaw/cms/editor";
 import { ChevronDown, CircleAlert, Globe, Trash2 } from "@lucide/vue";
 import {
 	Menu,
+	MenuCheckboxItem,
 	MenuContent,
+	MenuGroup,
+	MenuGroupLabel,
 	MenuItem,
 	MenuItemIndicator,
 	MenuRadioGroup,
@@ -17,9 +20,14 @@ import {
 	MenuTrigger,
 } from "@ui-sdk/vue/menu";
 
-/** Switches the language of the whole form. */
-defineProps<{ languages: EditorLanguages }>();
-const emit = defineEmits<{ select: [locale: string]; remove: [] }>();
+/** Switches the language of the whole form, and the one to compare with. */
+defineProps<{ languages: EditorLanguages; compareLocale: string | undefined }>();
+const emit = defineEmits<{
+	select: [locale: string];
+	/** Shows another language next to the one which is edited, or none. */
+	compare: [locale: string | undefined];
+	remove: [];
+}>();
 </script>
 
 <template>
@@ -50,6 +58,23 @@ const emit = defineEmits<{ select: [locale: string]; remove: [] }>();
 					</span>
 				</MenuRadioItem>
 			</MenuRadioGroup>
+			<template v-if="languages.others.length > 0">
+				<MenuSeparator />
+				<MenuGroup>
+					<MenuGroupLabel>Compare with</MenuGroupLabel>
+					<MenuCheckboxItem
+						v-for="item in languages.others"
+						:key="item.id"
+						:value="`compare:${item.id}`"
+						:checked="item.id === compareLocale"
+						close-on-select
+						@checked-change="(isChecked) => emit('compare', isChecked ? item.id : undefined)"
+					>
+						<MenuItemIndicator />
+						{{ item.label }}
+					</MenuCheckboxItem>
+				</MenuGroup>
+			</template>
 			<template v-if="languages.canRemove">
 				<MenuSeparator />
 				<MenuItem value="remove" class="danger">

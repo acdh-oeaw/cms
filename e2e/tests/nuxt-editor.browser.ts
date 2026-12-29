@@ -120,6 +120,65 @@ test("an entry is translated", async ({ editor }) => {
 	await expect(getTitle(editor)).toHaveValue("Languages");
 });
 
+test("fields are compared with, and copied from another language", async ({ editor }) => {
+	await createEvent(editor, "Compared");
+	const description = editor.getByRole("textbox", { name: /^Description/ });
+	await description.click();
+	await editor.keyboard.type("A long day.");
+	await saveDraft(editor);
+
+	const menu = editor.getByRole("button", { name: /^Language:/ });
+	await menu.click();
+	await editor.getByRole("menuitemradio", { name: /Deutsch/ }).click();
+	await editor.getByRole("button", { name: "Add translation" }).click();
+	await expect(getTitle(editor)).toHaveValue("");
+
+	/** Next to each other. */
+	const originals = editor.getByRole("group", { name: / in English$/ });
+	await expect(originals).toHaveCount(0);
+	await menu.click();
+	await editor.getByRole("menuitemcheckbox", { name: "English" }).click();
+	await expect(originals).toHaveCount(2);
+	await expect(originals.first()).toContainText("Compared");
+	await expect(originals.last()).toContainText("A long day.");
+
+	/** Without a question, since nothing is lost. */
+	const copyDescription = editor.getByRole("button", {
+		name: "Description in Deutsch: copy from another language",
+	});
+	await copyDescription.click();
+	await editor.getByRole("menuitem", { name: "Copy from English" }).click();
+	await expect(description).toHaveText("A long day.");
+	await description.click();
+	await editor.keyboard.press("ControlOrMeta+a");
+	await editor.keyboard.type("Ein langer Tag.");
+
+	await copyDescription.click();
+	await editor.getByRole("menuitem", { name: "Copy from English" }).click();
+	const dialog = editor.getByRole("alertdialog");
+	await expect(dialog).toContainText("Replace “Description” in Deutsch?");
+	await dialog.getByRole("button", { name: "Cancel" }).click();
+	await expect(description).toHaveText("Ein langer Tag.");
+	await copyDescription.click();
+	await editor.getByRole("menuitem", { name: "Copy from English" }).click();
+	await dialog.getByRole("button", { name: "Replace" }).click();
+	await expect(description).toHaveText("A long day.");
+	/** Confirming does not submit the form. */
+	await expect(editor.getByText("Unsaved changes")).toBeVisible();
+
+	await getTitle(editor).fill("Sprachen");
+	await saveDraft(editor);
+	await editor.reload();
+	/** Remembered for the next entries. */
+	await menu.click();
+	await editor.getByRole("menuitemradio", { name: /Deutsch/ }).click();
+	await expect(description).toHaveText("A long day.");
+	await expect(originals).toHaveCount(2);
+	await menu.click();
+	await editor.getByRole("menuitemcheckbox", { name: "English" }).click();
+	await expect(originals).toHaveCount(0);
+});
+
 test("drafts are discarded, and entries deleted, after a confirmation", async ({ editor }) => {
 	await createEvent(editor, "Removed");
 	await publish(editor);

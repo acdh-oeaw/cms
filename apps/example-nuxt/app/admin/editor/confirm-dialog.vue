@@ -8,16 +8,17 @@ import {
 	AlertDialog,
 } from "@ui-sdk/vue/alert-dialog";
 
-/** Must not be in the form of the entry. */
 defineProps<{ title: string; description: string; action: string; isDestructive: boolean }>();
 const emit = defineEmits<{ confirm: [] }>();
+/** Not in the form of the entry, which it would submit. */
+const container = document.body;
 const open = defineModel<boolean>("open", { required: true });
 </script>
 
 <template>
 	<AlertDialog v-model:open="open">
-		<AlertDialogBackdrop />
-		<AlertDialogContent>
+		<AlertDialogBackdrop :container="container" />
+		<AlertDialogContent :container="container">
 			<AlertDialogTitle>{{ title }}</AlertDialogTitle>
 			<AlertDialogDescription>{{ description }}</AlertDialogDescription>
 			<slot />

@@ -111,6 +111,12 @@ export {
 	fileTypes,
 	imageTypes,
 } from "./media-uploads.ts";
+export {
+	type TranslationSource,
+	getTranslationPath,
+	getTranslationSources,
+	isEmptyValue,
+} from "./translated-fields.ts";
 export type { Store } from "./store.ts";
 export {
 	type FieldValue,

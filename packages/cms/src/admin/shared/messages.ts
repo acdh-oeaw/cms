@@ -440,6 +440,11 @@ export function getLanguageMenuLabel(languages: EditorLanguages): string {
 		.join(", ");
 }
 
+/** For the button next to a translated field. */
+export function getCopyFieldLabel(field: Field, localeLabel: string): string {
+	return `${field.label} in ${localeLabel}: copy from another language`;
+}
+
 export function getPageTitle(title: PageTitle): string {
 	switch (title.page) {
 		case "content": {
