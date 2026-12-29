@@ -133,6 +133,7 @@
         "acdh-cms": "./bin/acdh-cms.js",
       },
       "dependencies": {
+        "@acdh-oeaw/typesense-lib": "^0.3.0",
         "@internationalized/date": "^3.12.4",
         "@tiptap/core": "^3.35.2",
         "@tiptap/extension-code": "^3.35.2",
@@ -227,6 +228,8 @@
     "@acdh-oeaw/cms-example-next": ["@acdh-oeaw/cms-example-next@workspace:apps/example-next"],
 
     "@acdh-oeaw/cms-example-nuxt": ["@acdh-oeaw/cms-example-nuxt@workspace:apps/example-nuxt"],
+
+    "@acdh-oeaw/typesense-lib": ["@acdh-oeaw/typesense-lib@0.3.0", "", { "peerDependencies": { "valibot": "^1.6.0" } }, "sha512-qM46U16NTC6qyaXP6Ka7RUhH1Ayybk3M4BTkzNrmNNVsOby6kF6KC4A4MdBFrUpbxanInrtH22Lf6vw6ATJNKg=="],
 
     "@astrojs/astro2tsx": ["@astrojs/astro2tsx@0.1.6", "", { "dependencies": { "@emnapi/core": "2.0.0-beta.3", "@emnapi/runtime": "2.0.0-beta.3", "@napi-rs/wasm-runtime": "1.2.7" } }, "sha512-dbGUIf6YyX7Rba7pdspLMfixXGz0+0jlcs490FJjeupJHKjACC4kFBpPPSBAUbpCNVuZomr9u1/4F0vNCrHmZQ=="],
 
