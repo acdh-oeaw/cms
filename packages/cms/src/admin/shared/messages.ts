@@ -10,7 +10,9 @@ import type {
 	TextStyle,
 } from "../../editor/rich-text-toolbar.ts";
 import type { NavigationItem, NavigationSection } from "./options.ts";
+import type { EntrySummary } from "../../summaries.ts";
 import type { EntryFilterStatus } from "./entry-filter.ts";
+import type { EntryList } from "./entry-list.ts";
 import type { PageTitle, ReviewSummary, SignInError } from "../page-props.ts";
 
 /** The admin ui is in English. Everything it is built on returns codes, which are described here. */
@@ -294,6 +296,32 @@ export const reviewLabels: Readonly<Record<ReviewSummary["status"], string>> = {
 	"changes-requested": "Changes requested",
 	requested: "Ready for review",
 };
+
+/** Only drafts can be saved before they are complete. */
+export function getInvalidEntryLabel(status: EntrySummary["status"]): string {
+	return status === "published" ? "Needs fixing" : "Incomplete";
+}
+
+/** How many entries there are, and how many of them are in the language of the list. */
+export function getEntryListDescription(
+	list: Pick<EntryList, "language" | "total" | "translated">,
+): string {
+	const count = getEntryCount(list.total);
+
+	return list.language != null
+		? `${String(list.translated)} of ${count} translated to ${list.language.label}`
+		: count;
+}
+
+/** Of a user, for an avatar. */
+export function getInitials(name: string): string {
+	return name
+		.split(/\s+/)
+		.filter((part) => part !== "")
+		.slice(0, 2)
+		.map((part) => part[0]!.toUpperCase())
+		.join("");
+}
 
 /** For the toolbar of rich text fields. */
 export const richTextActionLabels: Readonly<Record<RichTextAction, string>> = {

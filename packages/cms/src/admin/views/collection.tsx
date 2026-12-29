@@ -11,7 +11,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "../components/
 import { useEntryFilter } from "../components/use-entry-filter.ts";
 import { entryFilterStatuses } from "../shared/entry-filter.ts";
 import { getEntryList } from "../shared/entry-list.ts";
-import { entryStatusLabels, getEntryCount, getMissingTranslations } from "../shared/messages.ts";
+import {
+	entryStatusLabels,
+	getEntryCount,
+	getEntryListDescription,
+	getInvalidEntryLabel,
+	getMissingTranslations,
+} from "../shared/messages.ts";
 import type { CollectionProps } from "../page-props.ts";
 
 const statusIntents = { changed: "warning", draft: "secondary" } as const;
@@ -32,14 +38,7 @@ export function CollectionView(props: CollectionProps): ReactNode {
 
 	return (
 		<>
-			<PageHeader
-				title={label}
-				description={
-					language != null
-						? `${String(list.translated)} of ${count} translated to ${language.label}`
-						: count
-				}
-			>
+			<PageHeader title={label} description={getEntryListDescription(list)}>
 				<a href={list.newEntryHref} className={buttonStyles()}>
 					<Plus aria-hidden="true" />
 					New entry
@@ -153,7 +152,7 @@ export function CollectionView(props: CollectionProps): ReactNode {
 												/** Drafts can be saved before they are complete. */
 												<Badge intent={entry.status === "published" ? "danger" : "warning"}>
 													<AlertCircle aria-hidden="true" data-slot="icon" />
-													{entry.status === "published" ? "Needs fixing" : "Incomplete"}
+													{getInvalidEntryLabel(entry.status)}
 												</Badge>
 											)}
 											{isUntranslated && (
