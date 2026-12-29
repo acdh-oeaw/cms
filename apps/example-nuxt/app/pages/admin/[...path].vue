@@ -9,8 +9,8 @@ import AdminLayout from "../../admin/admin-layout.vue";
 import CollectionView from "../../admin/collection-view.vue";
 import DashboardView from "../../admin/dashboard-view.vue";
 import LoginView from "../../admin/login-view.vue";
-import ReactPage from "../../admin/react-page.vue";
-import { isReactPage } from "../../admin/types.ts";
+import MediaDetails from "../../admin/media-details.vue";
+import MediaLibraryView from "../../admin/media-library-view.vue";
 import adminTheme from "../../styles/admin.css?raw";
 import uiTheme from "../../styles/admin-ui-sdk.css?raw";
 
@@ -49,14 +49,13 @@ useHead({
 	link: [{ rel: "icon", href: page?.brand.icon }],
 	/**
 	 * The styles of ui sdk are in a layer after the reset of the admin ui, and before its classes. They cannot stay in their
-	 * own layer, since ui sdk adds that before all others in the browser. They are only on pages without react components,
-	 * which use some of the same `data-slot` attributes, and would get e.g. borders from them. Once all pages are in vue, they
-	 * can be on all of them.
+	 * own layer, since ui sdk adds that before all others in the browser.
 	 */
 	style: [
 		"@layer properties, theme, base, admin-ui, components, utilities;",
 		adminStyles,
-		...(page != null && !isReactPage(page) ? [`@layer admin-ui { ${uiStyles} }`, uiTheme] : []),
+		`@layer admin-ui { ${uiStyles} }`,
+		uiTheme,
 		adminTheme,
 	],
 });
@@ -71,7 +70,11 @@ useHead({
 			<ClientOnly v-else-if="page.view === 'editor'">
 				<EntryEditor :editor="page.props" />
 			</ClientOnly>
-			<ReactPage v-else :page="page" />
+			<MediaLibraryView v-else-if="page.view === 'media-library'" v-bind="page.props" />
+			<template v-else>
+				<MediaDetails v-bind="page.props.details" />
+				<ClientOnly><EntryEditor :editor="page.props.editor" /></ClientOnly>
+			</template>
 		</AdminLayout>
 	</template>
 </template>

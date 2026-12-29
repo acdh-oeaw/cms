@@ -101,14 +101,12 @@ export async function useContent<T>(path: string) {
 
 ## Admin UI
 
-The example app has an admin UI in Vue, with [UI SDK](https://ui-sdk.dev). Media are still managed with the React
-components of the default admin UI, which are rendered inside of it. Copy `app/admin/`, `app/components/rich-text.ts`,
-`app/pages/admin/`, `app/styles/admin.css`, `app/styles/admin-ui-sdk.css`, `server/admin/`, and `server/api/admin/`, and add what they use:
+The example app has an admin UI in Vue, with [UI SDK](https://ui-sdk.dev), which does not need React. Copy `app/admin/`,
+`app/components/rich-text.ts`, `app/pages/admin/`, `app/styles/admin.css`, `app/styles/admin-ui-sdk.css`, `server/admin/`,
+and `server/api/admin/`, and add what they use:
 
 ```sh
 bun add @lucide/vue @tiptap/core @tiptap/pm @tiptap/vue-3 @ui-sdk/core @ui-sdk/vue
 ```
 
-The stylesheet of UI SDK is only added to pages without React components: it selects elements by their `data-slot`
-attributes, and the React components use some of the same names, e.g. for menus. To build another
-admin UI, see [an admin UI of your own](custom-ui.md).
+To build another admin UI, see [an admin UI of your own](custom-ui.md).

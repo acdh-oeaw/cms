@@ -84,7 +84,6 @@ test("the navigation is in a drawer on narrow viewports", async ({ editor }) => 
 	await editor.setViewportSize({ width: 390, height: 800 });
 	const navigation = editor.getByRole("navigation", { name: "CMS" });
 
-	/** With, and without the react components. */
 	for (const url of ["/admin", "/admin/media"]) {
 		await editor.goto(url);
 		await expect(navigation).toBeHidden();
