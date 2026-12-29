@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import { ChevronDown, CircleAlert } from "@lucide/vue";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/vue/collapsible";
+
+import StatusBadge from "../status-badge.vue";
+
+/** An item of a list, or a block in rich text, with everything else about it in its header. */
+const props = defineProps<{
+	label: string;
+	/** Shown instead of the content. */
+	summary: string | undefined;
+	isCollapsed: boolean;
+	/** The errors in the content are hidden with it. */
+	hasErrors: boolean;
+}>();
+const emit = defineEmits<{ toggle: [] }>();
+
+/** Only rendered once it is needed, since e.g. rich text editors are slow to create, and kept afterwards. */
+const wasExpanded = shallowRef(!props.isCollapsed);
+watch(
+	() => props.isCollapsed,
+	(isCollapsed) => {
+		wasExpanded.value ||= !isCollapsed;
+	},
+);
+</script>
+
+<template>
+	<Collapsible class="item" :open="!isCollapsed" @open-change="emit('toggle')">
+		<slot name="handle" />
+		<CollapsibleTrigger class="trigger">
+			<ChevronDown aria-hidden="true" />
+			<span>{{ label }}</span>
+			<span v-if="isCollapsed && summary != null" class="summary">{{ summary }}</span>
+		</CollapsibleTrigger>
+		<StatusBadge v-if="isCollapsed && hasErrors" intent="danger">
+			<CircleAlert aria-hidden="true" />
+			Has errors
+		</StatusBadge>
+		<slot name="actions" />
+		<CollapsiblePanel keep-mounted class="panel">
+			<div v-if="wasExpanded" class="content"><slot /></div>
+		</CollapsiblePanel>
+	</Collapsible>
+</template>
+
+<style scoped>
+.item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0.5rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--bg);
+}
+
+.trigger {
+	flex: 1;
+	gap: 0.5rem;
+	min-inline-size: 0;
+}
+
+.trigger > * {
+	flex-shrink: 0;
+}
+
+.trigger > svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
+.trigger:not([data-open]) > svg {
+	rotate: -90deg;
+}
+
+.trigger > .summary {
+	flex-shrink: 1;
+	overflow: hidden;
+	color: var(--muted-fg);
+	font-weight: 400;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.panel {
+	flex-basis: 100%;
+	min-inline-size: 0;
+	color: inherit;
+}
+
+.content {
+	padding: 1rem 0.5rem 0.5rem;
+}
+</style>

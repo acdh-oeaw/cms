@@ -2,16 +2,14 @@
 import { getIssueMessage } from "@acdh-oeaw/cms/admin/messages";
 import { type Path, toDotPath } from "@acdh-oeaw/cms/editor";
 
-import { useEntryEditor } from "./use-entry-editor.ts";
+import { useForm } from "./use-entry-editor.ts";
 
 /** The errors of a group itself, rather than of the fields in it. */
 const props = defineProps<{ path: Path }>();
 
-const { state } = useEntryEditor();
+const { issues } = useForm();
 const message = computed(() =>
-	state.value.showIssues
-		? (state.value.issues.get(toDotPath(props.path)) ?? []).map(getIssueMessage).join(" ")
-		: "",
+	(issues.value.get(toDotPath(props.path)) ?? []).map(getIssueMessage).join(" "),
 );
 </script>
 

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { getIssueMessage, getMissingReferenceMessage } from "@acdh-oeaw/cms/admin/messages";
-import { type Path, toDotPath } from "@acdh-oeaw/cms/editor";
+import { type Path, getNestedIssues, toDotPath } from "@acdh-oeaw/cms/editor";
 import type {
 	ArrayField,
 	BlocksField,
 	Field,
+	ImageField,
 	MultiSelectField,
 	ObjectField,
 	ReferenceField,
+	RichTextField,
 	SelectField,
 	UrlField,
 } from "@acdh-oeaw/cms/schema";
@@ -38,30 +40,39 @@ import ArrayControl from "./array-control.vue";
 import BlocksControl from "./blocks-control.vue";
 import DateControl from "./date-control.vue";
 import FieldsControl from "./fields-control.vue";
+import ImageControl from "./image-control.vue";
 import ItemIssues from "./item-issues.vue";
 import NumberControl from "./number-control.vue";
-import { textLanguageKey, useEntryEditor } from "./use-entry-editor.ts";
+import RichTextEditor from "./rich-text-editor.vue";
+import { textLanguageKey, useEntryEditor, useForm } from "./use-entry-editor.ts";
 
 const props = defineProps<{ field: Field; path: Path }>();
 
-const { state, actions } = useEntryEditor();
+const { state } = useEntryEditor();
+const { getValue, setValue: setFormValue, issues } = useForm();
 const language = inject(textLanguageKey, undefined);
 
-const value = computed(() => state.value.getValue(props.path));
+const value = computed(() => getValue(props.path));
 const text = computed(() => (typeof value.value === "string" ? value.value : ""));
 
-/** Only shown once the editor tried to save, rather than while they are still typing. */
-const error = computed(() =>
-	state.value.showIssues
-		? (state.value.issues.get(toDotPath(props.path)) ?? []).map(getIssueMessage).join(" ")
-		: "",
-);
+const error = computed(() => {
+	const path = toDotPath(props.path);
+
+	/** Nodes in rich text have no field of their own. */
+	return (
+		props.field.kind === "richText"
+			? getNestedIssues(issues.value, path)
+			: (issues.value.get(path) ?? [])
+	)
+		.map(getIssueMessage)
+		.join(" ");
+});
 const isInvalid = computed(() => error.value !== "");
 
 const isGroup = computed(() => ["array", "blocks", "object"].includes(props.field.kind));
 
 function setValue(next: unknown): void {
-	actions.setValue(props.path, next);
+	setFormValue(props.path, next);
 }
 
 /** Optional fields store nothing rather than an empty string, which e.g. an email field would reject. */
@@ -120,6 +131,22 @@ const description = computed(() => {
 		<FieldsControl v-else :fields="(field as ObjectField).fields" :path="path" />
 		<ItemIssues :path="path" />
 	</FieldSet>
+
+	<RichTextEditor
+		v-else-if="field.kind === 'richText'"
+		:field="field as RichTextField"
+		:value="value"
+		:error="error"
+		@change="setValue"
+	/>
+
+	<ImageControl
+		v-else-if="field.kind === 'image'"
+		:field="field as ImageField"
+		:value="text"
+		:error="error"
+		@change="setText"
+	/>
 
 	<FieldRoot v-else-if="field.kind === 'boolean'" :invalid="isInvalid">
 		<div class="checkbox">

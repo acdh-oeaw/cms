@@ -20,3 +20,77 @@
 a {
 	text-decoration: none;
 }
+
+/** Small buttons without a border, next to what they are for. */
+.icon-button {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	inline-size: 2rem;
+	block-size: 2rem;
+	border-radius: calc(var(--radius) * 0.8);
+	color: var(--muted-fg);
+}
+
+.icon-button:hover {
+	background: var(--secondary);
+	color: var(--fg);
+}
+
+.icon-button:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.icon-button[aria-disabled="true"] {
+	background: none;
+	opacity: 0.5;
+}
+
+.icon-button svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
+.icon-button.drag-handle {
+	inline-size: 1.5rem;
+	cursor: grab;
+}
+
+/** Forms in popovers of the editor, which are at the end of the page. */
+.popover-form {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	inline-size: 22rem;
+	max-inline-size: 100%;
+}
+
+.popover-actions {
+	display: flex;
+	justify-content: end;
+	gap: 0.5rem;
+}
+
+/** Scoped styles of a component do not apply to the popups it renders at the end of the page. */
+.media-picker {
+	inline-size: 48rem;
+	max-inline-size: calc(100vw - 2rem);
+}
+
+.media-picker [data-slot="file-input"] {
+	max-inline-size: none;
+}
+
+/** Like the other buttons in a toolbar. */
+[data-slot="toolbar"] :is([data-slot="menu-trigger"], [data-slot="popover-trigger"]) {
+	min-inline-size: 1.75rem;
+	block-size: 1.75rem;
+	padding-inline: 0.375rem;
+	border-color: transparent;
+}
+
+[data-slot="toolbar"] [data-pressed] {
+	border-color: var(--fg);
+}

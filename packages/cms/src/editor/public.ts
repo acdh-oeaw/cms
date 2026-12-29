@@ -8,6 +8,7 @@ export {
 	type Issue,
 	type IssuesByPath,
 	type Path,
+	getIn,
 	getNestedIssues,
 	groupIssues,
 	moveItem,
@@ -56,10 +57,17 @@ export { type DiffPart, type TextDiffPart, diffItems, diffText } from "../schema
 export type { IssueReason } from "../schema/messages.ts";
 export { type EditorLanguages, type LanguageStatus, getEditorLanguages } from "./languages.ts";
 export { type TextLanguage, getTextLanguage } from "./language.ts";
-export type { Option } from "./options.ts";
+export { type Option, filterImages } from "./options.ts";
+export { getContentTypeLabel } from "../shared/content-types.ts";
 export { maxReviewNoteLength } from "../shared/review-note.ts";
 export type { CommentSummary, ReviewSummary, VersionSummary } from "../summaries.ts";
 export { type BlockStorage, createRichTextExtensions } from "./rich-text.ts";
+export {
+	getBlockAttributes,
+	getBlockIssues,
+	getBlockText,
+	setBlockValue,
+} from "./rich-text-blocks.ts";
 export {
 	type LinkDraft,
 	type LinkError,
@@ -70,6 +78,7 @@ export {
 	type TextStyle,
 	applyLink,
 	getLinkDraft,
+	hasHeadings,
 	getRichTextToolbar,
 	getRichTextToolbarState,
 	getTableActions,

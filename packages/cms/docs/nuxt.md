@@ -101,14 +101,13 @@ export async function useContent<T>(path: string) {
 
 ## Admin UI
 
-The example app has an admin UI in Vue, with [UI SDK](https://ui-sdk.dev). Its editor has
-fields for text, numbers, dates, options, references, and groups, lists, and sections of them. Entries with other fields, contributors, drafts which
-are reviewed, and media use the React components of the default admin UI, which are rendered inside of it. The editor in Vue
-has no comments, history, or list of changes yet. Copy `app/admin/`, `app/pages/admin/`,
+The example app has an admin UI in Vue, with [UI SDK](https://ui-sdk.dev). Its editor has all fields, but
+no comments, history, list of changes, or reviews yet. So contributors, and drafts which are reviewed, get the React
+component of the default admin UI, which is rendered inside of it, and so do media. Copy `app/admin/`, `app/pages/admin/`,
 `app/styles/admin.css`, `app/styles/admin-ui-sdk.css`, `server/admin/`, and `server/api/admin/`, and add what they use:
 
 ```sh
-bun add @lucide/vue @ui-sdk/core @ui-sdk/vue
+bun add @lucide/vue @tiptap/core @tiptap/pm @tiptap/vue-3 @ui-sdk/core @ui-sdk/vue
 ```
 
 The stylesheet of UI SDK is only added to pages without React components: it selects elements by their `data-slot`

@@ -184,6 +184,10 @@ entered. Its second argument renders custom blocks: create the views with tiptap
   wrong with them.
 - Report `getRichTextValue(editor, field)` with every `update`, and call `setRichTextValue()` when the value was changed by
   something else, e.g. when a block with a rich text field is undone in the editor around it.
+- The values of a custom block are the attributes of its node. `getBlockIssues()` returns what is not valid, `setBlockValue()`
+  what to pass to `updateAttributes()` when a field changes, and `getBlockText()` what to show for an inline block.
+- In Vue, use `toRaw(props.node)` in views of custom blocks: tiptap makes the node reactive, and prosemirror returns e.g. the
+  wrong `nodeSize` for that.
 
 Tiptap focuses the editor in the next frame. A popover which closes when it loses focus, e.g. with the form of a new block,
 must be opened after that.

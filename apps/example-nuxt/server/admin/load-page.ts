@@ -15,62 +15,13 @@ import {
 	loadSingleton,
 } from "@acdh-oeaw/cms/admin/pages";
 
-import type { ArrayField, BlocksField, Field, Fields, ObjectField } from "@acdh-oeaw/cms/schema";
-
 import { cms } from "../cms/server.ts";
 
 const brand: Brand = { name: "Example CMS", logo: "/logo.svg", icon: "/logo.svg" };
 
-/** What the editor in vue can edit already. Rich text, and images need the one in react. */
-const vueFields = new Set([
-	"boolean",
-	"date",
-	"datetime",
-	"email",
-	"multiSelect",
-	"number",
-	"reference",
-	"select",
-	"text",
-	"textarea",
-	"url",
-]);
-
-function isVueField(field: Field): boolean {
-	switch (field.kind) {
-		case "array": {
-			return isVueField((field as ArrayField).item);
-		}
-
-		case "blocks": {
-			return Object.values((field as BlocksField).blocks).every(
-				(block) => hasVueFields(block.fields) && hasVueFields(block.translatedFields),
-			);
-		}
-
-		case "object": {
-			return hasVueFields((field as ObjectField).fields);
-		}
-
-		default: {
-			return vueFields.has(field.kind);
-		}
-	}
-}
-
-function hasVueFields(fields: Fields = {}): boolean {
-	return Object.values(fields).every(isVueField);
-}
-
-/** The editor in vue has no reviews yet, so contributors, who need to request them, use the one in react as well. */
-function hasVueEditor({ target, canPublish, review }: EditorProps): boolean {
-	const { collections, singletons } = cms.config;
-	const { fields, translatedFields }: { fields: Fields; translatedFields?: Fields } =
-		target.kind === "collection"
-			? collections[target.collection as keyof typeof collections]
-			: singletons[target.singleton as keyof typeof singletons];
-
-	return canPublish && review == null && hasVueFields(fields) && hasVueFields(translatedFields);
+/** The editor in vue has no reviews yet, so contributors, who need to request them, use the one in react. */
+function hasVueEditor({ canPublish, review }: EditorProps): boolean {
+	return canPublish && review == null;
 }
 
 async function withEditor(result: Promise<PageResult<EditorProps>>) {

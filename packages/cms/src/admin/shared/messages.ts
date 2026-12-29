@@ -10,7 +10,7 @@ import type {
 	EntryEditorState,
 } from "../../editor/entry-editor.ts";
 import type { EditorLanguages, LanguageStatus } from "../../editor/languages.ts";
-import type { MediaUploadError } from "../../editor/media-uploads.ts";
+import type { MediaUpload, MediaUploadError } from "../../editor/media-uploads.ts";
 import type {
 	LinkError,
 	RichTextAction,
@@ -544,6 +544,34 @@ export function getLinkErrorMessage(error: LinkError): string {
 			return "Enter an http(s), mailto, tel, or relative url.";
 		}
 	}
+}
+
+/** Which files can be uploaded. */
+export function getFileTypesMessage(onlyImages: boolean): string {
+	return onlyImages
+		? "Images (jpeg, png, webp, avif, gif, svg)."
+		: "Images (jpeg, png, webp, avif, gif, svg), documents (pdf, docx, pptx, xlsx, csv, rmd), mp4, and zip.";
+}
+
+export function getUploadMessage(upload: MediaUpload): string {
+	switch (upload.status) {
+		case "done": {
+			return `${upload.name}: uploaded.`;
+		}
+
+		case "error": {
+			return `${upload.name}: ${getErrorMessage(upload.error)}`;
+		}
+
+		case "uploading": {
+			return `${upload.name}: uploading…`;
+		}
+	}
+}
+
+/** Instead of an image. `id` is empty if none was chosen. */
+export function getNoImageMessage(id: string): string {
+	return id !== "" ? `Missing media "${id}"` : "No image selected.";
 }
 
 export const changeLabels: Readonly<Record<Change["type"], string>> = {
