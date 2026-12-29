@@ -272,6 +272,8 @@ const description = computed(() => {
 }
 
 .group {
+	--field-toolbar-inset: 0;
+
 	display: flex;
 	flex-direction: column;
 	gap: 1rem;

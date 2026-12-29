@@ -3,6 +3,7 @@ import type { Path, TextLanguage } from "@acdh-oeaw/cms/editor";
 import type { Fields } from "@acdh-oeaw/cms/schema";
 
 import FieldControl from "./field-control.vue";
+import TranslatedField from "./translated-field.vue";
 import { textLanguageKey } from "./use-entry-editor.ts";
 
 /** A group of fields, e.g. of a collection, or an object. */
@@ -30,7 +31,13 @@ const items = computed(() =>
 
 <template>
 	<div class="fields">
-		<FieldControl v-for="item in items" :key="item.name" :field="item.field" :path="item.path" />
+		<component
+			:is="language != null ? TranslatedField : FieldControl"
+			v-for="item in items"
+			:key="item.name"
+			:field="item.field"
+			:path="item.path"
+		/>
 	</div>
 </template>
 

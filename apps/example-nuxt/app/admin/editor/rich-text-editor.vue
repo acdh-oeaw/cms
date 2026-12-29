@@ -185,7 +185,7 @@ function onFocusOut(event: FocusEvent): void {
 .compact-toolbar {
 	position: absolute;
 	inset-block-start: -0.75rem;
-	inset-inline-end: 0;
+	inset-inline-end: var(--field-toolbar-inset, 0);
 	z-index: 10;
 }
 

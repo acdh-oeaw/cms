@@ -27,6 +27,7 @@ import {
 } from "../../editor/items.ts";
 import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "../../editor/form.ts";
 import {
+	getCopyFieldLabel,
 	getIssueMessage,
 	getItemLabel,
 	getMissingReferenceMessage,
@@ -39,6 +40,11 @@ import { ImageControl } from "./image-control.tsx";
 import { getTextLanguage } from "../../editor/language.ts";
 import { TextLanguageContext } from "./text-language-context.ts";
 import type { Option } from "../../editor/options.ts";
+import {
+	getTranslationPath,
+	getTranslationSources,
+	isEmptyValue,
+} from "../../editor/translated-fields.ts";
 import { OriginalValue } from "./original-value.tsx";
 import { RichTextEditor } from "./rich-text-editor.tsx";
 import {
@@ -512,13 +518,6 @@ export function FieldsControl(props: {
 	);
 }
 
-/** Whether nothing was entered yet, e.g. in a rich text field. */
-export function isEmptyValue(field: Field, value: unknown): boolean {
-	return (
-		value == null || value === "" || JSON.stringify(value) === JSON.stringify(field.defaultValue())
-	);
-}
-
 /** Tells the language of a translated field, and copies its value from another one. */
 function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 	const { field, path } = props;
@@ -539,15 +538,9 @@ function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 
 	const { locales, locale, compareLocale, copies, onCopyField } = translation;
 	const { label } = locales[locale]!;
-	const getSource = (name: string): Path => [...path.slice(0, -2), name, path.at(-1)!];
-	const original = compareLocale != null ? getValue(getSource(compareLocale)) : undefined;
-	const sources = Object.keys(locales).flatMap((name) => {
-		const source = getSource(name);
-
-		return name !== locale && !isEmptyValue(field, getValue(source))
-			? [{ id: name, label: locales[name]!.label, source }]
-			: [];
-	});
+	const original =
+		compareLocale != null ? getValue(getTranslationPath(path, compareLocale)) : undefined;
+	const sources = getTranslationSources({ field, path, getValue }, locales);
 
 	const control = (
 		<div className="cms:relative cms:min-inline-0">
@@ -555,7 +548,7 @@ function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 				<FieldControl key={copies[toDotPath(path)] ?? 0} {...props} />
 			</TextLanguageContext>
 			<div className="cms:absolute cms:inset-e-0 cms:-inset-bs-1">
-				{sources.length === 0 || field.readOnly === true ? (
+				{sources.length === 0 ? (
 					<span className="cms:flex cms:items-center cms:gap-1.5 cms:px-2 cms:text-xs/7 cms:text-muted-fg">
 						<Globe aria-hidden={true} className="cms:block-3 cms:inline-3" />
 						{label}
@@ -563,7 +556,7 @@ function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 				) : (
 					<Menu>
 						<MenuTrigger
-							aria-label={`${field.label} in ${label}: copy from another language`}
+							aria-label={getCopyFieldLabel(field, label)}
 							className={buttonStyles({ intent: "plain", size: "xs" })}
 						>
 							<Globe aria-hidden={true} />
@@ -576,7 +569,7 @@ function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 							onAction={(key) => {
 								const item = sources.find(({ id }) => id === key)!;
 
-								onCopyField({ path, source: item.source, field, sourceLabel: item.label });
+								onCopyField({ path, source: item.path, field, sourceLabel: item.label });
 							}}
 						>
 							{(item) => (

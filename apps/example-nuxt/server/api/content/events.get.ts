@@ -11,11 +11,12 @@ export default defineEventHandler(async (event) => {
 	return events
 		.filter(({ data }) => data.date >= today)
 		.map(({ id, data }) => {
-			const { title, date, format, isCancelled, programme } = data;
+			const { title, description, date, format, isCancelled, programme } = data;
 
 			return {
 				id,
 				title,
+				description,
 				date,
 				isOnline: format === "online",
 				isCancelled,

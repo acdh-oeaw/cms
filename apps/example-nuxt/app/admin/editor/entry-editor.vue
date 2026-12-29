@@ -185,6 +185,8 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 				<LanguageMenu
 					v-if="languages != null"
 					:languages="languages"
+					:compare-locale="state.compareLocale"
+					@compare="actions.compareWith"
 					@select="actions.selectLocale"
 					@remove="confirm('remove-translation')"
 				/>
