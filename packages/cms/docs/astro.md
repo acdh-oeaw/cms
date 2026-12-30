@@ -4,7 +4,10 @@
 
 ```sh
 bun add @acdh-oeaw/cms @astrojs/react react react-dom sharp valibot
+bun add @tiptap/react lucide-react react-aria-components
 ```
+
+The packages in the second line are only needed for the admin UI, i.e. not with [one of your own](custom-ui.md).
 
 `sharp` is only needed to resize images in the site itself, i.e. not with imgproxy. The site needs an
 adapter whose limit for request bodies admits uploads, 20 MB by default.
