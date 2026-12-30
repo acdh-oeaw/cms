@@ -7,6 +7,7 @@ import { getRejection } from "./helpers.ts";
 /** Implements the few endpoints the backend uses, and records the requests. */
 function createFakeTypesense(options: { failImport?: boolean } = {}) {
 	const collections = new Map<string, Array<SearchDocument>>();
+	const metadata = new Map<string, unknown>();
 	const aliases = new Map<string, string>();
 	const requests: Array<{ method: string; path: string; body?: unknown; headers: Headers }> = [];
 
@@ -33,8 +34,26 @@ function createFakeTypesense(options: { failImport?: boolean } = {}) {
 				: Response.json({ name: match.groups!.alias, collection_name: target });
 		}
 
+		const getInfo = (name: string) => {
+			return {
+				name,
+				num_documents: collections.get(name)!.length,
+				created_at: 0,
+				metadata: metadata.get(name),
+			};
+		};
+
+		if (path === "/collections" && method === "GET") {
+			return Response.json([...collections.keys()].map(getInfo));
+		}
+
 		if (path === "/collections" && method === "POST") {
-			collections.set((body as { name: string }).name, []);
+			const collection = body as { name: string; metadata?: unknown };
+			if (collections.has(collection.name)) {
+				return Response.json({ message: "Already exists" }, { status: 409 });
+			}
+			collections.set(collection.name, []);
+			metadata.set(collection.name, collection.metadata);
 			return Response.json({}, { status: 201 });
 		}
 
@@ -56,17 +75,32 @@ function createFakeTypesense(options: { failImport?: boolean } = {}) {
 			);
 		}
 
+		if ((match = /^\/collections\/(?<name>[^/]+)$/.exec(path)) && method === "GET") {
+			const name = aliases.get(match.groups!.name!) ?? match.groups!.name!;
+			return collections.has(name)
+				? Response.json(getInfo(name))
+				: Response.json({ message: "Not Found" }, { status: 404 });
+		}
+
 		if ((match = /^\/collections\/(?<name>[^/]+)$/.exec(path)) && method === "DELETE") {
 			return collections.delete(match.groups!.name!)
 				? Response.json({})
-				: Response.json({}, { status: 404 });
+				: Response.json(
+						{ message: `No collection with name \`${match.groups!.name!}\` found.` },
+						{ status: 404 },
+					);
 		}
 
 		if (path === "/multi_search") {
+			const [search] = (body as { searches: Array<Record<string, string>> }).searches;
+			const tags = { start: search!.highlight_start_tag, end: search!.highlight_end_tag };
+
 			return Response.json({
 				results: [
 					{
 						found: 12,
+						out_of: 20,
+						page: 2,
 						hits: [
 							{
 								document: {
@@ -76,7 +110,7 @@ function createFakeTypesense(options: { failImport?: boolean } = {}) {
 									url: "/news/a",
 									text: "Long text.",
 								},
-								highlights: [{ field: "text", snippet: "The \u0002data\u0003 stewards met." }],
+								highlight: { text: { snippet: `The ${tags.start}data${tags.end} stewards met.` } },
 							},
 							{
 								document: {
@@ -86,12 +120,14 @@ function createFakeTypesense(options: { failImport?: boolean } = {}) {
 									url: "/about#partners",
 									text: "No match in the text.",
 								},
-								highlights: [],
+								highlight: {},
 							},
 						],
 					},
 					{
 						found: 15,
+						out_of: 20,
+						page: 1,
 						hits: [],
 						facet_counts: [
 							{
@@ -110,9 +146,16 @@ function createFakeTypesense(options: { failImport?: boolean } = {}) {
 		return Response.json({ message: "Unexpected request" }, { status: 500 });
 	}
 
-	const fetch: Fetch = (url, init = {}) => Promise.resolve(handle(url, init));
+	const fetch: Fetch = (url, init = {}) => Promise.resolve(handle(new URL(String(url)), init));
 
 	return { fetch, collections, aliases, requests, options };
+}
+
+/** Collections are named by the time, and must not have the same name. */
+function createClock(): () => number {
+	let now = 0;
+
+	return () => ++now;
 }
 
 const documents: Array<SearchDocument> = [
@@ -157,17 +200,64 @@ test("a failed import deletes the new collection, and keeps the alias on the pre
 		apiKey: "secret",
 		collection: "my-site",
 		fetch: typesense.fetch,
+		now: createClock(),
 	});
 	await backend.replaceAll({ documents, revision: "1" });
 	const previous = typesense.aliases.get("my-site");
 
 	typesense.options.failImport = true;
 	expect(String(await getRejection(backend.replaceAll({ documents, revision: "2" })))).toContain(
-		"could not import",
+		"Bad document",
 	);
 
 	expect(typesense.aliases.get("my-site")).toBe(previous);
 	expect([...typesense.collections.keys()]).toEqual([previous!]);
+	expect(await backend.getRevision()).toBe("1");
+});
+
+test("another process may already have deleted the previous collection", async () => {
+	const typesense = createFakeTypesense();
+	const backend = createTypesenseSearchBackend({
+		url: "https://typesense.example.org",
+		apiKey: "secret",
+		collection: "my-site",
+		fetch: typesense.fetch,
+		now: createClock(),
+	});
+	await backend.replaceAll({ documents, revision: "1" });
+	typesense.collections.clear();
+	expect(await backend.getRevision()).toBeUndefined();
+
+	await backend.replaceAll({ documents, revision: "2" });
+	expect(await backend.getRevision()).toBe("2");
+});
+
+test("deletes the collection of an earlier version, which was named differently", async () => {
+	const typesense = createFakeTypesense();
+	typesense.collections.set("my-site__MQ__1000", []);
+	typesense.aliases.set("my-site", "my-site__MQ__1000");
+	const backend = createTypesenseSearchBackend({
+		url: "https://typesense.example.org",
+		apiKey: "secret",
+		collection: "my-site",
+		fetch: typesense.fetch,
+	});
+	expect(await backend.getRevision()).toBeUndefined();
+
+	await backend.replaceAll({ documents, revision: "2" });
+	expect([...typesense.collections.keys()]).toEqual([typesense.aliases.get("my-site")!]);
+});
+
+test("replaces all documents with none", async () => {
+	const typesense = createFakeTypesense();
+	const backend = createTypesenseSearchBackend({
+		url: "https://typesense.example.org",
+		apiKey: "secret",
+		collection: "my-site",
+		fetch: typesense.fetch,
+	});
+
+	await backend.replaceAll({ documents: [], revision: "1" });
 	expect(await backend.getRevision()).toBe("1");
 });
 
@@ -193,7 +283,7 @@ test("searches with a type filter, counts types without it, and turns highlights
 	expect(filtered).toMatchObject({
 		collection: "my-site",
 		q: "data",
-		filter_by: "type:=[`news`,`events`]",
+		filter_by: "type:=[`news`, `events`]",
 		page: 2,
 		per_page: 10,
 	});
@@ -234,7 +324,7 @@ test("filters results, and counts, by locale", async () => {
 	};
 
 	expect(searches.map((search) => search.filter_by)).toEqual([
-		"locale:=`de-AT` && type:=[`news`]",
+		"(locale:=`de-AT` && type:=[`news`])",
 		"locale:=`de-AT`",
 	]);
 });
