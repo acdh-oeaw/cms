@@ -10,8 +10,8 @@ Monorepo for the `@acdh-oeaw/cms` package, and example apps.
   and search with [Pagefind](https://pagefind.app)
 - `apps/example-astro-static` – a small Astro site without a server, whose content is edited in the development server
 - `apps/example-next` – the same site with Next.js
-- `apps/example-nuxt` – the same site with Nuxt. It adds the pages of the admin UI itself, in `app/admin`, and
-  `server/admin`, because the module does not include them. The site uses components of [UI SDK](https://ui-sdk.dev)
+- `apps/example-nuxt` – the same site with Nuxt. The site, and the admin UI, use components of
+  [UI SDK](https://ui-sdk.dev)
 - `e2e` – tests of the admin UI in a browser
 
 See [the package readme](packages/cms/readme.md) for how to use the library. Its documentation, in `packages/cms/docs` and `packages/cms/agents.md`, is published with

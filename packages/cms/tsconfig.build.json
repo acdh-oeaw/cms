@@ -15,5 +15,7 @@
 		"inlineSources": true
 	},
 	"contentMappers": [],
-	"include": ["src/**/*.ts", "src/**/*.tsx"]
+	"include": ["src/**/*.ts", "src/**/*.tsx"],
+	/** Vue components, see `scripts/build-vue.ts`. */
+	"exclude": ["src/nuxt/admin"]
 }

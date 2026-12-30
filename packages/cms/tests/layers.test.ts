@@ -7,7 +7,7 @@ const root = path.join(import.meta.dir, "..");
 
 /** What renders something, or connects to a framework. Everything else must work without any. */
 const uiEntryPoints =
-	/^\.\/(?:astro|next|react|components|admin\/(?:components|views|.*\.css))(?:\/|$)|\.css$|package\.json$/;
+	/^\.\/(?:astro|next|nuxt\/rich-text|react|components|admin\/(?:components|views|.*\.css))(?:\/|$)|\.css$|package\.json$/;
 
 const uiPackages =
 	/^(?:react(?:$|-|\/)|@tiptap\/react|lucide-react|tailwind-|vue(?:$|\/)|next(?:$|\/)|astro(?:$|\/))/;

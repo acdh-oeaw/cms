@@ -12,5 +12,7 @@
 	},
 	/** Lets `tsc` type-check `.astro` files. Requires the `--runExternalCode` flag. */
 	"contentMappers": [{ "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }],
-	"include": ["src", "scripts", "tests"]
+	"include": ["src", "scripts", "tests"],
+	/** Vue components, which `vue-tsc` checks, see `src/nuxt/admin/tsconfig.json`. */
+	"exclude": ["src/nuxt/admin"]
 }

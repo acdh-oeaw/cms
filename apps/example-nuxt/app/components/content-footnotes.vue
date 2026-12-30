@@ -2,7 +2,7 @@
 import type { NumberedBlock } from "@acdh-oeaw/cms/schema";
 
 import type { footnote } from "../../shared/cms/config.ts";
-import RichText from "./rich-text.ts";
+import RichText from "@acdh-oeaw/cms/nuxt/rich-text";
 
 /** The notes at the end of a page, e.g. for print, and without javascript. */
 defineProps<{ footnotes: Array<NumberedBlock<{ footnote: typeof footnote }>> }>();

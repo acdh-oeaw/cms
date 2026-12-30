@@ -99,3 +99,28 @@ test("the navigation is in a drawer on narrow viewports", async ({ editor }) => 
 	await editor.getByRole("button", { name: "Sign out" }).click();
 	await expect(editor).toHaveURL("/admin/login");
 });
+
+test("the styles of the site do not apply to the admin ui", async ({ editor }) => {
+	const getBodySize = () =>
+		editor.evaluate(() => window.getComputedStyle(document.body).maxInlineSize);
+
+	for (const path of ["/", "/about", "/news/hello-world"]) {
+		const response = await editor.goto(path);
+		expect(response?.status()).toBe(200);
+		await expect(editor.getByRole("heading", { level: 1 })).not.toBeEmpty();
+	}
+	expect(await getBodySize()).toBe("720px");
+
+	/** Loads the page anew. */
+	await editor.getByRole("link", { name: "Admin" }).click();
+	await expect(editor.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+	expect(await getBodySize()).toBe("none");
+
+	/** The editor is loaded later, and vite would add the styles of the site again. */
+	await editor.goto("/admin/collections/news/entries/hello-world");
+	await expect(getTitle(editor)).toBeVisible();
+	expect(await getBodySize()).toBe("none");
+
+	const response = await editor.goto("/admin/unknown");
+	expect(response?.status()).toBe(404);
+});

@@ -4,7 +4,7 @@ import { getContent } from "../../../cms/content.ts";
 import { numberFootnotes } from "../../../content/number-footnotes.ts";
 
 export default defineEventHandler(async (event) => {
-	const reader = await getContent(event);
+	const reader = (await getContent(event)).withLocale("en");
 	const entry = await reader.entry("news", getRouterParam(event, "id", { decode: true })!);
 
 	if (entry == null) {

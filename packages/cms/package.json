@@ -132,6 +132,10 @@
 			"types": "./dist/nuxt/cache.d.ts",
 			"default": "./dist/nuxt/cache.js"
 		},
+		"./nuxt/rich-text": {
+			"types": "./dist/nuxt/rich-text.d.ts",
+			"default": "./dist/nuxt/rich-text.js"
+		},
 		"./nuxt/server": {
 			"types": "./dist/nuxt/server.d.ts",
 			"default": "./dist/nuxt/server.js"
@@ -197,7 +201,7 @@
 	},
 	"scripts": {
 		"build": "bun ./scripts/build.ts",
-		"types:check": "tsc --noEmit --runExternalCode"
+		"types:check": "tsc --noEmit --runExternalCode && bun run --cwd ../.. --bun vue-tsc --noEmit --project packages/cms/src/nuxt/admin"
 	},
 	"dependencies": {
 		"@internationalized/date": "^3.12.4",
@@ -216,11 +220,15 @@
 	"devDependencies": {
 		"@astrojs/react": "^7.1.10",
 		"@astrojs/ts-content-mapper": "^0.2.1",
+		"@lucide/vue": "^1.96.0",
 		"@tailwindcss/cli": "^4.3.5",
 		"@tailwindcss/typography": "^0.5.20",
 		"@tiptap/react": "^3.35.2",
+		"@tiptap/vue-3": "^3.35.2",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
+		"@ui-sdk/core": "^0.1.0-beta.26",
+		"@ui-sdk/vue": "^0.1.0-beta.26",
 		"astro": "^7.5.2",
 		"lucide-react": "^1.94.0",
 		"next": "^16.5.3",
@@ -234,11 +242,16 @@
 		"tailwindcss-react-aria-components": "^2.2.0",
 		"tw-animate-css": "^1.5.0",
 		"typescript": "^7.1.2",
-		"valibot": "^1.6.0"
+		"valibot": "^1.6.0",
+		"vue": "^3.5.48"
 	},
 	"peerDependencies": {
 		"@astrojs/react": "^7.1.10",
+		"@lucide/vue": "^1.96.0",
 		"@tiptap/react": "^3.35.2",
+		"@tiptap/vue-3": "^3.35.2",
+		"@ui-sdk/core": "^0.1.0-beta.26",
+		"@ui-sdk/vue": "^0.1.0-beta.26",
 		"astro": "^7.5.2",
 		"lucide-react": "^1.94.0",
 		"next": "^16.5.3",
@@ -248,13 +261,26 @@
 		"react-aria-components": "^1.23.0",
 		"react-dom": "^19.3.0",
 		"sharp": "^0.35.6",
-		"valibot": "^1.6.0"
+		"valibot": "^1.6.0",
+		"vue": "^3.5.48"
 	},
 	"peerDependenciesMeta": {
 		"@astrojs/react": {
 			"optional": true
 		},
+		"@lucide/vue": {
+			"optional": true
+		},
 		"@tiptap/react": {
+			"optional": true
+		},
+		"@tiptap/vue-3": {
+			"optional": true
+		},
+		"@ui-sdk/core": {
+			"optional": true
+		},
+		"@ui-sdk/vue": {
 			"optional": true
 		},
 		"astro": {
@@ -282,6 +308,9 @@
 			"optional": true
 		},
 		"sharp": {
+			"optional": true
+		},
+		"vue": {
 			"optional": true
 		}
 	}

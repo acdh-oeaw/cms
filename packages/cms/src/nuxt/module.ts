@@ -1,9 +1,34 @@
 import { fileURLToPath } from "node:url";
 
-import { addServerHandler, addServerPlugin, defineNuxtModule, resolvePath } from "nuxt/kit";
-import type { NuxtModule } from "nuxt/schema";
+import {
+	addRouteMiddleware,
+	addServerHandler,
+	addServerPlugin,
+	addVitePlugin,
+	defineNuxtModule,
+	extendPages,
+	resolvePath,
+} from "nuxt/kit";
+import type { Nuxt, NuxtModule } from "nuxt/schema";
 
+import type { Brand, NavigationLink } from "../admin/shared/options.ts";
 import { apiPaths } from "../api.ts";
+import { getClientDependencies } from "../client-dependencies.ts";
+
+export type { Brand, NavigationLink } from "../admin/shared/options.ts";
+
+export interface CmsAdminOptions {
+	/**
+	 * The module which exports the content schema as `config`, e.g. `~~/shared/cms/config.ts`. Imported by the admin ui in
+	 * the browser too, so it must not import server-only code.
+	 */
+	config: string;
+	brand?: Brand;
+	/** Further links for the navigation of the admin ui. */
+	navigation?: ReadonlyArray<NavigationLink>;
+	/** Stylesheets for the admin ui, e.g. to set `--palette-primary`. */
+	styles?: ReadonlyArray<string>;
+}
 
 export interface CmsModuleOptions {
 	/** The module which exports the result of `createCms()` as `cms`, e.g. `~~/server/cms/server.ts`. */
@@ -16,6 +41,8 @@ export interface CmsModuleOptions {
 	 * it with more than one, or on platforms which start instances on demand.
 	 */
 	pageCache?: boolean;
+	/** Adds the pages of the admin ui, except for those which the app has itself, in `app/pages/admin/`. */
+	admin?: CmsAdminOptions;
 }
 
 /** Only what is used here: nuxt gets these types from nitro, which does not resolve from this package. */
@@ -29,6 +56,92 @@ const packageName = "@acdh-oeaw/cms";
 
 function getRuntimePath(file: string): string {
 	return fileURLToPath(new URL(`runtime/${file}`, import.meta.url));
+}
+
+/** Adds the pages of the admin ui, and what they need: their data, styles, and the config of the app. */
+async function addAdminPages(options: CmsAdminOptions, nuxt: Nuxt): Promise<void> {
+	const { brand = { name: "CMS" }, navigation = [], styles = [] } = options;
+
+	if ((options.config as string | undefined) == null) {
+		throw new Error(`${packageName} requires the option \`cms.admin.config\` in the nuxt config.`);
+	}
+
+	const config = await resolvePath(options.config);
+	const stylesheets = await Promise.all(styles.map((file) => resolvePath(file)));
+
+	const modules = new Map([
+		["virtual:acdh-cms/config", `export { config } from ${JSON.stringify(config)};`],
+		[
+			"virtual:acdh-cms/styles",
+			[
+				...stylesheets.map(
+					(file, index) =>
+						`import styles${String(index)} from ${JSON.stringify(`${file}?inline`)};`,
+				),
+				`export const styles = [${stylesheets.map((_, index) => `styles${String(index)}`).join(", ")}];`,
+			].join("\n"),
+		],
+	]);
+
+	addVitePlugin({
+		name: `${packageName}/virtual-modules`,
+		resolveId(id) {
+			return modules.has(id) ? `\0${id}` : undefined;
+		},
+		load(id) {
+			return id.startsWith("\0") ? modules.get(id.slice(1)) : undefined;
+		},
+	});
+
+	const nitro = nuxt.options.nitro as NitroOptions;
+
+	nitro.virtual = {
+		...nitro.virtual,
+		"virtual:acdh-cms/options": `export const brand = ${JSON.stringify(brand)};\nexport const navigation = ${JSON.stringify(navigation)};`,
+	};
+
+	/** The package imports virtual modules, which only vite can resolve - so it must neither be prebundled nor external. */
+	nuxt.options.build.transpile.push(packageName);
+
+	if (nuxt.options.dev) {
+		const { optimizeDeps } = nuxt.options.vite;
+
+		nuxt.options.vite.optimizeDeps = {
+			...optimizeDeps,
+			exclude: [...(optimizeDeps?.exclude ?? []), packageName],
+			include: [
+				...(optimizeDeps?.include ?? []),
+				...(await getClientDependencies(["editor", "nuxt/admin"])),
+			],
+		};
+	}
+
+	const middleware = "acdh-cms-admin";
+
+	addRouteMiddleware({ name: middleware, path: getRuntimePath("admin-middleware.js") });
+
+	extendPages((pages) => {
+		pages.push({
+			name: "acdh-cms-admin",
+			path: "/admin/:path(.*)*",
+			file: fileURLToPath(new URL("admin/admin-page.js", import.meta.url)),
+			meta: {
+				layout: false,
+				middleware: [middleware],
+				/** The urls have no prefix for the language of the site, with `@nuxtjs/i18n`. */
+				i18n: false,
+			},
+		});
+	});
+
+	addServerHandler({
+		route: "/api/cms/admin-page",
+		method: "get",
+		handler: getRuntimePath("admin-page.js"),
+		lazy: true,
+	});
+
+	addServerPlugin(getRuntimePath("admin-styles.js"));
 }
 
 /** Adds the api at `/api/cms`, and uploaded files at `/media`, and guards `/admin`, and previews. */
@@ -85,6 +198,10 @@ const cmsModule: NuxtModule<CmsModuleOptions> = defineNuxtModule<CmsModuleOption
 		}
 
 		addServerHandler({ middleware: true, handler: getRuntimePath("middleware.js") });
+
+		if (options.admin != null) {
+			await addAdminPages(options.admin, nuxt);
+		}
 
 		/** Not in development, where content can be edited on disk. */
 		if (options.pageCache === true && !nuxt.options.dev) {

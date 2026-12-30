@@ -1,14 +1,17 @@
 # Nuxt
 
-Needs Nuxt 4 with Nitro 3, which Nuxt uses when `nitro` is a dependency of the app. The module adds the API, previews, and
-a cache for pages. It does not add the pages of the admin UI: copy them from
-[the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt), see [admin UI](#admin-ui).
+Needs Nuxt 4 with Nitro 3, which Nuxt uses when `nitro` is a dependency of the app. The module adds the API, previews, a
+cache for pages, and the [admin UI](#admin-ui). See also
+[the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt).
 
 ## Setup
 
 ```sh
-bun add @acdh-oeaw/cms nitro nuxt sharp valibot
+bun add @acdh-oeaw/cms nitro nuxt sharp valibot vue
+bun add @lucide/vue @tiptap/vue-3 @ui-sdk/core @ui-sdk/vue
 ```
+
+The packages in the second line are only needed for the admin UI, i.e. not with [one of your own](custom-ui.md).
 
 `sharp` is only needed to resize images in the site itself, i.e. not with imgproxy. Describe the [content](content.md) in
 `shared/cms/config.ts`, and add these files:
@@ -18,7 +21,10 @@ bun add @acdh-oeaw/cms nitro nuxt sharp valibot
 export default defineNuxtConfig({
 	future: { compatibilityVersion: 5 },
 	modules: ["@acdh-oeaw/cms/nuxt"],
-	cms: { server: "~~/server/cms/server.ts" },
+	cms: {
+		server: "~~/server/cms/server.ts",
+		admin: { config: "~~/shared/cms/config.ts", brand: { name: "Example" } },
+	},
 });
 ```
 
@@ -105,12 +111,28 @@ export async function useContent<T>(path: string) {
 
 ## Admin UI
 
-The example app has an admin UI in Vue, with [UI SDK](https://ui-sdk.dev), which does not need React. Copy `app/admin/`,
-`app/components/rich-text.ts`, `app/pages/admin/`, `app/styles/admin.css`, `app/styles/admin-ui-sdk.css`, `server/admin/`,
-and `server/api/admin/`, and add what they use:
+The pages of the admin UI, at `/admin`, are made with Vue, and [UI SDK](https://ui-sdk.dev). They are only added with the
+option `admin`:
 
-```sh
-bun add @lucide/vue @tiptap/core @tiptap/pm @tiptap/vue-3 @ui-sdk/core @ui-sdk/vue
+| Option       | Description                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `config`     | the module which exports the `config`. The browser imports it too, so it must not import server-only code |
+| `brand`      | the `name`, and the urls of a `logo`, and an `icon`                                                       |
+| `navigation` | further links for the navigation, with `href`, `label`, and `icon`                                        |
+| `styles`     | stylesheets for the admin UI, e.g. to set `--palette-primary`                                             |
+
+- The global styles of the site do not apply to these pages, and neither do its layouts. But what `app.vue` renders around
+  `<NuxtPage>` is also shown there, so the header of the site belongs in a layout.
+- The URLs have no prefix for the language with `@nuxtjs/i18n`.
+- Pages of the app in `app/pages/admin/` take precedence. They use the layout, and the styles, of the site.
+
+To build another admin UI, leave out the option, and see [an admin UI of your own](custom-ui.md).
+
+## Rich text
+
+`@acdh-oeaw/cms/nuxt/rich-text` exports a component which renders rich text. Pass components for custom blocks, which
+receive the values of the block as props:
+
+```vue
+<RichText :value="value" :blocks="{ callout: ContentCallout }" />
 ```
-
-To build another admin UI, see [an admin UI of your own](custom-ui.md).
