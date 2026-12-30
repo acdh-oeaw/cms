@@ -1,3 +1,5 @@
+import { defineEventHandler } from "nuxt/server";
+
 import { getContent } from "../../../cms/content.ts";
 
 export default defineEventHandler(async (event) => {

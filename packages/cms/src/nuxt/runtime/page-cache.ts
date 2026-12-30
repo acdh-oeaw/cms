@@ -1,4 +1,5 @@
-import { type H3Event, getRequestURL, getResponseHeader } from "h3";
+import type { RequestEvent } from "nuxt/schema";
+import { getRequestURL } from "nuxt/server";
 
 /** For the types of the event's context. */
 import type {} from "../cache.ts";
@@ -29,16 +30,16 @@ const maxPages = 1000;
 const pages = new Map<string, CachedPage>();
 /** Pages which are rendered while content changes may show the previous version, and are not kept. */
 let changes = 0;
-const changesAtStart = new WeakMap<H3Event, number>();
+const changesAtStart = new WeakMap<RequestEvent, number>();
 
 /** Without a query, which previews have, and pages may depend on, e.g. a search. */
-function getKey(event: H3Event): string | undefined {
+function getKey(event: RequestEvent): string | undefined {
 	const { pathname, search } = getRequestURL(event);
 
-	return event.method === "GET" && search === "" ? pathname : undefined;
+	return event.req.method === "GET" && search === "" ? pathname : undefined;
 }
 
-export function getCachedPage(event: H3Event): PageResponse | undefined {
+export function getCachedPage(event: RequestEvent): PageResponse | undefined {
 	changesAtStart.set(event, changes);
 
 	const key = getKey(event);
@@ -47,7 +48,7 @@ export function getCachedPage(event: H3Event): PageResponse | undefined {
 	return page != null && page.expires > Date.now() ? page.response : undefined;
 }
 
-export function cachePage(event: H3Event, response: PageResponse): void {
+export function cachePage(event: RequestEvent, response: PageResponse): void {
 	const key = getKey(event);
 	const { cacheTags, isUncacheable = false } = event.context;
 
@@ -55,7 +56,7 @@ export function cachePage(event: H3Event, response: PageResponse): void {
 		key == null ||
 		isUncacheable ||
 		/** Set by the middleware. */
-		String(getResponseHeader(event, "cache-control")).includes("no-store") ||
+		event.res.headers.get("cache-control")?.includes("no-store") === true ||
 		/** Pages which show no content, e.g. of the admin ui. */
 		cacheTags == null ||
 		(response.statusCode ?? 200) !== 200 ||

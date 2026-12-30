@@ -1,3 +1,5 @@
+import { createError, defineEventHandler } from "nuxt/server";
+
 import { getContent } from "../../cms/content.ts";
 import { numberFootnotes } from "../../content/number-footnotes.ts";
 
@@ -6,7 +8,7 @@ export default defineEventHandler(async (event) => {
 	const home = await content.singleton("home");
 
 	if (home == null) {
-		throw createError({ statusCode: 404 });
+		throw createError({ status: 404 });
 	}
 
 	const { title, lead } = home;

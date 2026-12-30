@@ -1,20 +1,22 @@
 # Nuxt
 
-Needs Nuxt 4. The module adds the API, previews, and a cache for pages. It does not add the pages of the admin UI: copy
-them from [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt), see [admin UI](#admin-ui).
+Needs Nuxt 4 with Nitro 3, which Nuxt uses when `nitro` is a dependency of the app. The module adds the API, previews, and
+a cache for pages. It does not add the pages of the admin UI: copy them from
+[the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt), see [admin UI](#admin-ui).
 
 ## Setup
 
 ```sh
-bun add @acdh-oeaw/cms nuxt react react-dom sharp valibot
+bun add @acdh-oeaw/cms nitro nuxt sharp valibot
 ```
 
-`sharp` is only needed to resize images in the site itself, i.e. not with imgproxy. `react` is only needed for the admin UI.
-Describe the [content](content.md) in `shared/cms/config.ts`, and add these files:
+`sharp` is only needed to resize images in the site itself, i.e. not with imgproxy. Describe the [content](content.md) in
+`shared/cms/config.ts`, and add these files:
 
 ```ts
 // nuxt.config.ts
 export default defineNuxtConfig({
+	future: { compatibilityVersion: 5 },
 	modules: ["@acdh-oeaw/cms/nuxt"],
 	cms: { server: "~~/server/cms/server.ts" },
 });
@@ -47,6 +49,8 @@ Pages get their content from API routes of the site, which read it with `getCont
 
 ```ts
 // server/api/content/news/index.get.ts
+import { defineEventHandler } from "nuxt/server";
+
 import { getContent } from "../../../cms/content.ts";
 
 export default defineEventHandler(async (event) => {

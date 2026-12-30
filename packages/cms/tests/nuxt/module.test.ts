@@ -1,5 +1,5 @@
-import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { afterAll, beforeEach, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 
 import { loadNuxt } from "nuxt/kit";
@@ -9,6 +9,15 @@ import cmsModule, { type CmsModuleOptions } from "../../src/nuxt/module.ts";
 /** Within the package, since nuxt is resolved from there. */
 const root = mkdtempSync(path.join(import.meta.dirname, "app-"));
 
+/** Which nuxt picks the version of nitro by. */
+function setDependencies(dependencies: Record<string, string>): void {
+	writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies }));
+}
+
+beforeEach(() => {
+	setDependencies({ nitro: "3" });
+});
+
 afterAll(() => {
 	rmSync(root, { force: true, recursive: true });
 });
@@ -17,7 +26,7 @@ afterAll(() => {
 interface NitroOptions {
 	virtual: Record<string, string>;
 	replace: Record<string, string>;
-	externals: { inline: Array<unknown> };
+	noExternals: Array<unknown>;
 	plugins?: Array<string>;
 }
 
@@ -49,7 +58,7 @@ test("allows the sign-in for local development in the development server only", 
 
 	expect(nitro.replace.__ACDH_CMS_DEV__).toBe("true");
 	/** It would not be replaced otherwise. */
-	expect(nitro.externals.inline).toContain("@acdh-oeaw/cms");
+	expect(nitro.noExternals).toContain("@acdh-oeaw/cms");
 });
 
 test("adds the routes of the cms, and its server module", async () => {
@@ -67,4 +76,10 @@ test("only caches pages if enabled, and not in development", async () => {
 	expect((await load({ server })).plugins).toHaveLength(0);
 	expect((await load({ server, pageCache: true })).plugins).toHaveLength(1);
 	expect((await load({ server, pageCache: true }, true)).plugins).toHaveLength(0);
+});
+
+test("needs nitro 3", async () => {
+	setDependencies({});
+
+	await expect(load({ server: "~~/cms.ts" })).rejects.toThrow("requires nitro 3");
 });

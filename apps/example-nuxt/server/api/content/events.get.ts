@@ -1,8 +1,10 @@
+import { defineEventHandler } from "nuxt/server";
+
 import { getContent } from "../../cms/content.ts";
 
 export default defineEventHandler(async (event) => {
 	/** The list changes at midnight (utc), without any change to the content. */
-	setResponseHeader(event, "cache-control", "no-store");
+	event.res.headers.set("cache-control", "no-store");
 
 	const reader = (await getContent(event)).withLocale("en");
 	const events = await reader.list("events");

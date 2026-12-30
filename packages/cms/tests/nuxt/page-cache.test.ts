@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { type H3Event, createApp, defineEventHandler, setResponseHeader, toWebHandler } from "h3";
+import { H3 } from "nitro/h3";
+import type { RequestEvent } from "nuxt/schema";
 
 import { collectCacheTags } from "../../src/nuxt/cache.ts";
 import { cachePage, getCachedPage, invalidateTags } from "../../src/nuxt/runtime/page-cache.ts";
@@ -11,28 +12,24 @@ async function visit(
 	options: {
 		headers?: HeadersInit;
 		statusCode?: number;
-		render?: (event: H3Event) => Promise<void> | void;
+		render?: (event: RequestEvent) => Promise<void> | void;
 	} = {},
 ): Promise<boolean> {
 	const { headers = { "cache-tag": "cms, cms:entry:news:a" }, statusCode, render } = options;
 
-	const handle = toWebHandler(
-		createApp().use(
-			defineEventHandler(async (event) => {
-				if (getCachedPage(event) != null) {
-					return "cached";
-				}
+	const app = new H3().get("/**", async (event) => {
+		if (getCachedPage(event) != null) {
+			return "cached";
+		}
 
-				collectCacheTags(event, new Headers(headers));
-				await render?.(event);
-				cachePage(event, { body: "", statusCode });
+		collectCacheTags(event, new Headers(headers));
+		await render?.(event);
+		cachePage(event, { body: "", statusCode });
 
-				return "rendered";
-			}),
-		),
-	);
+		return "rendered";
+	});
 
-	return (await (await handle(new Request(`http://localhost${path}`))).text()) === "cached";
+	return (await (await app.fetch(new Request(`http://localhost${path}`))).text()) === "cached";
 }
 
 test("keeps pages until what they show changes", async () => {
@@ -53,7 +50,7 @@ test("does not keep drafts, private pages, errors, and pages with a query", asyn
 			"/private",
 			{
 				render(event) {
-					setResponseHeader(event, "cache-control", "private, no-store");
+					event.res.headers.set("cache-control", "private, no-store");
 				},
 			},
 		],
