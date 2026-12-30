@@ -1,7 +1,7 @@
 # Admin pages of your own
 
 Apps can add pages below `/admin`, e.g. for statistics. Add them to the `navigation` option, and use the layout of the
-admin UI, see [Astro](astro.md#customising-the-admin-ui), and [Next.js](next.md#customising-the-admin-ui).
+admin UI, see [Astro](astro.md#customising-the-admin-ui), and [Next.js](next.md#customising-the-admin-ui). The components below need React, for Nuxt see [admin UI](nuxt.md#admin-ui).
 
 To make them look like the rest of the admin UI, use its components, and its design tokens for everything else.
 

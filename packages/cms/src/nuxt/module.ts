@@ -14,6 +14,7 @@ import type { Nuxt, NuxtModule } from "nuxt/schema";
 import type { Brand, NavigationLink } from "../admin/shared/options.ts";
 import { apiPaths } from "../api.ts";
 import { getClientDependencies } from "../client-dependencies.ts";
+import { getSiteStyles } from "./site-styles.ts";
 
 export type { Brand, NavigationLink } from "../admin/shared/options.ts";
 
@@ -93,10 +94,19 @@ async function addAdminPages(options: CmsAdminOptions, nuxt: Nuxt): Promise<void
 		},
 	});
 
+	let siteStyles: Array<string> = [];
+
+	nuxt.hook("build:manifest", (manifest) => {
+		siteStyles = getSiteStyles(manifest);
+	});
+
 	const nitro = nuxt.options.nitro as NitroOptions;
 
 	nitro.virtual = {
 		...nitro.virtual,
+		/** Only known once the site is built, which is before the server. */
+		"virtual:acdh-cms/site-styles": () =>
+			`export const siteStyles = ${JSON.stringify(nuxt.options.dev ? undefined : siteStyles)};`,
 		"virtual:acdh-cms/options": `export const brand = ${JSON.stringify(brand)};\nexport const navigation = ${JSON.stringify(navigation)};`,
 	};
 
@@ -120,26 +130,33 @@ async function addAdminPages(options: CmsAdminOptions, nuxt: Nuxt): Promise<void
 
 	addRouteMiddleware({ name: middleware, path: getRuntimePath("admin-middleware.js") });
 
+	/** The urls have no prefix for the language of the site, with `@nuxtjs/i18n`. */
+	const meta = { layout: false, i18n: false } as const;
+
 	extendPages((pages) => {
+		/** Pages of the app itself can use `AdminLayout`, and take precedence. */
+		for (const page of pages) {
+			if (page.path === "/admin" || page.path.startsWith("/admin/")) {
+				page.meta = { ...meta, ...page.meta, middleware: [middleware] };
+			}
+		}
+
 		pages.push({
 			name: "acdh-cms-admin",
 			path: "/admin/:path(.*)*",
 			file: fileURLToPath(new URL("admin/admin-page.js", import.meta.url)),
-			meta: {
-				layout: false,
-				middleware: [middleware],
-				/** The urls have no prefix for the language of the site, with `@nuxtjs/i18n`. */
-				i18n: false,
-			},
+			meta: { ...meta, middleware: [middleware] },
 		});
 	});
 
-	addServerHandler({
-		route: "/api/cms/admin-page",
-		method: "get",
-		handler: getRuntimePath("admin-page.js"),
-		lazy: true,
-	});
+	for (const name of ["admin-navigation", "admin-page"]) {
+		addServerHandler({
+			route: `/api/cms/${name}`,
+			method: "get",
+			handler: getRuntimePath(`${name}.js`),
+			lazy: true,
+		});
+	}
 
 	addServerPlugin(getRuntimePath("admin-styles.js"));
 }

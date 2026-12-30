@@ -124,7 +124,22 @@ option `admin`:
 - The global styles of the site do not apply to these pages, and neither do its layouts. But what `app.vue` renders around
   `<NuxtPage>` is also shown there, so the header of the site belongs in a layout.
 - The URLs have no prefix for the language with `@nuxtjs/i18n`.
-- Pages of the app in `app/pages/admin/` take precedence. They use the layout, and the styles, of the site.
+- Pages of the app in `app/pages/admin/` take precedence, and are only shown to signed-in users. Add them to `navigation`,
+  and wrap them in the layout of the admin UI:
+
+```vue
+<!-- app/pages/admin/authors.vue -->
+<script setup lang="ts">
+import { AdminLayout } from "@acdh-oeaw/cms/nuxt/admin-layout";
+</script>
+
+<template>
+	<AdminLayout title="Authors"><h1>Authors</h1></AdminLayout>
+</template>
+```
+
+Style these pages with scoped styles, and the design tokens of the admin UI, e.g. `var(--border)`. Their API routes have to
+check the session themselves, see [reading content](#reading-content).
 
 To build another admin UI, leave out the option, and see [an admin UI of your own](custom-ui.md).
 

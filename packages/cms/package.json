@@ -128,6 +128,10 @@
 			"types": "./dist/nuxt/module.d.ts",
 			"default": "./dist/nuxt/module.js"
 		},
+		"./nuxt/admin-layout": {
+			"types": "./dist/nuxt/admin-layout.d.ts",
+			"default": "./dist/nuxt/admin-layout.js"
+		},
 		"./nuxt/cache": {
 			"types": "./dist/nuxt/cache.d.ts",
 			"default": "./dist/nuxt/cache.js"
