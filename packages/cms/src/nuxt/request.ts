@@ -1,13 +1,5 @@
-import {
-	type H3Event,
-	appendResponseHeader,
-	createError,
-	deleteCookie,
-	getCookie,
-	getQuery,
-	setCookie,
-	setResponseHeaders,
-} from "h3";
+import type { RequestEvent } from "nuxt/schema";
+import { createError, deleteCookie, getCookie, getQuery, setCookie } from "nuxt/server";
 
 import type { Session } from "../auth/sessions.ts";
 import type { Cms } from "../cms.ts";
@@ -15,7 +7,7 @@ import type { Reader } from "../reader.ts";
 import type { CookieStore } from "../request.ts";
 import type { Config } from "../schema/config.ts";
 
-export function createCookieStore(event: H3Event): CookieStore {
+export function createCookieStore(event: RequestEvent): CookieStore {
 	return {
 		get: (name) => getCookie(event, name),
 		set(name, value, options) {
@@ -30,18 +22,19 @@ export function createCookieStore(event: H3Event): CookieStore {
 /** The signed-in user, e.g. for api routes of the app itself. */
 export function getSession(
 	cms: Pick<Cms, "getAuth">,
-	event: H3Event,
+	event: RequestEvent,
 ): Promise<Session | undefined> {
 	return cms.getAuth().getSession(createCookieStore(event));
 }
 
-export function isPreview(event: H3Event): boolean {
+export function isPreview(event: RequestEvent): boolean {
 	return getQuery(event).preview !== undefined;
 }
 
 /** For responses which depend on the session, or contain drafts. */
-export function setPrivate(event: H3Event): void {
-	setResponseHeaders(event, { "cache-control": "private, no-store", "x-robots-tag": "noindex" });
+export function setPrivate(event: RequestEvent): void {
+	event.res.headers.set("cache-control", "private, no-store");
+	event.res.headers.set("x-robots-tag", "noindex");
 }
 
 /**
@@ -52,12 +45,12 @@ export function setPrivate(event: H3Event): void {
  */
 export function createGetContent<TConfig extends Config>(
 	cms: Pick<Cms<TConfig>, "createPreviewReader" | "createReader" | "drafts" | "getAuth">,
-): (event: H3Event) => Promise<Reader<TConfig>> {
+): (event: RequestEvent) => Promise<Reader<TConfig>> {
 	return async function getContent(event) {
 		if (!isPreview(event)) {
 			return cms.createReader({
 				onRead(tags) {
-					appendResponseHeader(event, "cache-tag", tags.join(","));
+					event.res.headers.append("cache-tag", tags.join(","));
 				},
 			});
 		}
@@ -65,7 +58,7 @@ export function createGetContent<TConfig extends Config>(
 		setPrivate(event);
 
 		if ((await getSession(cms, event)) == null) {
-			throw createError({ statusCode: 401 });
+			throw createError({ status: 401 });
 		}
 
 		return cms.createPreviewReader(await cms.drafts.list());

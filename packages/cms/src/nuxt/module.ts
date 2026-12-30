@@ -22,7 +22,7 @@ export interface CmsModuleOptions {
 interface NitroOptions {
 	virtual?: Record<string, string | (() => string | Promise<string>)>;
 	replace?: Record<string, unknown>;
-	externals?: { inline?: Array<unknown> };
+	noExternals?: Array<RegExp | string> | true;
 }
 
 const packageName = "@acdh-oeaw/cms";
@@ -33,11 +33,17 @@ function getRuntimePath(file: string): string {
 
 /** Adds the api at `/api/cms`, and uploaded files at `/media`, and guards `/admin`, and previews. */
 const cmsModule: NuxtModule<CmsModuleOptions> = defineNuxtModule<CmsModuleOptions>({
-	meta: { name: packageName, configKey: "cms", compatibility: { nuxt: "^4.0.0" } },
+	meta: { name: packageName, configKey: "cms", compatibility: { nuxt: "^4.7.0" } },
 	async setup(options, nuxt) {
 		/** Not typed as optional, but nothing checks the types of the config before it runs. */
 		if ((options.server as string | undefined) == null) {
 			throw new Error(`${packageName} requires the option \`cms.server\` in the nuxt config.`);
+		}
+
+		if ((nuxt.options as { _nitroMajor?: number })._nitroMajor === 2) {
+			throw new Error(
+				`${packageName} requires nitro 3. Add \`nitro\` to the dependencies of the app.`,
+			);
 		}
 
 		const server = await resolvePath(options.server);
@@ -56,10 +62,10 @@ const cmsModule: NuxtModule<CmsModuleOptions> = defineNuxtModule<CmsModuleOption
 			...nitro.replace,
 			__ACDH_CMS_DEV__: JSON.stringify(nuxt.options.dev),
 		};
-		nitro.externals = {
-			...nitro.externals,
-			inline: [...(nitro.externals?.inline ?? []), packageName],
-		};
+
+		if (nitro.noExternals !== true) {
+			nitro.noExternals = [...(nitro.noExternals ?? []), packageName];
+		}
 
 		/**
 		 * The messages for validations are registered with valibot, and would be missing if the config of the app used another

@@ -1,3 +1,5 @@
+import { createError, defineEventHandler, getRouterParam } from "nuxt/server";
+
 import { getContent } from "../../../cms/content.ts";
 import { numberFootnotes } from "../../../content/number-footnotes.ts";
 
@@ -6,7 +8,7 @@ export default defineEventHandler(async (event) => {
 	const page = await content.entry("pages", getRouterParam(event, "id", { decode: true })!);
 
 	if (page == null) {
-		throw createError({ statusCode: 404 });
+		throw createError({ status: 404 });
 	}
 
 	const { content: sections, footnotes } = numberFootnotes(

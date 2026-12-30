@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { createApp, defineEventHandler, toWebHandler } from "h3";
+import { H3 } from "nitro/h3";
 
 import type { Cms } from "../../src/cms.ts";
 import { guard } from "../../src/nuxt/guard.ts";
@@ -32,19 +32,15 @@ const cms = {
 
 const getContent = createGetContent(cms);
 
-const handlePage = toWebHandler(
-	createApp()
-		.use(defineEventHandler((event) => guard(cms, event)))
-		.use(defineEventHandler(() => "page")),
-);
-const handleApi = toWebHandler(createApp().use(defineEventHandler((event) => getContent(event))));
+const pages = new H3().use((event) => guard(cms, event)).get("/**", () => "page");
+const api = new H3().get("/**", (event) => getContent(event));
 
 function request(path: string, cookie = ""): Request {
 	return new Request(`http://localhost:3000${path}`, { headers: { cookie } });
 }
 
 async function getPage(path: string, cookie?: string) {
-	const { status, headers } = await handlePage(request(path, cookie));
+	const { status, headers } = await pages.fetch(request(path, cookie));
 
 	return {
 		status,
@@ -87,9 +83,9 @@ test("shows the admin ui, and previews, to signed-in users", async () => {
 });
 
 test("reads drafts in previews, for signed-in users only", async () => {
-	expect((await handleApi(request("/api/content/news?preview"))).status).toBe(401);
+	expect((await api.fetch(request("/api/content/news?preview"))).status).toBe(401);
 
-	const response = await handleApi(request("/api/content/news?preview", "cms_session=valid"));
+	const response = await api.fetch(request("/api/content/news?preview", "cms_session=valid"));
 
 	expect(await response.text()).toBe("drafts");
 	expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -97,7 +93,7 @@ test("reads drafts in previews, for signed-in users only", async () => {
 });
 
 test("tags responses with what was read", async () => {
-	const response = await handleApi(request("/api/content/news", "cms_session=valid"));
+	const response = await api.fetch(request("/api/content/news", "cms_session=valid"));
 
 	expect(await response.text()).toBe("published");
 	expect(response.headers.get("cache-tag")?.split(/, */)).toEqual([

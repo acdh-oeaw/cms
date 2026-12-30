@@ -1,3 +1,5 @@
+import { defineEventHandler, getQuery } from "nuxt/server";
+
 import { cms } from "../../cms/server.ts";
 
 /** Only finds published content, also in a preview. */

@@ -1,9 +1,9 @@
-import type { H3Event } from "h3";
+import type { RequestEvent } from "nuxt/schema";
 
 import { type PageResponse, cachePage, getCachedPage } from "./page-cache.ts";
 
 interface RenderContext {
-	event: H3Event;
+	event: RequestEvent;
 	response?: PageResponse;
 }
 
@@ -13,13 +13,13 @@ interface NitroApp {
 		hook: ((name: "render:before", callback: (context: RenderContext) => void) => unknown) &
 			((
 				name: "render:response",
-				callback: (response: PageResponse, context: { event: H3Event }) => void,
+				callback: (response: PageResponse, context: { event: RequestEvent }) => void,
 			) => unknown);
 	};
 }
 
 export default function pageCachePlugin(nitro: NitroApp): void {
-	const cached = new WeakSet<H3Event>();
+	const cached = new WeakSet<RequestEvent>();
 
 	nitro.hooks.hook("render:before", (context) => {
 		const response = getCachedPage(context.event);

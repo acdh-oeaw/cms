@@ -224,8 +224,8 @@
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"astro": "^7.5.2",
-		"h3": "^1.15.11",
 		"next": "^16.5.3",
+		"nitro": "3.0.26122300",
 		"nuxt": "^4.7.1",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
@@ -239,8 +239,8 @@
 	"peerDependencies": {
 		"@astrojs/react": "^7.1.10",
 		"astro": "^7.5.2",
-		"h3": "^1.15.11",
 		"next": "^16.5.3",
+		"nitro": "^3.0.26122300",
 		"nuxt": "^4.7.1",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
@@ -254,10 +254,10 @@
 		"astro": {
 			"optional": true
 		},
-		"h3": {
+		"next": {
 			"optional": true
 		},
-		"next": {
+		"nitro": {
 			"optional": true
 		},
 		"nuxt": {

@@ -1,4 +1,4 @@
-import { type EventHandler, defineEventHandler, getRequestURL, toWebRequest } from "h3";
+import { type EventHandler, defineEventHandler, getRequestURL } from "nuxt/server";
 import { cms } from "virtual:acdh-cms/server";
 
 import { createApiHandler } from "../../api.ts";
@@ -10,7 +10,7 @@ const handle = createApiHandler(cms);
 /** Handles all requests to the cms, see `apiPaths`. */
 const routeHandler: EventHandler = defineEventHandler((event) => {
 	return handle({
-		request: toWebRequest(event),
+		request: event.req,
 		url: getRequestURL(event),
 		cookies: createCookieStore(event),
 		/** Does nothing if the page cache is disabled. */

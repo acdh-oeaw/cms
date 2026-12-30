@@ -1,3 +1,5 @@
+import { defineEventHandler, getRouterParam } from "nuxt/server";
+
 import { getContent } from "../../../cms/content.ts";
 import { cms } from "../../../cms/server.ts";
 
