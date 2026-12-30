@@ -75,8 +75,11 @@ In production, use a single GitHub App, both to access the repository, and to si
 
 1. Create a GitHub App, with the repository permission "Contents: Read and write".
 2. Set its callback URL to `<baseUrl>/api/cms/auth/callback`.
-3. Install it on the content repository only.
-4. Pass its app ID, installation ID, and private key to `createAppTokenProvider()`, and its client ID, and client secret, to
+3. GitHub enables the webhook of a new app by default, and asks for a URL. To announce pushes, set it to
+   `<baseUrl>/api/webhooks/github`, with a secret, subscribe to the "Push" event, and pass the same secret to
+   `createGitHubWebhook()`, added as `github` to the `webhooks` of `createCms()`. Otherwise, disable the webhook.
+4. Install it on the content repository only.
+5. Pass its app ID, installation ID, and private key to `createAppTokenProvider()`, and its client ID, and client secret, to
    `createGitHubAuthProvider()`:
 
    ```ts
@@ -92,7 +95,7 @@ In production, use a single GitHub App, both to access the repository, and to si
    });
    ```
 
-5. If the published branch is protected, allow the app to bypass the rules which prevent direct pushes. Otherwise, publishing
+6. If the published branch is protected, allow the app to bypass the rules which prevent direct pushes. Otherwise, publishing
    fails.
 
 Users do not need to install the app. Signing in only establishes who they are, and the authorizer decides what they may do.
