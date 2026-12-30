@@ -110,6 +110,11 @@ export async function completeUpload(
 	});
 }
 
+/** Files in s3 have no known size, and bun does not allow headers for responses with these, unless they are streamed. */
+function getResponseBody(blob: Blob): Blob | ReadableStream<Uint8Array> {
+	return Number.isFinite(blob.size) ? blob : blob.stream();
+}
+
 /**
  * Serves uploaded files - and resized and converted variants of raster images, requested with query parameters, see
  * `createTransformLoader()`. Ids are never reused, and files never replaced, so responses can be cached forever - by
@@ -195,7 +200,7 @@ export async function serveFile(
 		return new Response(null, { status: 404 });
 	}
 
-	return new Response(blob, {
+	return new Response(getResponseBody(blob), {
 		headers: {
 			...headers,
 			"content-type": data.contentType,
