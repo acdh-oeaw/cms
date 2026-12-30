@@ -103,8 +103,8 @@ function createAuth(): AuthOptions {
 
 	return {
 		provider: createGitHubAuthProvider({
-			clientId: requireEnv("CMS_GITHUB_OAUTH_CLIENT_ID"),
-			clientSecret: requireEnv("CMS_GITHUB_OAUTH_CLIENT_SECRET"),
+			clientId: requireEnv("CMS_GITHUB_CLIENT_ID"),
+			clientSecret: requireEnv("CMS_GITHUB_CLIENT_SECRET"),
 			baseUrl: env("CMS_GITHUB_URL"),
 			apiUrl: env("CMS_GITHUB_API_URL"),
 		}),

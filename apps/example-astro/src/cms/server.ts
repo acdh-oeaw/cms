@@ -102,8 +102,8 @@ function createAuth(): AuthOptions {
 
 	return {
 		provider: createGitHubAuthProvider({
-			clientId: requireEnv("CMS_GITHUB_OAUTH_CLIENT_ID"),
-			clientSecret: requireEnv("CMS_GITHUB_OAUTH_CLIENT_SECRET"),
+			clientId: requireEnv("CMS_GITHUB_CLIENT_ID"),
+			clientSecret: requireEnv("CMS_GITHUB_CLIENT_SECRET"),
 		}),
 		authorizer:
 			editors != null || contributors != null || githubClient == null

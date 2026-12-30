@@ -40,6 +40,8 @@ export const cms = createCms({
 
 In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
 
+This reads and writes content with a personal access token. In production, use a [GitHub App](#setting-up-github) instead.
+
 | Layer           | Option     | Interface                    | Included                                                            |
 | --------------- | ---------- | ---------------------------- | ------------------------------------------------------------------- |
 | Content storage | `storage`  | `ContentStorage`             | `./storage/github`, `./storage/filesystem` (for development)        |
@@ -66,6 +68,37 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
   `createAllowlistAuthorizer()`: a login can be renamed, and then be taken by someone else.
 - **Webhooks** announce changes which were not made in the admin UI. With GitHub storage, add `createGitHubWebhook()` for
   push events. Otherwise, pages stay outdated after a push, until their cache expires.
+
+## Setting up GitHub
+
+In production, use a single GitHub App, both to access the repository, and to sign in. A separate OAuth app is not needed.
+
+1. Create a GitHub App, with the repository permission "Contents: Read and write".
+2. Set its callback URL to `<baseUrl>/api/cms/auth/callback`.
+3. Install it on the content repository only.
+4. Pass its app ID, installation ID, and private key to `createAppTokenProvider()`, and its client ID, and client secret, to
+   `createGitHubAuthProvider()`:
+
+   ```ts
+   import { createAppTokenProvider, createGitHubClient } from "@acdh-oeaw/cms/storage/github";
+
+   const client = createGitHubClient({
+   	repository: "owner/repo",
+   	auth: createAppTokenProvider({
+   		appId: process.env.GITHUB_APP_ID!,
+   		installationId: process.env.GITHUB_APP_INSTALLATION_ID!,
+   		privateKey: process.env.GITHUB_APP_PRIVATE_KEY!,
+   	}),
+   });
+   ```
+
+5. If the published branch is protected, allow the app to bypass the rules which prevent direct pushes. Otherwise, publishing
+   fails.
+
+Users do not need to install the app. Signing in only establishes who they are, and the authorizer decides what they may do.
+Content is always read, and written, with the app's own token.
+
+For development, a fine-grained personal access token with `createStaticTokenProvider()` works as well.
 
 ## Search
 
