@@ -1,5 +1,67 @@
 # @acdh-oeaw/cms
 
+## 0.5.0
+
+### Minor Changes
+
+- [#79](https://github.com/acdh-oeaw/cms/pull/79) [`2984b38`](https://github.com/acdh-oeaw/cms/commit/2984b388d00d81eafdd9df3749816c3b3efc87f1) Thanks [@stefanprobst](https://github.com/stefanprobst)! - for admin uis of your own: add `@acdh-oeaw/cms/admin/entry-list`, with what the list of a collection shows, and its filter, and export functions for lists of items from `@acdh-oeaw/cms/editor`, e.g. to move, duplicate, and collapse them. the default admin ui uses them too
+
+- [#85](https://github.com/acdh-oeaw/cms/pull/85) [`59b50b7`](https://github.com/acdh-oeaw/cms/commit/59b50b7658623565b658d4dc0a5992fc37f4c82f) Thanks [@stefanprobst](https://github.com/stefanprobst)! - for admin uis of your own: `@acdh-oeaw/cms/editor` exports `getFieldValues()`, `getValueText()`, `diffRichText()`, and `removeLinks()` to show values, and what changed, `@acdh-oeaw/cms/schema` exports `isEqual()`, and `@acdh-oeaw/cms/admin/messages` the texts for changes, earlier versions, and comments
+
+- [#82](https://github.com/acdh-oeaw/cms/pull/82) [`d251515`](https://github.com/acdh-oeaw/cms/commit/d251515c709e62ee1237b4921734e8770c22629b) Thanks [@stefanprobst](https://github.com/stefanprobst)! - for admin uis of your own: `getEditorLanguages()` from `@acdh-oeaw/cms/editor` returns what to show in a menu to switch the language, `@acdh-oeaw/cms/admin/messages` exports the other texts of the editor, e.g. `getConfirmationMessage()`, `@acdh-oeaw/cms/admin/entry-list` exports `getEntryUrl()`, and `@acdh-oeaw/cms/schema` the types of all fields, and `hasTranslations()`
+
+- [#86](https://github.com/acdh-oeaw/cms/pull/86) [`f92d3a4`](https://github.com/acdh-oeaw/cms/commit/f92d3a49fdab2431c78787d10739b2db7221a01f) Thanks [@stefanprobst](https://github.com/stefanprobst)! - for admin uis of your own: `getReviewActions()` from `@acdh-oeaw/cms/editor` returns which actions for reviews to offer
+
+- [#76](https://github.com/acdh-oeaw/cms/pull/76) [`bb54abf`](https://github.com/acdh-oeaw/cms/commit/bb54abfed0568bb0154bce47db74dadb4b539588) Thanks [@stefanprobst](https://github.com/stefanprobst)! - add the command `acdh-cms check-content`, which checks all content files against the config, e.g. in ci after a change to the schema: for invalid entries, references to entries which do not exist, and values which are not in the schema. `checkContent()` does the same for any storage
+
+- [#66](https://github.com/acdh-oeaw/cms/pull/66) [`6087e2a`](https://github.com/acdh-oeaw/cms/commit/6087e2adafe77ff5ce0c2e9ff9255d894eb2fc4d) Thanks [@stefanprobst](https://github.com/stefanprobst)! - add the option `onEvent` to `createCms()`, which is called after a review was requested, approved, or sent back, a comment was added, or an entry was published, or deleted, e.g. to send notifications
+
+- [#63](https://github.com/acdh-oeaw/cms/pull/63) [`a189d86`](https://github.com/acdh-oeaw/cms/commit/a189d8640a85f9e3ba64a67fbedf33ca5e75e219) Thanks [@stefanprobst](https://github.com/stefanprobst)! - add comments on entries, their fields, and sections. they can be resolved, and stay when a draft is published. they are stored on the branch `cms/comments`, which must not be deleted, and are readable for everyone who can read the repository. for admin uis of your own, there are `useComments()`, and `createCommentsStore()`. a custom `commitMessage` is also called with the action `comment`
+
+- [#73](https://github.com/acdh-oeaw/cms/pull/73) [`27a4558`](https://github.com/acdh-oeaw/cms/commit/27a4558bb8b37d0e99ddca4efed1ced5bbf5fa09) Thanks [@stefanprobst](https://github.com/stefanprobst)! - search the list of entries by title, or id, and filter it, e.g. by unpublished changes, or missing translations. the filter is kept in the url. if you render `CollectionView` in an astro page of your own, add `client:load`
+
+- [#78](https://github.com/acdh-oeaw/cms/pull/78) [`bfe0e47`](https://github.com/acdh-oeaw/cms/commit/bfe0e47b57aabda10464be3be2790c752f000459) Thanks [@stefanprobst](https://github.com/stefanprobst)! - add a module for nuxt, `@acdh-oeaw/cms/nuxt`: it handles requests to the api, guards the admin ui, and previews, allows the sign-in for local development, and can keep rendered pages in memory until their content changes. the option `admin` adds the pages of the admin ui, which are made with vue, `@acdh-oeaw/cms/nuxt/admin-layout` has their layout for pages of the app itself, and `@acdh-oeaw/cms/nuxt/rich-text` renders rich text. nuxt has to use nitro 3
+
+- [#95](https://github.com/acdh-oeaw/cms/pull/95) [`5865163`](https://github.com/acdh-oeaw/cms/commit/5865163017dd3910a20d211003074018758ece78) Thanks [@stefanprobst](https://github.com/stefanprobst)! - use `@acdh-oeaw/typesense-lib` for the search with typesense, which is tested with typesense 30. searches are retried when the server is not available, and an existing index is kept. the index is built again once after updating. breaking: the api key also needs to list collections, `TypesenseError` is not exported anymore, handle the errors of `@acdh-oeaw/typesense-lib` instead, and a `fetch` of your own is also called with strings
+
+- [#92](https://github.com/acdh-oeaw/cms/pull/92) [`ab30877`](https://github.com/acdh-oeaw/cms/commit/ab30877480f0750007b54ad8fd6e80428ea0678f) Thanks [@stefanprobst](https://github.com/stefanprobst)! - breaking: the packages which only the admin ui in react needs are optional peer dependencies, so that other apps do not install them. sites with next.js or astro have to add them: `bun add @tiptap/react lucide-react react-aria-components`
+
+- [#80](https://github.com/acdh-oeaw/cms/pull/80) [`6b7240e`](https://github.com/acdh-oeaw/cms/commit/6b7240e21d841c2337f70213a4595f83a07bc80b) Thanks [@stefanprobst](https://github.com/stefanprobst)! - for admin uis of your own: export what the toolbar, and the form for links, of rich text fields do from `@acdh-oeaw/cms/editor`, e.g. `getRichTextToolbarState()`, `runRichTextAction()`, and `applyLink()`, for the editor of tiptap in any framework. the default admin ui uses them too. `@acdh-oeaw/cms/schema` exports the types `Block`, and `RichTextField`
+
+- [#62](https://github.com/acdh-oeaw/cms/pull/62) [`cbfc32d`](https://github.com/acdh-oeaw/cms/commit/cbfc32d5f20d8fbc0ec62892575c77ede4b39662) Thanks [@stefanprobst](https://github.com/stefanprobst)! - show what changed in an entry since it was published, by field, language, and section. for admin uis of your own, the editor has `getChanges()`, and `@acdh-oeaw/cms/editor` exports `getChanges()`, `diffText()`, and `diffItems()`
+
+- [#60](https://github.com/acdh-oeaw/cms/pull/60) [`2a0a86d`](https://github.com/acdh-oeaw/cms/commit/2a0a86d71f6b47ff431372a76355cd2a6c5d1b0f) Thanks [@stefanprobst](https://github.com/stefanprobst)! - editors can approve drafts, or request changes with a note, when a review was requested. an approval ends when the draft changes
+
+  breaking, for admin uis of your own: the editor, and its props, have a `review` with a `status`, instead of `isReviewRequested`, and `review` of the drafts returned by `loadDashboard()` is also set when changes were requested. `cms.drafts.getReview()` replaces `getReviewRequest()`, and the type `Review` replaces `ReviewRequest`. a `commitMessage` of your own is also called with the actions `approve`, and `request-changes`
+
+- [#59](https://github.com/acdh-oeaw/cms/pull/59) [`310a3bb`](https://github.com/acdh-oeaw/cms/commit/310a3bb62d7f0a35d38d5958abd1775de29288c9) Thanks [@stefanprobst](https://github.com/stefanprobst)! - publish a draft as it was saved, without sending its data, and include the `target` and `revision` of drafts in `loadDashboard()`, so that admin pages of the app can change drafts from a list, e.g. on a board
+
+- [#90](https://github.com/acdh-oeaw/cms/pull/90) [`cc71a57`](https://github.com/acdh-oeaw/cms/commit/cc71a57a6dcf5b6c69e7f904ef924db6b87deaf7) Thanks [@stefanprobst](https://github.com/stefanprobst)! - support astro sites without a server: with `static: true` in the options of the integration, builds need no adapter, have no admin ui, and include the files, and resized images, which pages use. the admin ui is still part of `astro dev`
+
+- [#81](https://github.com/acdh-oeaw/cms/pull/81) [`ca46ae3`](https://github.com/acdh-oeaw/cms/commit/ca46ae385f95b81634bb2fba5eda06c32b9dc3e6) Thanks [@stefanprobst](https://github.com/stefanprobst)! - for admin uis of your own: `getDashboard()` from `@acdh-oeaw/cms/admin/dashboard` returns what the dashboard shows, and `@acdh-oeaw/cms/admin/messages` exports `getEntryListDescription()`, `getInvalidEntryLabel()`, and `getInitials()`
+
+- [#83](https://github.com/acdh-oeaw/cms/pull/83) [`5507cc4`](https://github.com/acdh-oeaw/cms/commit/5507cc445d789b408b38637e5fef47b63ff02da9) Thanks [@stefanprobst](https://github.com/stefanprobst)! - for admin uis of your own: `@acdh-oeaw/cms/editor` exports `hasCollapsibleItems()`, and `createDefaultValue()`, and `@acdh-oeaw/cms/admin/messages` the labels, and messages for lists, and sections
+
+- [#69](https://github.com/acdh-oeaw/cms/pull/69) [`240804b`](https://github.com/acdh-oeaw/cms/commit/240804bc226635e641800495338d1dfd89a2b74a) Thanks [@stefanprobst](https://github.com/stefanprobst)! - support previews for sites whose public pages are prerendered, e.g. with astro: set `previewPath` in the config, and the admin ui links to pages below it, which the site renders on demand
+
+- [#84](https://github.com/acdh-oeaw/cms/pull/84) [`d09ada5`](https://github.com/acdh-oeaw/cms/commit/d09ada582a65debab2e81f33fb0aa5eefbb40a7b) Thanks [@stefanprobst](https://github.com/stefanprobst)! - for admin uis of your own: `@acdh-oeaw/cms/editor` exports `getIn()`, `getBlockAttributes()`, `getBlockIssues()`, `getBlockText()`, and `setBlockValue()` for custom blocks in rich text, `hasHeadings()` for links, and `filterImages()`, and `getContentTypeLabel()` for media, and `@acdh-oeaw/cms/admin/messages` the texts for images, and uploads
+
+- [#65](https://github.com/acdh-oeaw/cms/pull/65) [`b4582a7`](https://github.com/acdh-oeaw/cms/commit/b4582a7d4f1a26a5cc00a88f35d9cdfb6336ee67) Thanks [@stefanprobst](https://github.com/stefanprobst)! - list the published versions of an entry, compare them, and restore one in the editor. this needs a storage with a history, like github storage: storages of your own can implement the optional `listVersions()`. for admin uis of your own, there are `useEntryHistory()`, and `createEntryHistoryStore()`, and the editor has `hasHistory`, `getRestoreChanges()`, `getMissingReferences()`, and `restore()`. reference fields say so if the selected entry is missing. if you create the props of the editor yourself, set `hasHistory`
+
+- [#87](https://github.com/acdh-oeaw/cms/pull/87) [`0a6f275`](https://github.com/acdh-oeaw/cms/commit/0a6f275392aa5def10ce989f5adabf3fe1b6781c) Thanks [@stefanprobst](https://github.com/stefanprobst)! - for admin uis of your own: `@acdh-oeaw/cms/editor` exports `getTranslationSources()`, `getTranslationPath()`, and `isEmptyValue()` to copy fields from another language, and to compare them
+
+### Patch Changes
+
+- [#88](https://github.com/acdh-oeaw/cms/pull/88) [`dbbcf2a`](https://github.com/acdh-oeaw/cms/commit/dbbcf2a4c50f7bd7ba8862642894120c0abf36c1) Thanks [@stefanprobst](https://github.com/stefanprobst)! - new entries no longer replace an entry which already has the same id, e.g. because of the same title. saving, or publishing, them fails instead
+
+  admin uis of your own, which create entries with `createEntryClient()`, or `cms.drafts`, have to pass `isNew` for this. the editor does so already
+
+- [#89](https://github.com/acdh-oeaw/cms/pull/89) [`0e609e7`](https://github.com/acdh-oeaw/cms/commit/0e609e7c3720c17fb714560e1ac0a57e1a6a5c9d) Thanks [@stefanprobst](https://github.com/stefanprobst)! - uploading several files to the media library no longer hides which ones were rejected, by reloading the page
+
+- [#77](https://github.com/acdh-oeaw/cms/pull/77) [`fe01cb3`](https://github.com/acdh-oeaw/cms/commit/fe01cb303724e032951f2d58aeb937b1f47b8b35) Thanks [@stefanprobst](https://github.com/stefanprobst)! - `withCms()` no longer calls getters in `compiler.define`, so that values which are only read when bundling, e.g. validated environment variables, are not needed for `next typegen`
+
+- [#83](https://github.com/acdh-oeaw/cms/pull/83) [`5507cc4`](https://github.com/acdh-oeaw/cms/commit/5507cc445d789b408b38637e5fef47b63ff02da9) Thanks [@stefanprobst](https://github.com/stefanprobst)! - fix messages for invalid fields in nuxt when valibot is installed more than once
+
 ## 0.4.0
 
 ### Minor Changes
