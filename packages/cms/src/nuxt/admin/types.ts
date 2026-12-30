@@ -1,3 +1,1 @@
-import type { AdminPage } from "../load-page.ts";
-
-export type AdminNavigation = NonNullable<AdminPage["navigation"]>;
+export type { AdminNavigation } from "../load-page.ts";

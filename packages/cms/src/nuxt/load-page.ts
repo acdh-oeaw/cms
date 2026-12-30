@@ -91,6 +91,20 @@ function loadView(cms: Cms, session: Session | undefined, url: URL, brand: Brand
 	return { type: "not-found" } as const;
 }
 
+/** The navigation next to all pages but the one for signing in. */
+export function loadAdminNavigation(
+	cms: Cms,
+	session: Session,
+	url: URL,
+	{ brand, navigation: links }: AdminPageOptions,
+) {
+	const navigation = getNavigation(cms, { brand, links, userName: session.identity.name });
+
+	return { ...navigation, currentRoute: getCurrentRoute(navigation.sections, url.pathname) };
+}
+
+export type AdminNavigation = ReturnType<typeof loadAdminNavigation>;
+
 /**
  * Loads the data for a page of the admin ui, by its url. Without a session, all pages but the one for signing in are
  * redirects to that.
@@ -99,8 +113,9 @@ export async function loadAdminPage(
 	cms: Cms,
 	session: Session | undefined,
 	url: URL,
-	{ brand, navigation: links }: AdminPageOptions,
+	options: AdminPageOptions,
 ) {
+	const { brand } = options;
 	const page = await loadView(cms, session, url, brand);
 
 	if (page.type !== "ok") {
@@ -111,16 +126,7 @@ export async function loadAdminPage(
 		return { ...page, brand, navigation: undefined };
 	}
 
-	const navigation = getNavigation(cms, { brand, links, userName: session.identity.name });
-
-	return {
-		...page,
-		brand,
-		navigation: {
-			...navigation,
-			currentRoute: getCurrentRoute(navigation.sections, url.pathname),
-		},
-	};
+	return { ...page, brand, navigation: loadAdminNavigation(cms, session, url, options) };
 }
 
 export type AdminPageResult = Awaited<ReturnType<typeof loadAdminPage>>;

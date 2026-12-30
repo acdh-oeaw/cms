@@ -124,3 +124,29 @@ test("the styles of the site do not apply to the admin ui", async ({ editor }) =
 	const response = await editor.goto("/admin/unknown");
 	expect(response?.status()).toBe(404);
 });
+
+test("pages of the site itself have the layout of the admin ui", async ({ editor, browser }) => {
+	await editor.goto("/admin");
+	const navigation = editor.getByRole("navigation", { name: "CMS" });
+	await navigation.getByRole("link", { name: "Authors" }).click();
+
+	await expect(editor).toHaveTitle("Authors | Example CMS");
+	await expect(navigation.getByRole("link", { name: "Authors" })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+	await expect(editor.getByRole("cell", { name: "Jane Doe" })).toBeVisible();
+	expect(await editor.evaluate(() => window.getComputedStyle(document.body).maxInlineSize)).toBe(
+		"none",
+	);
+
+	/** But the styles of the page itself do. */
+	await expect(editor.getByRole("heading", { name: "Authors" })).toHaveCSS("font-weight", "600");
+
+	const visitor = await browser.newPage();
+	await visitor.goto("/admin/authors");
+	await expect(visitor).toHaveURL(/\/admin\/login/);
+	expect((await visitor.request.get("/api/authors")).status()).toBe(401);
+	expect((await visitor.request.get("/api/cms/admin-navigation?url=/admin")).status()).toBe(401);
+	await visitor.close();
+});
