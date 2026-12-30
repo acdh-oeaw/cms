@@ -15,6 +15,11 @@ export interface CmsIntegrationOptions {
 	config: string;
 	/** The module which exports the result of `createCms()` as `cms`, relative to the project root. */
 	server: string;
+	/**
+	 * The module which exports components for custom blocks in rich text as `blockEditors`, by name, relative to the project
+	 * root. They replace the default form of the block, and need react.
+	 */
+	blockEditors?: string;
 	brand?: Brand;
 	/** Further links for the navigation of the admin ui. */
 	navigation?: ReadonlyArray<NavigationLink>;
@@ -118,6 +123,12 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 
 				const modules = new Map([
 					["virtual:acdh-cms/config", `export { config } from ${resolve(options.config)};`],
+					[
+						"virtual:acdh-cms/block-editors",
+						options.blockEditors != null
+							? `export { blockEditors } from ${resolve(options.blockEditors)};`
+							: "export const blockEditors = {};",
+					],
 					["virtual:acdh-cms/server", `export { cms } from ${resolve(options.server)};`],
 					[
 						"virtual:acdh-cms/options",
@@ -195,6 +206,10 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 					filename: "types.d.ts",
 					content: `declare module "virtual:acdh-cms/config" {
 	export const config: import("${packageName}/schema").Config;
+}
+
+declare module "virtual:acdh-cms/block-editors" {
+	export const blockEditors: import("${packageName}/admin/components/block-editor").BlockEditors;
 }
 
 declare module "virtual:acdh-cms/server" {

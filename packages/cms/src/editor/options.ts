@@ -7,6 +7,10 @@ export interface Option {
 	/** For media options. */
 	thumbnailUrl?: string;
 	contentType?: string;
+	/** Of the original file. */
+	url?: string;
+	width?: number;
+	height?: number;
 }
 
 /** For the media picker: the images whose title contains the search text. */

@@ -119,6 +119,10 @@ export interface ReferenceOption {
 	/** For media: a small preview, for images. */
 	thumbnailUrl?: string;
 	contentType?: string;
+	/** For media: the original file, and its size in pixels, for images. */
+	url?: string;
+	width?: number;
+	height?: number;
 }
 
 export function getCollection(cms: Cms, name: string | undefined): AnyCollection | undefined {
@@ -299,6 +303,9 @@ function toMediaOption(cms: Cms, id: string, data: MediaEntryData): ReferenceOpt
 		thumbnailUrl: data.contentType.startsWith("image/")
 			? cms.getImageUrl(id, data, { width: 320, height: 320, resize: "fit" })
 			: undefined,
+		url: cms.getMediaUrl(id, data),
+		width: data.width,
+		height: data.height,
 	};
 }
 

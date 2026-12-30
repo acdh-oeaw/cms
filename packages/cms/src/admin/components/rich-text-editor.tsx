@@ -46,7 +46,8 @@ import { Form } from "react-aria-components/Form";
 import { CollapseButton, CollapsibleContent } from "./collapsible.tsx";
 import { getSummary, isCompactField } from "../../editor/items.ts";
 import { getBlockAttributes, getBlockIssues, getBlockText } from "../../editor/rich-text-blocks.ts";
-import { FieldsControl, FormContext } from "./field-control.tsx";
+import { BlockEditor } from "./block-editor.tsx";
+import { FormContext } from "./field-control.tsx";
 import { TextLanguageContext } from "./text-language-context.ts";
 import { FieldLabel } from "./field-label.tsx";
 import type { Option } from "../../editor/options.ts";
@@ -99,22 +100,27 @@ function useBlockNode(props: NodeViewProps) {
 	return { block, issues };
 }
 
-function BlockFields(props: NodeViewProps): ReactNode {
-	const { node, updateAttributes } = props;
+function BlockNodeForm(props: NodeViewProps): ReactNode {
+	const { editor, getPos, node, updateAttributes } = props;
 	const { block, issues } = useBlockNode(props);
-	const context = use(FormContext);
 
 	return (
-		<FormContext value={{ ...context, issues }}>
-			<FieldsControl
-				fields={block.fields}
-				path={[]}
-				value={node.attrs}
-				onChange={(attrs) => {
-					updateAttributes(getBlockAttributes(block, attrs));
-				}}
-			/>
-		</FormContext>
+		<BlockEditor
+			name={node.type.name}
+			block={block}
+			value={node.attrs}
+			getLatestValue={() => {
+				const position = getPos();
+
+				return (
+					(position != null ? editor.state.doc.nodeAt(position) : undefined)?.attrs ?? node.attrs
+				);
+			}}
+			onChange={(value) => {
+				updateAttributes(getBlockAttributes(block, value));
+			}}
+			issues={issues}
+		/>
 	);
 }
 
@@ -202,7 +208,7 @@ function InlineBlockNodeView(props: NodeViewProps): ReactNode {
 								editor.commands.focus((getPos() ?? 0) + node.nodeSize);
 							}}
 						>
-							<BlockFields {...props} />
+							<BlockNodeForm {...props} />
 						</InlineBlockForm>
 					</Dialog>
 				</PopoverContent>
@@ -264,7 +270,7 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 					isCollapsed={isCollapsed}
 					className="cms:px-2 cms:pbs-4 cms:pbe-2"
 				>
-					<BlockFields {...props} />
+					<BlockNodeForm {...props} />
 				</CollapsibleContent>
 			</div>
 		</NodeViewWrapper>

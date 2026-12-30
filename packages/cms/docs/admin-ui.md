@@ -100,6 +100,58 @@ if (page.type === "redirect") return Astro.redirect(page.location);
 
 For an editor of your own, or no default pages at all, see [an admin UI of your own](custom-ui.md).
 
+## Editors for custom blocks
+
+The form of a custom block in rich text, or an inline block, has an input for each field. A component of your own can replace
+it, or add to it, e.g. to place things on an image. It is built from the same parts as the default form:
+
+```tsx
+// src/cms/callout-editor.tsx
+import { BlockField, BlockFields } from "@acdh-oeaw/cms/admin/components/block-editor";
+import { useBlockForm } from "@acdh-oeaw/cms/react";
+
+import type { callout } from "./config.ts";
+
+export function CalloutEditor() {
+	const { value, update } = useBlockForm<typeof callout>();
+
+	return (
+		<>
+			<BlockField path={["text"]} />
+			<button type="button" onClick={() => update((value) => ({ ...value, tone: "warning" }))}>
+				Make it a warning
+			</button>
+			<p>Preview: {value.text}</p>
+		</>
+	);
+}
+```
+
+Pass the components by the name of the block. In Next.js:
+
+```ts
+export const EntryEditor = createEntryEditor(config, { blockEditors: { callout: CalloutEditor } });
+```
+
+In Astro, export them as `blockEditors` from a module, and add it to the options of the integration:
+`blockEditors: "./src/cms/block-editors.ts"`.
+
+- `useBlockForm()` returns the `value` of the block, in which any field can still be missing, and works in all components
+  below. The type of the block is not checked.
+- `update()` changes any number of fields at once, which are also undone together. While something is dragged, keep its position in
+  the state of the component, and call `update()` at the end. `setValue(path, value)` changes one field.
+- `getMedia(id)` returns the `url` of a file in the media library, and the `width` and `height` of an image, if they are known.
+- `issues` has what is not valid, by path, e.g. `items.0.label`. Show it once `showIssues` is set. `<BlockField>` does this
+  itself.
+- `<BlockFields>` is the whole default form, and `<BlockField>` the default input for one field, including rich text, and items
+  of arrays, e.g. `path={["items", 0]}`. Set a `key` when it shows another item.
+- If the component throws an error while rendering, the default form is shown instead.
+- Everything should also work with the keyboard, e.g. by keeping the inputs for a position next to an image.
+
+The example app for Next.js has
+[an editor for hotspots on an image](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next/src/cms/image-hotspots-editor.tsx).
+Sections, i.e. `blocks` fields, and the admin UI for Nuxt, always use the default form.
+
 ## Changing content from a page
 
 A page can also change content, with components of its own. For example, `loadDashboard()` returns all drafts, with their

@@ -186,6 +186,10 @@
 			"types": "./dist/admin/components/admin-navigation.d.ts",
 			"default": "./dist/admin/components/admin-navigation.js"
 		},
+		"./admin/components/block-editor": {
+			"types": "./dist/admin/components/block-editor-public.d.ts",
+			"default": "./dist/admin/components/block-editor-public.js"
+		},
 		"./admin/components/entry-editor": {
 			"types": "./dist/admin/components/entry-editor.d.ts",
 			"default": "./dist/admin/components/entry-editor.js"

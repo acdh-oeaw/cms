@@ -9,6 +9,7 @@ import {
 	AdminNavigation as BaseAdminNavigation,
 	type AdminNavigationProps,
 } from "../admin/components/admin-navigation.tsx";
+import type { BlockEditors } from "../admin/components/block-editor.tsx";
 import { EntryEditor, type EntryEditorProps } from "../admin/components/entry-editor.tsx";
 import { getCurrentRoute } from "../admin/current-route.ts";
 import type { Config } from "../schema/config.ts";
@@ -42,8 +43,18 @@ export function AdminNavigation(props: Omit<AdminNavigationProps, "currentRoute"
  */
 export function createEntryEditor(
 	config: Config,
-): (props: Omit<EntryEditorProps, "config">) => ReactNode {
+	options: {
+		/** Components for custom blocks in rich text, by name, instead of the default form. */
+		blockEditors?: BlockEditors;
+	} = {},
+): (props: Omit<EntryEditorProps, "blockEditors" | "config">) => ReactNode {
+	const { blockEditors } = options;
+
 	return function CmsEntryEditor(props) {
-		return <ClientOnly>{() => <EntryEditor {...props} config={config} />}</ClientOnly>;
+		return (
+			<ClientOnly>
+				{() => <EntryEditor {...props} config={config} blockEditors={blockEditors} />}
+			</ClientOnly>
+		);
 	};
 }

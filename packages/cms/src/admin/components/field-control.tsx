@@ -94,6 +94,8 @@ export interface FormContextValue {
 	/** Issues are only shown once the editor tried to save, rather than while they are still typing. */
 	showIssues: boolean;
 	referenceOptions: Readonly<Record<string, ReadonlyArray<Option>>>;
+	/** Adds an uploaded file to the options, which were loaded with the page. */
+	onMediaUploaded?: (option: Option) => void;
 	/** The labels of all collections, by name. */
 	collectionLabels: Readonly<Record<string, string>>;
 	/** For blocks with translated fields. Not set for entries which are not translated. */
@@ -211,7 +213,7 @@ const MemoizedFieldControl = memo(FieldInput, (a, b) => {
 
 function FieldInput(props: FieldControlProps): ReactNode {
 	const { field, path, value, onChange } = props;
-	const { referenceOptions } = use(FormContext);
+	const { referenceOptions, onMediaUploaded } = use(FormContext);
 	const language = use(TextLanguageContext);
 	const errors = useIssues(path, field.kind === "richText");
 
@@ -424,6 +426,7 @@ function FieldInput(props: FieldControlProps): ReactNode {
 					onChange={(id) => {
 						onChange(field.optional === true && id === "" ? undefined : id);
 					}}
+					onUploaded={onMediaUploaded}
 				/>
 			);
 		}
