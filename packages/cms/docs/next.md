@@ -6,7 +6,10 @@ Needs Next.js 16.5 or later, with the App Router and Cache Components.
 
 ```sh
 bun add @acdh-oeaw/cms next react react-dom sharp valibot
+bun add @tiptap/react lucide-react react-aria-components
 ```
+
+The packages in the second line are only needed for the admin UI, i.e. not with [one of your own](custom-ui.md).
 
 `sharp` is only needed to resize images in the site itself, i.e. not with imgproxy. Describe the
 [content](content.md) in `src/cms/config.ts`, and add these files:
