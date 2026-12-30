@@ -1,12 +1,14 @@
 /**
  * Compiles typescript to javascript and type declarations, file by file, copies `.astro` components, which are published
- * as source, and compiles the stylesheet of the admin ui, so that apps need no tailwind setup.
+ * as source, compiles vue components to javascript, and the stylesheet of the admin ui, so that apps need no tailwind setup.
  */
 
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
 import { $ } from "bun";
+
+import { buildVueComponents } from "./build-vue.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const src = path.join(root, "src");
@@ -44,4 +46,5 @@ await Promise.all([
 		.quiet(),
 	copyComponents(),
 	copyTheme(),
+	buildVueComponents(path.join(src, "nuxt/admin"), path.join(dist, "nuxt/admin")),
 ]);

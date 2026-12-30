@@ -14,8 +14,6 @@
 	"dependencies": {
 		"@acdh-oeaw/cms": "workspace:*",
 		"@lucide/vue": "^1.96.0",
-		"@tiptap/core": "^3.35.2",
-		"@tiptap/pm": "^3.35.2",
 		"@tiptap/vue-3": "^3.35.2",
 		"@ui-sdk/core": "^0.1.0-beta.26",
 		"@ui-sdk/vue": "^0.1.0-beta.26",

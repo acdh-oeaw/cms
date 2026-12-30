@@ -1,11 +1,10 @@
 import { existsSync } from "node:fs";
-import { readFile, readdir } from "node:fs/promises";
-import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { AstroIntegration } from "astro";
 
 import type { Brand, NavigationLink } from "../admin/shared/options.ts";
+import { getClientDependencies } from "../client-dependencies.ts";
 import { type StaticFiles, collectStaticFiles } from "../static-files.ts";
 
 export interface CmsIntegrationOptions {
@@ -71,35 +70,6 @@ const apiRoutes = [
 	["/api/webhooks/[...path]", "api-route.js"],
 	["/media/[...path]", "api-route.js"],
 ] as const;
-
-/**
- * What the admin ui imports in the browser. Vite does not scan excluded packages for dependencies, and would otherwise
- * discover them one by one while the admin ui is used - and reload the page, with unsaved changes, every time.
- */
-async function getClientDependencies(directories: ReadonlyArray<string>): Promise<Array<string>> {
-	const files = await Promise.all(
-		directories.map(async (name) => {
-			const directory = fileURLToPath(new URL(name, import.meta.url));
-
-			return (await readdir(directory, { recursive: true }))
-				.filter((file) => file.endsWith(".js"))
-				.map((file) => path.join(directory, file));
-		}),
-	);
-	const sources = await Promise.all(files.flat().map((file) => readFile(file, "utf-8")));
-
-	const names = sources.flatMap((source) =>
-		Array.from(
-			source.matchAll(/^(?:import|\} from) .*?"(?<name>[^".][^"]*)";$/gm),
-			(match) => match.groups!.name!,
-		),
-	);
-
-	/** React is taken care of by its integration. */
-	return [...new Set([...names, "valibot"])]
-		.filter((name) => !name.startsWith("virtual:") && !/^react(?:-dom)?(?:\/|$)/.test(name))
-		.map((name) => `${packageName} > ${name}`);
-}
 
 /** Adds the admin ui at `/admin`, its api at `/api/cms`, and uploaded files at `/media`. */
 export function cms(options: CmsIntegrationOptions): AstroIntegration {
@@ -193,9 +163,7 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 							exclude: [packageName],
 							include:
 								command === "dev"
-									? await getClientDependencies(
-											pages ? ["../editor", "../admin/components"] : ["../editor"],
-										)
+									? await getClientDependencies(pages ? ["editor", "admin/components"] : ["editor"])
 									: [],
 						},
 						ssr: { noExternal: [packageName] },

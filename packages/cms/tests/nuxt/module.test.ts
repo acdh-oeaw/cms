@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 
 import { loadNuxt } from "nuxt/kit";
+import type { Nuxt } from "nuxt/schema";
 
 import cmsModule, { type CmsModuleOptions } from "../../src/nuxt/module.ts";
 
@@ -30,11 +31,17 @@ interface NitroOptions {
 	plugins?: Array<string>;
 }
 
+/** Nuxt reads the files of pages, but this one is only compiled by the build. */
+function provideAdminPage(_: unknown, nuxt: Nuxt): void {
+	nuxt.vfs[path.join(import.meta.dirname, "../../src/nuxt/admin/admin-page.js")] =
+		"export default {};";
+}
+
 async function load(options: Partial<CmsModuleOptions>, dev = false) {
 	const nuxt = await loadNuxt({
 		cwd: root,
 		dev,
-		overrides: { modules: [[cmsModule, options]], telemetry: false } as never,
+		overrides: { modules: [provideAdminPage, [cmsModule, options]], telemetry: false } as never,
 	});
 
 	const nitro = nuxt.options.nitro as unknown as NitroOptions;
@@ -82,4 +89,18 @@ test("needs nitro 3", async () => {
 	setDependencies({});
 
 	await expect(load({ server: "~~/cms.ts" })).rejects.toThrow("requires nitro 3");
+});
+
+test("adds the admin ui if enabled", async () => {
+	const server = "~~/cms.ts";
+
+	expect((await load({ server })).routes).not.toContain("/api/cms/admin-page");
+
+	const brand = { name: "Site" };
+	const { nitro, routes } = await load({ server, admin: { config: "~~/config.ts", brand } });
+
+	expect(routes).toContain("/api/cms/admin-page");
+	expect(nitro.virtual["virtual:acdh-cms/options"]).toContain(JSON.stringify(brand));
+
+	await expect(load({ server, admin: {} as never })).rejects.toThrow("cms.admin.config");
 });

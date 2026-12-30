@@ -124,7 +124,7 @@ rules = { "no-restricted-imports" = [
 
 # Composables of vue are named like hooks of react, but have other rules.
 [[lint.overrides]]
-files = ["apps/example-nuxt/**/*.{ts,vue}"]
+files = ["apps/example-nuxt/**/*.{ts,vue}", "packages/cms/src/nuxt/**/*.{ts,vue}"]
 rules = { "react-hooks/rules-of-hooks" = "off" }
 
 [run]

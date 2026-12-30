@@ -8,7 +8,7 @@ import {
 	PopoverTrigger,
 } from "@ui-sdk/vue/popover";
 
-import RichText from "./rich-text.ts";
+import RichText from "@acdh-oeaw/cms/nuxt/rich-text";
 
 /** Shows the text of a footnote next to it. It is also at the end of the page, see `content-footnotes.vue`. */
 defineProps<{ number: number; text: RichTextDocument }>();
