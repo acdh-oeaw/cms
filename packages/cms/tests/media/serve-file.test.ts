@@ -122,3 +122,62 @@ test.each(storages)("serves files from %s", async (_name, createAssets) => {
 	expect(response.headers.get("content-type")).toBe("application/pdf");
 	expect(await response.text()).toBe(content);
 });
+
+test.each(storages)("serves parts of files from %s", async (_name, createAssets) => {
+	for (const [range, body, contentRange] of [
+		["bytes=0-1", "01", "bytes 0-1/10"],
+		["bytes=4-", "456789", "bytes 4-9/10"],
+		["bytes=8-100", "89", "bytes 8-9/10"],
+		["bytes=-3", "789", "bytes 7-9/10"],
+	] as const) {
+		// oxlint-disable-next-line no-await-in-loop
+		const response = await request(createAssets(), {
+			contentType: "audio/wav",
+			headers: { range },
+		});
+
+		expect(response.status).toBe(206);
+		expect(response.headers.get("content-range")).toBe(contentRange);
+		expect(response.headers.get("content-length")).toBe(String(body.length));
+		// oxlint-disable-next-line no-await-in-loop
+		expect(await response.text()).toBe(body);
+	}
+});
+
+test("rejects ranges after the end of the file, and ignores what it does not support", async () => {
+	const assets = createMemoryAssets();
+	const unsatisfiable = await request(assets, { headers: { range: "bytes=10-" } });
+
+	expect(unsatisfiable.status).toBe(416);
+	expect(unsatisfiable.headers.get("content-range")).toBe("bytes */10");
+
+	const ignored: Array<Parameters<typeof request>[1]> = [
+		{ headers: { range: "bytes=0-1,3-4" } },
+		{ headers: { range: "bytes=5-2" } },
+		{ headers: { range: "bytes=-" } },
+		{ headers: { range: "bytes=0-1", "if-range": '"etag"' } },
+		{ headers: { range: "bytes=0-1" }, method: "HEAD" },
+	];
+
+	for (const options of ignored) {
+		// oxlint-disable-next-line no-await-in-loop
+		const response = await request(assets, options);
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get("accept-ranges")).toBe("bytes");
+	}
+});
+
+test("only serves files inline which browsers show, or play", async () => {
+	for (const [contentType, disposition] of [
+		["audio/wav", null],
+		["video/mp4", null],
+		["application/pdf", null],
+		["application/zip", "attachment"],
+	] as const) {
+		// oxlint-disable-next-line no-await-in-loop
+		const response = await request(createMemoryAssets(), { contentType });
+
+		expect(response.headers.get("content-disposition")).toBe(disposition);
+	}
+});

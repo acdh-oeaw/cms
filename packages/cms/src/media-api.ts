@@ -6,7 +6,8 @@ import type { Cms } from "./cms.ts";
 import { LimiterFullError } from "./concurrency.ts";
 import { parseBody, toErrorResponse } from "./entry-api.ts";
 import { type MediaEntryData, mediaCollectionName } from "./shared/media-collection.ts";
-import { isImage, isRasterImage } from "./shared/content-types.ts";
+import { isRasterImage, isShownInBrowser } from "./shared/content-types.ts";
+import { parseRange } from "./media/range.ts";
 import type { MediaUploadError } from "./media/service.ts";
 import {
 	type ImageVariant,
@@ -110,11 +111,6 @@ export async function completeUpload(
 	});
 }
 
-/** Files in s3 have no known size, and bun does not allow headers for responses with these, unless they are streamed. */
-function getResponseBody(blob: Blob): Blob | ReadableStream<Uint8Array> {
-	return Number.isFinite(blob.size) ? blob : blob.stream();
-}
-
 /**
  * Serves uploaded files - and resized and converted variants of raster images, requested with query parameters, see
  * `createTransformLoader()`. Ids are never reused, and files never replaced, so responses can be cached forever - by
@@ -124,9 +120,14 @@ function getResponseBody(blob: Blob): Blob | ReadableStream<Uint8Array> {
 export async function serveFile(
 	cms: Cms,
 	context: Pick<RequestContext, "url">,
-	params: { id: string; file: string },
+	params: {
+		id: string;
+		file: string;
+		/** The `Range` header, which browsers send to play audio, and video. Not supported for variants of images. */
+		range?: string | null;
+	},
 ): Promise<Response> {
-	const { id, file } = params;
+	const { id, file, range: rangeHeader = null } = params;
 
 	if (!v.is(EntryIdSchema, id)) {
 		return new Response(null, { status: 404 });
@@ -200,14 +201,34 @@ export async function serveFile(
 		return new Response(null, { status: 404 });
 	}
 
-	return new Response(getResponseBody(blob), {
+	/** The size of files in s3 is not known here, but was checked when the upload was completed. */
+	const isRemote = !Number.isFinite(blob.size);
+	const size = isRemote ? data.size : blob.size;
+	const range = parseRange(rangeHeader, size);
+
+	if (range === "unsatisfiable") {
+		return new Response(null, {
+			status: 416,
+			headers: { "cache-control": "no-store", "content-range": `bytes */${String(size)}` },
+		});
+	}
+
+	const content = range != null ? blob.slice(range.start, range.end) : blob;
+
+	/** Bun does not allow headers for responses with files in s3, unless they are streamed. */
+	return new Response(isRemote ? content.stream() : content, {
+		status: range != null ? 206 : 200,
 		headers: {
 			...headers,
-			"content-type": data.contentType,
-			/** Browsers show images and pdfs, other files are only for download. */
-			...(!isImage(data.contentType) && data.contentType !== "application/pdf"
-				? { "content-disposition": "attachment" }
+			"accept-ranges": "bytes",
+			...(range != null
+				? {
+						"content-range": `bytes ${String(range.start)}-${String(range.end - 1)}/${String(size)}`,
+						"content-length": String(range.end - range.start),
+					}
 				: {}),
+			"content-type": data.contentType,
+			...(!isShownInBrowser(data.contentType) ? { "content-disposition": "attachment" } : {}),
 			/** Svgs can contain scripts, which must not run with the site's origin. */
 			...(data.contentType === "image/svg+xml"
 				? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" }

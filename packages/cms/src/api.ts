@@ -148,7 +148,16 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 		"/api/cms/auth/callback": { GET: (context) => handleCallback(cms, context) },
 		"/api/cms/auth/logout": { POST: (context) => logout(cms, context) },
 		"/media/:id/:file": {
-			GET: (context, params) => serveFile(cms, context, { id: params.id!, file: params.file! }),
+			GET(context, params) {
+				const { headers, method } = context.request;
+
+				return serveFile(cms, context, {
+					id: params.id!,
+					file: params.file!,
+					/** Responses have no validator which `If-Range` could match, so the whole file is sent then. */
+					range: method === "GET" && !headers.has("if-range") ? headers.get("range") : null,
+				});
+			},
 		},
 		/** Webhooks authenticate their requests themselves. */
 		"/api/webhooks/:name": {

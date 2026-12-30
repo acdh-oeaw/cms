@@ -5,6 +5,10 @@ export const mediaContentTypes = {
 	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
 	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
 	"application/zip": "zip",
+	"audio/mp4": "m4a",
+	"audio/mpeg": "mp3",
+	"audio/ogg": "ogg",
+	"audio/wav": "wav",
 	"image/avif": "avif",
 	"image/gif": "gif",
 	"image/jpeg": "jpg",
@@ -26,6 +30,15 @@ export function isImage(contentType: string | undefined): boolean {
 	return contentType?.startsWith("image/") === true;
 }
 
+/** What browsers show, or play. Other files are only for download. */
+export function isShownInBrowser(contentType: string): boolean {
+	return (
+		isImage(contentType) ||
+		/^(audio|video)\//.test(contentType) ||
+		contentType === "application/pdf"
+	);
+}
+
 /** Raster images, which imgproxy can resize and convert. */
 export function isRasterImage(contentType: string): boolean {
 	return isImage(contentType) && contentType !== "image/svg+xml";
@@ -40,7 +53,7 @@ export function getContentTypeLabel(contentType: string | undefined): string {
 
 /**
  * The content type to upload a file with. Browsers take it from the operating system, which may not know the type, or
- * use another name, e.g. for csv and zip files on windows - so the file extension decides then.
+ * use another name, e.g. for csv and zip files on windows, and `audio/x-wav` - so the file extension decides then.
  */
 export function getUploadContentType(file: {
 	name: string;
