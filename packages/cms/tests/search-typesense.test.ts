@@ -232,22 +232,6 @@ test("another process may already have deleted the previous collection", async (
 	expect(await backend.getRevision()).toBe("2");
 });
 
-test("deletes the collection of an earlier version, which was named differently", async () => {
-	const typesense = createFakeTypesense();
-	typesense.collections.set("my-site__MQ__1000", []);
-	typesense.aliases.set("my-site", "my-site__MQ__1000");
-	const backend = createTypesenseSearchBackend({
-		url: "https://typesense.example.org",
-		apiKey: "secret",
-		collection: "my-site",
-		fetch: typesense.fetch,
-	});
-	expect(await backend.getRevision()).toBeUndefined();
-
-	await backend.replaceAll({ documents, revision: "2" });
-	expect([...typesense.collections.keys()]).toEqual([typesense.aliases.get("my-site")!]);
-});
-
 test("replaces all documents with none", async () => {
 	const typesense = createFakeTypesense();
 	const backend = createTypesenseSearchBackend({

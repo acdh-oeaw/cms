@@ -75,8 +75,6 @@ export function createTypesenseSearchBackend(params: {
 			await indexDocuments(collection, documents, {
 				client: indexClient,
 				allowEmpty: true,
-				/** Earlier versions named collections differently, so that they are only deleted when asked to. */
-				deletePreviousCollection: true,
 				metadata: { revision },
 				now: now?.(),
 			});
