@@ -24,20 +24,15 @@ import { useEntryEditor } from "./use-entry-editor.ts";
 const props = defineProps<{ field: ImageField; value: string; error: string }>();
 const emit = defineEmits<{ change: [id: string] }>();
 
-const { state } = useEntryEditor();
+const { state, actions } = useEntryEditor();
 const id = useId();
 
 /** Not in the form of the entry, which it would submit. */
 const container = document.body;
 const isOpen = shallowRef(false);
 const query = shallowRef("");
-/** While the editor is open, so not part of the options loaded with the page. */
-const uploaded = shallowRef<ReadonlyArray<Option>>([]);
 
-const options = computed(() => [
-	...uploaded.value,
-	...(state.value.referenceOptions[props.field.collection] ?? []),
-]);
+const options = computed(() => state.value.referenceOptions[props.field.collection] ?? []);
 const selected = computed(() => options.value.find((option) => option.id === props.value));
 const images = computed(() => filterImages(options.value, query.value));
 
@@ -49,7 +44,7 @@ function select(id: string | null): void {
 }
 
 function onUploaded(option: Option): void {
-	uploaded.value = [option, ...uploaded.value];
+	actions.addMedia(option);
 	select(option.id);
 }
 </script>

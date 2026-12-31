@@ -4,6 +4,7 @@ export default defineNuxtConfig({
 		pageCache: true,
 		admin: {
 			config: "~~/shared/cms/config.ts",
+			components: "~/cms/components.ts",
 			brand: { name: "Example CMS", logo: "/logo.svg", icon: "/logo.svg" },
 			navigation: [{ href: "/admin/authors", label: "Authors", icon: "analytics" }],
 			styles: ["~/styles/admin.css"],

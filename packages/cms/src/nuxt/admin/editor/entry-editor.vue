@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, shallowRef, useTemplateRef } from "vue";
+import { computed, onMounted, onScopeDispose, provide, shallowRef, useTemplateRef } from "vue";
 import {
 	type EntryConfirmation,
 	entryActionLabels,
@@ -35,7 +35,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/vue/fie
 import { Input } from "@ui-sdk/vue/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/vue/menu";
 
+import { blocks } from "virtual:acdh-cms/components";
 import { config } from "virtual:acdh-cms/config";
+import { editorBlocksKey } from "../../block-form.ts";
 import ButtonLink from "../button-link.vue";
 import EmptyState from "../empty-state.vue";
 import ReviewBadge from "../review-badge.vue";
@@ -54,6 +56,8 @@ import { provideEntryEditor } from "./use-entry-editor.ts";
 const props = defineProps<{ editor: EditorProps }>();
 
 const { state, actions } = provideEntryEditor({ ...props.editor, config });
+
+provide(editorBlocksKey, blocks);
 
 const { locales } = config;
 /** Neither changes. */

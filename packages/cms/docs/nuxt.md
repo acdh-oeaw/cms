@@ -117,6 +117,7 @@ option `admin`:
 | Option       | Description                                                                                               |
 | ------------ | --------------------------------------------------------------------------------------------------------- |
 | `config`     | the module which exports the `config`. The browser imports it too, so it must not import server-only code |
+| `components` | the module which exports [components for custom blocks](#editors-for-custom-blocks) as `blocks`           |
 | `brand`      | the `name`, and the urls of a `logo`, and an `icon`                                                       |
 | `navigation` | further links for the navigation, with `href`, `label`, and `icon`                                        |
 | `styles`     | stylesheets for the admin UI, e.g. to set `--palette-primary`                                             |
@@ -142,6 +143,43 @@ Style these pages with scoped styles, and the design tokens of the admin UI, e.g
 check the session themselves, see [reading content](#reading-content).
 
 To build another admin UI, leave out the option, and see [an admin UI of your own](custom-ui.md).
+
+### Editors for custom blocks
+
+Components of your own can replace the form of a custom block, or a section, and what is shown while it is closed. Set the
+option `admin.components` to `"~/cms/components.ts"`, and export them by the name of the block:
+
+```ts
+// app/cms/components.ts
+import type { EditorBlocks } from "@acdh-oeaw/cms/nuxt/block-editor";
+
+import CalloutEditor from "./callout-editor.vue";
+import CalloutPreview from "./callout-preview.vue";
+
+export const blocks: EditorBlocks = {
+	callout: { form: CalloutEditor, preview: CalloutPreview },
+};
+```
+
+```vue
+<!-- app/cms/callout-editor.vue -->
+<script setup lang="ts">
+import { BlockField, useBlockForm } from "@acdh-oeaw/cms/nuxt/block-editor";
+
+import { callout } from "../../shared/cms/config.ts";
+
+const { value, setValue } = useBlockForm(callout);
+</script>
+
+<template>
+	<BlockField :path="['text']" />
+	<button type="button" @click="setValue(['tone'], 'warning')">Make it a warning</button>
+	<p>Preview: {{ value.text }}</p>
+</template>
+```
+
+`value`, `issues`, `showIssues`, and `locale` are refs. Everything else works
+[like in React](admin-ui.md#editors-for-custom-blocks).
 
 ## Rich text
 

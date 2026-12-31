@@ -5,6 +5,11 @@ declare module "virtual:acdh-cms/config" {
 	export const config: import("../../schema/config.ts").Config;
 }
 
+declare module "virtual:acdh-cms/components" {
+	/** The app's components for custom blocks, see the option `admin.components`. */
+	export const blocks: import("../block-form.ts").EditorBlocks;
+}
+
 declare module "virtual:acdh-cms/styles" {
 	/** The content of the stylesheets of the app, see the option `admin.styles`. */
 	export const styles: ReadonlyArray<string>;

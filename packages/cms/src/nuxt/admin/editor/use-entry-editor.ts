@@ -31,6 +31,8 @@ export interface Form {
 	setValue: (path: Path, value: unknown) => void;
 	/** Empty until the editor tried to save, rather than while they are still typing. */
 	issues: ComputedRef<IssuesByPath>;
+	/** Including the ones which are not shown yet. */
+	getIssues: () => IssuesByPath;
 }
 
 const formKey: InjectionKey<Form> = Symbol("form");
@@ -65,13 +67,14 @@ export function useEntryEditor(): EntryEditorContext {
 
 /** For all fields below. */
 export function provideForm(
-	form: Pick<Form, "getValue" | "setValue"> & { getIssues: () => IssuesByPath },
+	form: Pick<Form, "getIssues" | "getValue" | "setValue">,
 	{ state } = useEntryEditor(),
 ): Form {
 	const { getValue, setValue, getIssues } = form;
 	const context: Form = {
 		getValue,
 		setValue,
+		getIssues,
 		issues: computed(() => (state.value.showIssues ? getIssues() : new Map())),
 	};
 	provide(formKey, context);

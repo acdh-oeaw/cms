@@ -5,13 +5,17 @@ import { NodeViewWrapper, nodeViewProps } from "@tiptap/vue-3";
 import { Button } from "@ui-sdk/vue/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/vue/popover";
 
-import BlockFields from "./block-fields.vue";
+import { useBlockComponents } from "../../block-form.ts";
+import BlockEditorForm from "./block-editor-form.vue";
+import BlockEditorPreview from "./block-editor-preview.vue";
 import { useBlock } from "./use-block.ts";
 
 /** A custom block within a line of text, whose fields are in a popover. */
 const props = defineProps(nodeViewProps);
 
 const { block, node, attributes, hasErrors, isNew } = useBlock(props);
+const { name } = props.node.type;
+const components = useBlockComponents(() => name);
 const text = computed(() => getBlockText(block, attributes.value));
 
 /** Not in the editor, nor the form of the entry, which it would submit. */
@@ -59,8 +63,11 @@ function remove(): void {
 				:aria-label="text === '' ? block.label : `${block.label}: ${text}`"
 				:data-selected="selected"
 				:data-invalid="hasErrors"
+				:data-preview="components.preview != null"
 			>
-				<span>{{ text === "" ? block.label : text }}</span>
+				<BlockEditorPreview :name="name">
+					<span class="text">{{ text === "" ? block.label : text }}</span>
+				</BlockEditorPreview>
 			</PopoverTrigger>
 			<PopoverContent
 				align="start"
@@ -69,7 +76,7 @@ function remove(): void {
 				final-focus="none"
 			>
 				<form ref="form" class="popover-form" novalidate @submit.prevent="close">
-					<BlockFields :block="block" :attributes="attributes" @change="updateAttributes" />
+					<BlockEditorForm :name="name" />
 					<div class="popover-actions">
 						<Button @click="remove">Remove</Button>
 						<Button type="submit" data-variant="solid">Done</Button>
@@ -91,7 +98,19 @@ function remove(): void {
 	vertical-align: baseline;
 }
 
-.trigger span {
+.trigger[data-preview="true"] {
+	display: inline-block;
+	block-size: auto;
+	margin: 0;
+	padding: 0;
+	max-inline-size: 100%;
+	border-color: transparent;
+	background: none;
+	font: inherit;
+	white-space: normal;
+}
+
+.trigger .text {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;

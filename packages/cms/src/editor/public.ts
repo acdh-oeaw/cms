@@ -64,6 +64,15 @@ export { maxReviewNoteLength } from "../shared/review-note.ts";
 export type { CommentSummary, ReviewSummary, VersionSummary } from "../summaries.ts";
 export { type BlockStorage, createRichTextExtensions } from "./rich-text.ts";
 export {
+	type BlockDraft,
+	type BlockForm,
+	type BlockMedia,
+	createBlockForm,
+	expectBlock,
+	getBlockField,
+	isTranslatedField,
+} from "./block-form.ts";
+export {
 	getBlockAttributes,
 	getBlockIssues,
 	getBlockText,

@@ -37,8 +37,52 @@ function Figure(props: { image: string }): ReactNode {
 	);
 }
 
+export function ImageHotspots(props: {
+	image: string;
+	hotspots: ReadonlyArray<{ label: string; text: string; x: number; y: number }>;
+}): ReactNode {
+	const { image, hotspots } = props;
+
+	return (
+		<figure>
+			<div style={{ position: "relative" }}>
+				<CmsImage id={image} sizes="45rem" />
+				{hotspots.map(({ x, y }, index) => (
+					<span
+						key={index}
+						aria-hidden={true}
+						className="button"
+						style={{
+							position: "absolute",
+							insetBlockStart: `${String(y)}%`,
+							left: `${String(x)}%`,
+							translate: "-50% -50%",
+						}}
+					>
+						{index + 1}
+					</span>
+				))}
+			</div>
+			<figcaption>
+				<ol>
+					{hotspots.map(({ label, text }, index) => (
+						<li key={index}>
+							<strong>{label}</strong> {text}
+						</li>
+					))}
+				</ol>
+			</figcaption>
+		</figure>
+	);
+}
+
 export function Content(props: { value: RichTextDocument }): ReactNode {
 	const { value } = props;
 
-	return <RichText value={value} blocks={{ button: Button, callout: Callout, figure: Figure }} />;
+	return (
+		<RichText
+			value={value}
+			blocks={{ button: Button, callout: Callout, figure: Figure, imageHotspots: ImageHotspots }}
+		/>
+	);
 }

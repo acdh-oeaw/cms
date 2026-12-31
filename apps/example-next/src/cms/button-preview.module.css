@@ -1,0 +1,7 @@
+.button {
+	display: inline-block;
+	border-radius: var(--radius);
+	background-color: var(--primary);
+	padding: 0.125rem 0.75rem;
+	color: var(--primary-fg);
+}

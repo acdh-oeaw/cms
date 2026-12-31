@@ -39,8 +39,34 @@ const figure = block({
 	fields: { image: fields.image({ label: "Image" }) },
 });
 
+/** Has an editor of its own, see `image-hotspots-editor.tsx`. */
+export const imageHotspots = block({
+	label: "Image with hotspots",
+	fields: {
+		image: fields.image({ label: "Image" }),
+		hotspots: fields.array(
+			fields.object({
+				label: "Hotspot",
+				fields: {
+					label: fields.text({ label: "Label", validation: [v.minLength(1)] }),
+					text: fields.textarea({ label: "Text" }),
+					x: fields.number({
+						label: "Position from the left (%)",
+						validation: [v.minValue(0), v.maxValue(100)],
+					}),
+					y: fields.number({
+						label: "Position from the top (%)",
+						validation: [v.minValue(0), v.maxValue(100)],
+					}),
+				},
+			}),
+			{ label: "Hotspots" },
+		),
+	},
+});
+
 /** Inline, i.e. within a line of text. */
-const button = block({
+export const button = block({
 	label: "Button",
 	fields: {
 		label: fields.text({ label: "Label", validation: [v.minLength(1)] }),
@@ -56,7 +82,7 @@ const content = fields.richText({
 	label: "Content",
 	marks: ["bold", "italic", "link", "code"],
 	nodes: ["heading", "bulletList", "orderedList", "blockquote", "table"],
-	blocks: { callout, figure },
+	blocks: { callout, figure, imageHotspots },
 	linkCollections: ["pages", "news", "media"],
 	inlineBlocks: { button },
 });
@@ -85,6 +111,7 @@ const sections = {
 		fields: {},
 		translatedFields: { links: fields.array(link, { label: "Links" }) },
 	}),
+	imageHotspots,
 };
 
 /** Routes of the app below `/en` and `/de`, which take precedence over pages with the same id. */

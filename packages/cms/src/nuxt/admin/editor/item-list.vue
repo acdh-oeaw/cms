@@ -9,11 +9,15 @@ const props = defineProps<{
 	labels: ReadonlyArray<string>;
 	/** Shown instead of the content of collapsed items. Without, items cannot be collapsed. */
 	summaries?: ReadonlyArray<string | undefined>;
+	/** Which items have a preview. */
+	previews?: ReadonlyArray<boolean>;
 }>();
 
 defineSlots<{
 	/** The content of an item. */
 	default: (props: { index: number }) => unknown;
+	/** Shown below the header of a collapsed item. */
+	preview?: (props: { index: number }) => unknown;
 	/** What to add. */
 	add: () => unknown;
 }>();
@@ -44,6 +48,9 @@ const { items, keys, paths, collapsed, isAllCollapsed } = props.list;
 				@duplicate="list.duplicate(keys.indexOf(key))"
 				@remove="list.remove(keys.indexOf(key))"
 			>
+				<template v-if="previews?.[keys.indexOf(key)] === true" #preview>
+					<slot name="preview" :index="keys.indexOf(key)" />
+				</template>
 				<slot :index="keys.indexOf(key)" />
 			</ListItem>
 		</template>

@@ -100,6 +100,68 @@ if (page.type === "redirect") return Astro.redirect(page.location);
 
 For an editor of your own, or no default pages at all, see [an admin UI of your own](custom-ui.md).
 
+## Editors for custom blocks
+
+The form of a custom block in rich text, an inline block, or a section, i.e. a block of a `blocks` field, has an input for
+each field. A component of your own can replace it, or add to it, e.g. to place things on an image. It is built from the same
+parts as the default form:
+
+```tsx
+// src/cms/callout-editor.tsx
+import { BlockField } from "@acdh-oeaw/cms/admin/components/block-editor";
+import { useBlockForm } from "@acdh-oeaw/cms/react";
+
+import { callout } from "./config.ts";
+
+export function CalloutEditor() {
+	const { value, update } = useBlockForm(callout);
+
+	return (
+		<>
+			<BlockField path={["text"]} />
+			<button type="button" onClick={() => update((value) => ({ ...value, tone: "warning" }))}>
+				Make it a warning
+			</button>
+			<p>Preview: {value.text}</p>
+		</>
+	);
+}
+```
+
+Pass the components by the name of the block, which is the same one in rich text, and in sections. In Next.js:
+
+```ts
+export const EntryEditor = createEntryEditor(config, {
+	blocks: { callout: { form: CalloutEditor, preview: CalloutPreview } },
+});
+```
+
+In Astro, export them as `blocks` from a module, and add it to the options of the integration:
+`components: "./src/cms/components.ts"`. In Nuxt, they are [components in Vue](nuxt.md#editors-for-custom-blocks).
+
+Both are optional. The `preview` is shown while the form is closed, and uses `useBlockForm()` too. For inline blocks, it is
+what is shown in the text, instead of the text of the block. It is part of a button there, so it must not have links, or
+buttons, itself. For other blocks, and sections, it is shown below the header, instead of the summary.
+
+- `useBlockForm(callout)` returns the `value` of the block, in which any field can still be missing, and works in all
+  components below. Its types come from the block, which has to be exported from the config. In components for any block,
+  leave it out.
+- `update()` changes any number of fields at once, which are also undone together. While something is dragged, keep its position in
+  the state of the component, and call `update()` at the end. `setValue(path, value)` changes one field.
+- `getMedia(id)` returns the `url` of a file in the media library, and the `width` and `height` of an image, if they are known.
+- `issues` has what is not valid, by path, e.g. `items.0.label`. Show it once `showIssues` is set. `<BlockField>` does this
+  itself.
+- `<BlockFields>` is the whole default form, and `<BlockField>` the default input for one field, including rich text, and items
+  of arrays, e.g. `path={["items", 0]}`. Set a `key` when it shows another item.
+- Translated fields of a section are in `value` like all others, in the language which is edited, which is the `locale`. The
+  component is only shown once there is a translation.
+- If a component throws an error while rendering, the default form, or summary, is shown instead.
+- Everything should also work with the keyboard, e.g. by keeping the inputs for a position next to an image.
+
+The example app for Next.js has
+[an editor for hotspots on an image](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next/src/cms/image-hotspots-editor.tsx),
+which is used in rich text, and as a section, and a preview for buttons in the text.
+
 ## Changing content from a page
 
 A page can also change content, with components of its own. For example, `loadDashboard()` returns all drafts, with their

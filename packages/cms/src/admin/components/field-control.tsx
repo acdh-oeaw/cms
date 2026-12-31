@@ -31,10 +31,15 @@ import {
 	getIssueMessage,
 	getItemLabel,
 	getMissingReferenceMessage,
-	getMissingSectionTranslationMessage,
 	getSectionLabel,
 	getUnknownSectionMessage,
 } from "../shared/messages.ts";
+import {
+	BlockEditorForm,
+	BlockEditorPreview,
+	BlockFormProvider,
+	useBlockComponents,
+} from "./block-editor.tsx";
 import { FieldLabel } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
 import { getTextLanguage } from "../../editor/language.ts";
@@ -69,7 +74,6 @@ import { TextField } from "./ui/text-field.tsx";
 import { Text } from "./ui/text.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 import type { Locales } from "../../schema/config.ts";
-import { createDefaultValue } from "../../schema/fields.ts";
 import { renewSectionIds } from "../../schema/section-ids.ts";
 import type {
 	ArrayField,
@@ -94,6 +98,8 @@ export interface FormContextValue {
 	/** Issues are only shown once the editor tried to save, rather than while they are still typing. */
 	showIssues: boolean;
 	referenceOptions: Readonly<Record<string, ReadonlyArray<Option>>>;
+	/** Adds an uploaded file to the options, which were loaded with the page. */
+	onMediaUploaded?: (option: Option) => void;
 	/** The labels of all collections, by name. */
 	collectionLabels: Readonly<Record<string, string>>;
 	/** For blocks with translated fields. Not set for entries which are not translated. */
@@ -211,7 +217,7 @@ const MemoizedFieldControl = memo(FieldInput, (a, b) => {
 
 function FieldInput(props: FieldControlProps): ReactNode {
 	const { field, path, value, onChange } = props;
-	const { referenceOptions } = use(FormContext);
+	const { referenceOptions, onMediaUploaded } = use(FormContext);
 	const language = use(TextLanguageContext);
 	const errors = useIssues(path, field.kind === "richText");
 
@@ -424,6 +430,7 @@ function FieldInput(props: FieldControlProps): ReactNode {
 					onChange={(id) => {
 						onChange(field.optional === true && id === "" ? undefined : id);
 					}}
+					onUploaded={onMediaUploaded}
 				/>
 			);
 		}
@@ -519,7 +526,7 @@ export function FieldsControl(props: {
 }
 
 /** Tells the language of a translated field, and copies its value from another one. */
-function TranslatedFieldControl(props: FieldControlProps): ReactNode {
+export function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 	const { field, path } = props;
 	const { translation } = use(FormContext);
 	const getValue = use(GetValueContext);
@@ -759,73 +766,20 @@ function useBlockSummary(block: AnyBlock | undefined, data: unknown): string | u
 	return getSectionSummary(block, data, referenceOptions, context?.locale);
 }
 
-/** The translated fields of a block, in the locale which is edited. */
-function BlockTranslationControl(props: {
-	block: TranslatedBlock;
-	path: Path;
-	value: unknown;
-	onChange: (value: unknown) => void;
-}): ReactNode {
-	const { block, path, value, onChange } = props;
-	const { translation: context } = use(FormContext);
-
-	if (context == null) {
-		return null;
-	}
-
-	const { locales, locale, entryLocales } = context;
-	const { label } = locales[locale]!;
-	const data = toRecord(value);
-	const translations = toRecord(data.translations);
-
-	function update(translation: unknown): void {
-		onChange({ ...data, translations: { ...translations, [locale]: translation } });
-	}
-
-	return (
-		<div>
-			{translations[locale] != null ? (
-				/** Remounts, since e.g. the rich text editor keeps its own state. */
-				<FieldsControl
-					key={locale}
-					fields={block.translatedFields}
-					path={[...path, "translations", locale]}
-					value={translations[locale]}
-					onChange={update}
-				/>
-			) : entryLocales.includes(locale) ? (
-				<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2">
-					<Text>{getMissingSectionTranslationMessage(label, true)}</Text>
-					<Button
-						intent="outline"
-						size="sm"
-						onPress={() => {
-							update(createDefaultValue(block.translatedFields));
-						}}
-					>
-						<Plus aria-hidden={true} />
-						Add translation
-					</Button>
-				</div>
-			) : (
-				<Text>{getMissingSectionTranslationMessage(label, false)}</Text>
-			)}
-		</div>
-	);
-}
-
 /** An item of a list which can be collapsed, with everything else about it in the header. */
 function CollapsibleItem(props: {
 	index: number;
 	label: string;
 	summary: string | undefined;
+	/** Shown below the header while it is collapsed. */
+	preview?: ReactNode;
 	path: Path;
 	isCollapsed: boolean;
 	onToggle: () => void;
 	sortable: SortableList;
 	children: ReactNode;
 }): ReactNode {
-	const { index, label, summary, path, isCollapsed, onToggle, sortable, children } = props;
+	const { index, label, summary, preview, path, isCollapsed, onToggle, sortable, children } = props;
 	const count = sortable.keys.length;
 	const hasErrors = useIssues(path, true).length > 0;
 	const contentId = useId();
@@ -853,6 +807,9 @@ function CollapsibleItem(props: {
 					/>
 					<ItemActions label={label} index={index} sortable={sortable} />
 				</div>
+				{isCollapsed && preview != null && (
+					<div className="cms:px-2 cms:pbs-1 cms:pbe-2">{preview}</div>
+				)}
 				<CollapsibleContent
 					id={contentId}
 					isCollapsed={isCollapsed}
@@ -929,36 +886,33 @@ function BlockItem(props: {
 }): ReactNode {
 	const { item, block, index, path, sortable } = props;
 	const summary = useBlockSummary(block, item.data);
+	const hasPreview = useBlockComponents(item.type).preview != null;
 
-	function update(data: unknown): void {
-		sortable.update(index, { ...item, data });
+	if (block == null) {
+		return (
+			<CollapsibleItem {...props} summary={summary}>
+				<Text className="cms:text-danger-subtle-fg">{getUnknownSectionMessage(item.type)}</Text>
+			</CollapsibleItem>
+		);
 	}
 
 	return (
-		<CollapsibleItem {...props} summary={summary}>
-			{block != null ? (
-				<div className="cms:flex cms:flex-col cms:gap-6">
-					{block.translatedFields != null && (
-						<BlockTranslationControl
-							block={block}
-							path={[...path, "data"]}
-							value={item.data}
-							onChange={update}
-						/>
-					)}
-					{(block.translatedFields == null || Object.keys(block.fields).length > 0) && (
-						<FieldsControl
-							fields={block.fields}
-							path={[...path, "data"]}
-							value={item.data}
-							onChange={update}
-						/>
-					)}
-				</div>
-			) : (
-				<Text className="cms:text-danger-subtle-fg">{getUnknownSectionMessage(item.type)}</Text>
-			)}
-		</CollapsibleItem>
+		<BlockFormProvider
+			block={block}
+			data={item.data}
+			path={[...path, "data"]}
+			onChange={(data) => {
+				sortable.update(index, { ...item, data });
+			}}
+		>
+			<CollapsibleItem
+				{...props}
+				summary={hasPreview ? undefined : summary}
+				preview={hasPreview ? <BlockEditorPreview name={item.type} /> : undefined}
+			>
+				<BlockEditorForm name={item.type} />
+			</CollapsibleItem>
+		</BlockFormProvider>
 	);
 }
 

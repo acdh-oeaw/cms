@@ -65,16 +65,15 @@ export function ImageControl(props: {
 	value: string;
 	onChange: (value: string) => void;
 	options: ReadonlyArray<Option>;
+	/** Called before `onChange`, to add the file to the options. */
+	onUploaded?: (option: Option) => void;
 }): ReactNode {
-	const { label, description, isOptional, errors, value, onChange } = props;
-	/** Uploaded while the editor is open, so not part of the options loaded with the page. */
-	const [uploaded, setUploaded] = useState<Array<Option>>([]);
+	const { label, description, isOptional, errors, value, onChange, options, onUploaded } = props;
 	const [query, setQuery] = useState("");
 	const [isOpen, setOpen] = useState(false);
 	const labelId = useId();
 	const descriptionId = useId();
 
-	const options = [...uploaded, ...props.options];
 	const selected = options.find((option) => option.id === value);
 	const visible = filterImages(options, query);
 
@@ -124,7 +123,7 @@ export function ImageControl(props: {
 								allowsMultiple={false}
 								onlyImages={true}
 								onUploaded={(option) => {
-									setUploaded((current) => [option, ...current]);
+									onUploaded?.(option);
 									onChange(option.id);
 									setOpen(false);
 								}}

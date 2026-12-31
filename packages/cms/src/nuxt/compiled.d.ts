@@ -9,3 +9,15 @@ declare module "*/custom-page-layout.js" {
 
 	export default component;
 }
+
+declare module "*/block-field.js" {
+	const component: unknown;
+
+	export default component;
+}
+
+declare module "*/block-fields.js" {
+	const component: unknown;
+
+	export default component;
+}

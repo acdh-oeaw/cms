@@ -37,6 +37,7 @@ import {
 	toDotPath,
 	validate,
 } from "./form.ts";
+import { mediaCollectionName } from "../shared/media-collection.ts";
 import type { Option } from "./options.ts";
 import { type Store, createStore, memoizeLast } from "./store.ts";
 
@@ -179,6 +180,8 @@ export interface EntryEditorActions {
 	/** Only for new entries. Without an id, it is derived from the title again. */
 	setId: (id: string | undefined) => void;
 	setValue: (path: Path, value: unknown) => void;
+	/** Adds a file which was just uploaded to `referenceOptions`, which are loaded with the page. */
+	addMedia: (option: Option) => void;
 	/** How the entry differs from the published version, including unsaved changes. */
 	getChanges: () => ReadonlyArray<Change>;
 	/** What `restore()` would change. */
@@ -224,6 +227,8 @@ export interface EntryEditorStore extends EntryEditorActions, Store<EntryEditorS
 /** What is kept. Everything else in `EntryEditorState` is derived from it. */
 interface InternalState {
 	data: unknown;
+	/** Including files which were uploaded while the editor is open. */
+	referenceOptions: Readonly<Record<string, ReadonlyArray<Option>>>;
 	/** The data as last saved, or loaded, as json. */
 	savedJson: string;
 	revision: string;
@@ -248,7 +253,7 @@ interface InternalState {
  * saving and publishing it. Only works in the browser. The options are only read once.
  */
 export function createEntryEditorStore(options: EntryEditorOptions): EntryEditorStore {
-	const { config, target, referenceOptions, canPublish } = options;
+	const { config, target, canPublish } = options;
 	const descriptor = getDescriptor(config, target);
 	const isNew = target.kind === "collection" && target.id == null;
 
@@ -282,6 +287,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 	const store = createStore<InternalState>({
 		data: initialData,
+		referenceOptions: options.referenceOptions,
 		savedJson: JSON.stringify(initialData),
 		revision: options.revision,
 		hasDraft: options.hasDraft,
@@ -379,7 +385,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			version: state.mergeCount,
 			issues: parseIssues(JSON.stringify([...getClientIssues(data), ...state.serverIssues])),
 			showIssues: state.showIssues,
-			referenceOptions,
+			referenceOptions: state.referenceOptions,
 			collectionLabels,
 
 			status: state.status,
@@ -776,6 +782,17 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			update({ data: setIn(store.getState().data, path, value) });
 		},
 
+		addMedia(option) {
+			const { referenceOptions } = store.getState();
+
+			update({
+				referenceOptions: {
+					...referenceOptions,
+					[mediaCollectionName]: [option, ...(referenceOptions[mediaCollectionName] ?? [])],
+				},
+			});
+		},
+
 		getChanges() {
 			const { data, publishedData } = store.getState();
 
@@ -792,6 +809,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		},
 
 		getMissingReferences(version) {
+			const { referenceOptions } = store.getState();
 			const missing = new Map<string, { collection: string; id: string }>();
 
 			for (const { collection, id } of collectReferences(descriptor.storedFields, version)) {

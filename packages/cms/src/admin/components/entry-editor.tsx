@@ -34,6 +34,7 @@ import {
 	type FormContextValue,
 	GetValueContext,
 } from "./field-control.tsx";
+import { type EditorBlocks, EditorBlocksContext } from "./block-editor.tsx";
 import { FieldLabel } from "./field-label.tsx";
 import { LanguageMenu } from "./language-menu.tsx";
 import { MissingTranslation } from "./missing-translation.tsx";
@@ -80,14 +81,20 @@ import { mediaCollectionName } from "../../shared/media-collection.ts";
 import { hasTranslations } from "../../schema/fields.ts";
 import { isTranslatable } from "../../schema/translations.ts";
 
-export type EntryEditorProps = EntryEditorOptions;
+export interface EntryEditorProps extends EntryEditorOptions {
+	/** Components for custom blocks, and sections, by name, see `BlockComponents`. */
+	blocks?: EditorBlocks;
+}
+
+const noBlocks: EditorBlocks = {};
 
 /** For the inputs in the form: issues are shown by the form itself, not by the browser. */
 const formProps: FormProps = { validationBehavior: "aria" };
 
 export function EntryEditor(props: EntryEditorProps): ReactNode {
-	const { config, target } = props;
-	const editor = useEntryEditor(props);
+	const { blocks = noBlocks, ...options } = props;
+	const { config, target } = options;
+	const editor = useEntryEditor(options);
 	const {
 		descriptor,
 		id,
@@ -106,6 +113,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		issues,
 		showIssues,
 		referenceOptions,
+		addMedia,
 		collectionLabels,
 		locale,
 		entryLocales,
@@ -203,8 +211,15 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 			: undefined;
 	}, [isTranslated, config, locale, entryLocales, compareLocale, copies]);
 	const context = useMemo(() => {
-		return { issues, showIssues, referenceOptions, collectionLabels, translation };
-	}, [issues, showIssues, referenceOptions, collectionLabels, translation]);
+		return {
+			issues,
+			showIssues,
+			referenceOptions,
+			onMediaUploaded: addMedia,
+			collectionLabels,
+			translation,
+		};
+	}, [issues, showIssues, referenceOptions, addMedia, collectionLabels, translation]);
 
 	/**
 	 * The admin ui is english-only - also for editors whose browser prefers another language, for which react aria's
@@ -212,399 +227,412 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	 */
 	return (
 		<I18nProvider locale="en-GB">
-			<FormContext value={context}>
-				<GetValueContext value={getValue}>
-					{/* Not react aria's `Form`: it renders all inputs in it again whenever it renders, i.e. on every keystroke. */}
-					<form
-						className="cms:flex cms:flex-col cms:gap-6"
-						style={{ "--entry-header-block-size": `${String(headerBlockSize)}px` } as CSSProperties}
-						noValidate={true}
-						onSubmit={(event) => {
-							event.preventDefault();
-							void run("save");
-						}}
-					>
-						<FormPropsContext value={formProps}>
-							<div
-								ref={headerRef}
-								className="cms:sticky cms:inset-bs-14 cms:z-20 cms:-mx-4 cms:flex cms:flex-wrap cms:items-end cms:justify-between cms:gap-x-6 cms:gap-y-3 cms:border-be cms:border-border cms:bg-bg/95 cms:p-4 cms:backdrop-blur-md cms:sm:-mx-6 cms:sm:px-6 cms:md:inset-bs-0 cms:lg:-mx-10 cms:lg:px-10"
-							>
-								<div className="cms:flex cms:flex-col cms:gap-1 cms:min-inline-0">
-									<Link
-										href={editor.backUrl}
-										className="cms:flex cms:items-center cms:gap-1 cms:text-sm/6 cms:font-normal cms:text-muted-fg cms:inline-fit cms:hover:text-fg"
-									>
-										<ChevronLeft aria-hidden={true} className="cms:block-4 cms:inline-4" />
-										{descriptor.label}
-									</Link>
-									<Heading className="cms:truncate">{title}</Heading>
-									<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2 cms:text-sm/6">
-										<Badge intent={stateIntent}>{getEntryStateLabel(editor)}</Badge>
-										{hasDraft && review != null && <ReviewBadge status={review.status} />}
-										<span aria-live="polite" className="cms:text-muted-fg">
-											{status.type === "busy" && entryActionLabels[status.action]}
-											{status.type === "done" &&
-												!isDirty &&
-												getResultMessage(status.result, config.locales)}
-											{status.type !== "busy" && isDirty && "Unsaved changes"}
-										</span>
+			<EditorBlocksContext value={blocks}>
+				<FormContext value={context}>
+					<GetValueContext value={getValue}>
+						{/* Not react aria's `Form`: it renders all inputs in it again whenever it renders, i.e. on every keystroke. */}
+						<form
+							className="cms:flex cms:flex-col cms:gap-6"
+							style={
+								{ "--entry-header-block-size": `${String(headerBlockSize)}px` } as CSSProperties
+							}
+							noValidate={true}
+							onSubmit={(event) => {
+								event.preventDefault();
+								void run("save");
+							}}
+						>
+							<FormPropsContext value={formProps}>
+								<div
+									ref={headerRef}
+									className="cms:sticky cms:inset-bs-14 cms:z-20 cms:-mx-4 cms:flex cms:flex-wrap cms:items-end cms:justify-between cms:gap-x-6 cms:gap-y-3 cms:border-be cms:border-border cms:bg-bg/95 cms:p-4 cms:backdrop-blur-md cms:sm:-mx-6 cms:sm:px-6 cms:md:inset-bs-0 cms:lg:-mx-10 cms:lg:px-10"
+								>
+									<div className="cms:flex cms:flex-col cms:gap-1 cms:min-inline-0">
+										<Link
+											href={editor.backUrl}
+											className="cms:flex cms:items-center cms:gap-1 cms:text-sm/6 cms:font-normal cms:text-muted-fg cms:inline-fit cms:hover:text-fg"
+										>
+											<ChevronLeft aria-hidden={true} className="cms:block-4 cms:inline-4" />
+											{descriptor.label}
+										</Link>
+										<Heading className="cms:truncate">{title}</Heading>
+										<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2 cms:text-sm/6">
+											<Badge intent={stateIntent}>{getEntryStateLabel(editor)}</Badge>
+											{hasDraft && review != null && <ReviewBadge status={review.status} />}
+											<span aria-live="polite" className="cms:text-muted-fg">
+												{status.type === "busy" && entryActionLabels[status.action]}
+												{status.type === "done" &&
+													!isDirty &&
+													getResultMessage(status.result, config.locales)}
+												{status.type !== "busy" && isDirty && "Unsaved changes"}
+											</span>
+										</div>
+									</div>
+									<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2">
+										<LanguageMenu
+											onRemove={() => {
+												setConfirm("remove-translation");
+											}}
+										/>
+										{isPublished && (hasDraft || isDirty) && (
+											<Button
+												intent="plain"
+												onPress={() => {
+													setIsShowingChanges(true);
+												}}
+											>
+												<FileDiff aria-hidden={true} />
+												Show changes
+											</Button>
+										)}
+										{!isNew && (
+											<Comments
+												target={target}
+												descriptor={descriptor}
+												data={editor.data}
+												locales={config.locales}
+												locale={locale}
+											/>
+										)}
+										{previewUrl != null && (
+											<Link
+												href={previewUrl}
+												target="_blank"
+												rel="noreferrer"
+												className={buttonStyles({ intent: "plain" })}
+											>
+												<Eye aria-hidden={true} />
+												Preview
+											</Link>
+										)}
+										{siteUrl != null && (
+											<Link
+												href={siteUrl}
+												target="_blank"
+												rel="noreferrer"
+												className={buttonStyles({ intent: "plain" })}
+											>
+												<ExternalLink aria-hidden={true} />
+												View on site
+											</Link>
+										)}
+										{((hasDraft && isPublished) ||
+											reviewActions.canWithdraw ||
+											canDelete ||
+											hasHistory ||
+											canPublishLocale) && (
+											<Menu>
+												<MenuTrigger
+													aria-label="More actions"
+													isDisabled={isBusy}
+													className={buttonStyles({ intent: "plain", size: "sq-md" })}
+												>
+													<EllipsisVertical aria-hidden={true} />
+												</MenuTrigger>
+												<MenuContent
+													placement="bottom end"
+													onAction={(key) => {
+														if (key === "withdraw-review" || key === "approve") {
+															void run(key);
+															return;
+														}
+
+														if (key === "request-changes") {
+															setNote("");
+															setIsRequestingChanges(true);
+															return;
+														}
+
+														if (key === "history") {
+															setIsShowingHistory(true);
+															return;
+														}
+
+														setConfirm(
+															key === "discard" || key === "publish-locale" ? key : "delete",
+														);
+													}}
+												>
+													{canPublishLocale && (
+														<MenuItem id="publish-locale" textValue={`Publish only ${localeLabel}`}>
+															<Globe aria-hidden={true} />
+															<MenuLabel>Publish only {localeLabel}</MenuLabel>
+														</MenuItem>
+													)}
+													{reviewActions.canApprove && (
+														<MenuItem id="approve" textValue="Approve">
+															<Check aria-hidden={true} />
+															<MenuLabel>Approve</MenuLabel>
+														</MenuItem>
+													)}
+													{reviewActions.canRequestChanges && (
+														<MenuItem id="request-changes" textValue="Request changes">
+															<MessageSquareReply aria-hidden={true} />
+															<MenuLabel>Request changes</MenuLabel>
+														</MenuItem>
+													)}
+													{reviewActions.canWithdraw && (
+														<MenuItem id="withdraw-review" textValue="Withdraw review request">
+															<MessageSquareX aria-hidden={true} />
+															<MenuLabel>Withdraw review request</MenuLabel>
+														</MenuItem>
+													)}
+													{hasHistory && (
+														<MenuItem id="history" textValue="History">
+															<History aria-hidden={true} />
+															<MenuLabel>History</MenuLabel>
+														</MenuItem>
+													)}
+													{hasDraft && isPublished && (
+														<MenuItem id="discard" textValue="Discard draft">
+															<Undo2 aria-hidden={true} />
+															<MenuLabel>Discard draft</MenuLabel>
+														</MenuItem>
+													)}
+													{canDelete && (
+														<MenuItem id="delete" textValue="Delete" intent="danger">
+															<Trash2 aria-hidden={true} />
+															<MenuLabel>Delete</MenuLabel>
+														</MenuItem>
+													)}
+												</MenuContent>
+											</Menu>
+										)}
+										<Button
+											type="submit"
+											intent={canPublish || reviewActions.canRequest ? "outline" : "primary"}
+											isDisabled={isBusy}
+										>
+											Save draft
+										</Button>
+										{reviewActions.canRequest && (
+											<Button
+												isDisabled={isBusy}
+												onPress={() => {
+													void run("review");
+												}}
+											>
+												Request review
+											</Button>
+										)}
+										{canPublish && (
+											<Button
+												isDisabled={isBusy}
+												onPress={() => {
+													void run("publish");
+												}}
+											>
+												Publish
+											</Button>
+										)}
 									</div>
 								</div>
-								<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-2">
-									<LanguageMenu
-										onRemove={() => {
-											setConfirm("remove-translation");
-										}}
-									/>
-									{isPublished && (hasDraft || isDirty) && (
-										<Button
-											intent="plain"
-											onPress={() => {
-												setIsShowingChanges(true);
-											}}
-										>
-											<FileDiff aria-hidden={true} />
-											Show changes
-										</Button>
-									)}
-									{!isNew && (
-										<Comments
-											target={target}
-											descriptor={descriptor}
-											data={editor.data}
-											locales={config.locales}
-											locale={locale}
-										/>
-									)}
-									{previewUrl != null && (
-										<Link
-											href={previewUrl}
-											target="_blank"
-											rel="noreferrer"
-											className={buttonStyles({ intent: "plain" })}
-										>
-											<Eye aria-hidden={true} />
-											Preview
-										</Link>
-									)}
-									{siteUrl != null && (
-										<Link
-											href={siteUrl}
-											target="_blank"
-											rel="noreferrer"
-											className={buttonStyles({ intent: "plain" })}
-										>
-											<ExternalLink aria-hidden={true} />
-											View on site
-										</Link>
-									)}
-									{((hasDraft && isPublished) ||
-										reviewActions.canWithdraw ||
-										canDelete ||
-										hasHistory ||
-										canPublishLocale) && (
-										<Menu>
-											<MenuTrigger
-												aria-label="More actions"
-												isDisabled={isBusy}
-												className={buttonStyles({ intent: "plain", size: "sq-md" })}
-											>
-												<EllipsisVertical aria-hidden={true} />
-											</MenuTrigger>
-											<MenuContent
-												placement="bottom end"
-												onAction={(key) => {
-													if (key === "withdraw-review" || key === "approve") {
-														void run(key);
-														return;
-													}
 
-													if (key === "request-changes") {
-														setNote("");
-														setIsRequestingChanges(true);
-														return;
-													}
+								<ModalContent
+									role="alertdialog"
+									size="md"
+									isOpen={confirm != null}
+									onOpenChange={(isOpen) => {
+										if (!isOpen) {
+											setConfirm(null);
+										}
+									}}
+								>
+									{({ close }) => (
+										<>
+											<ModalHeader>
+												<ModalTitle>{confirmation.title}</ModalTitle>
+											</ModalHeader>
+											<ModalBody>
+												<ModalDescription>{confirmation.description}</ModalDescription>
+												{/* Files which are used cannot be deleted, and their page lists where. */}
+												{confirm === "delete" && !isMedia && <EntryUsages target={target} />}
+											</ModalBody>
+											<ModalFooter>
+												<ModalClose intent="outline" autoFocus={true}>
+													Cancel
+												</ModalClose>
+												<Button
+													intent={confirm === "publish-locale" ? "primary" : "danger"}
+													onPress={() => {
+														close();
 
-													if (key === "history") {
-														setIsShowingHistory(true);
-														return;
-													}
+														if (confirm === "remove-translation") {
+															editor.removeTranslation();
+															return;
+														}
 
-													setConfirm(
-														key === "discard" || key === "publish-locale" ? key : "delete",
-													);
-												}}
-											>
-												{canPublishLocale && (
-													<MenuItem id="publish-locale" textValue={`Publish only ${localeLabel}`}>
-														<Globe aria-hidden={true} />
-														<MenuLabel>Publish only {localeLabel}</MenuLabel>
-													</MenuItem>
-												)}
-												{reviewActions.canApprove && (
-													<MenuItem id="approve" textValue="Approve">
-														<Check aria-hidden={true} />
-														<MenuLabel>Approve</MenuLabel>
-													</MenuItem>
-												)}
-												{reviewActions.canRequestChanges && (
-													<MenuItem id="request-changes" textValue="Request changes">
-														<MessageSquareReply aria-hidden={true} />
-														<MenuLabel>Request changes</MenuLabel>
-													</MenuItem>
-												)}
-												{reviewActions.canWithdraw && (
-													<MenuItem id="withdraw-review" textValue="Withdraw review request">
-														<MessageSquareX aria-hidden={true} />
-														<MenuLabel>Withdraw review request</MenuLabel>
-													</MenuItem>
-												)}
-												{hasHistory && (
-													<MenuItem id="history" textValue="History">
-														<History aria-hidden={true} />
-														<MenuLabel>History</MenuLabel>
-													</MenuItem>
-												)}
-												{hasDraft && isPublished && (
-													<MenuItem id="discard" textValue="Discard draft">
-														<Undo2 aria-hidden={true} />
-														<MenuLabel>Discard draft</MenuLabel>
-													</MenuItem>
-												)}
-												{canDelete && (
-													<MenuItem id="delete" textValue="Delete" intent="danger">
-														<Trash2 aria-hidden={true} />
-														<MenuLabel>Delete</MenuLabel>
-													</MenuItem>
-												)}
-											</MenuContent>
-										</Menu>
+														if (confirm === "copy-field") {
+															editor.copyField(copy!.path, copy!.source);
+															return;
+														}
+
+														const action = confirm ?? "delete";
+														void run(action);
+													}}
+												>
+													{confirmation.action}
+												</Button>
+											</ModalFooter>
+										</>
 									)}
-									<Button
-										type="submit"
-										intent={canPublish || reviewActions.canRequest ? "outline" : "primary"}
-										isDisabled={isBusy}
-									>
-										Save draft
-									</Button>
-									{reviewActions.canRequest && (
-										<Button
-											isDisabled={isBusy}
-											onPress={() => {
-												void run("review");
-											}}
-										>
-											Request review
-										</Button>
+								</ModalContent>
+
+								<ModalContent
+									size="md"
+									isOpen={isRequestingChanges}
+									onOpenChange={setIsRequestingChanges}
+								>
+									{({ close }) => (
+										<>
+											<ModalHeader>
+												<ModalTitle>Request changes?</ModalTitle>
+											</ModalHeader>
+											<ModalBody>
+												<TextField
+													value={note}
+													onChange={setNote}
+													maxLength={maxReviewNoteLength}
+													autoFocus={true}
+												>
+													<FieldLabel
+														label="What should be changed?"
+														description="Shown above the draft, until a review is requested again."
+													/>
+													<Textarea />
+												</TextField>
+											</ModalBody>
+											<ModalFooter>
+												<ModalClose intent="outline">Cancel</ModalClose>
+												<Button
+													isDisabled={note.trim() === ""}
+													onPress={() => {
+														close();
+														void run("request-changes", { note });
+													}}
+												>
+													Request changes
+												</Button>
+											</ModalFooter>
+										</>
 									)}
-									{canPublish && (
-										<Button
-											isDisabled={isBusy}
-											onPress={() => {
-												void run("publish");
-											}}
-										>
-											Publish
-										</Button>
-									)}
-								</div>
-							</div>
+								</ModalContent>
 
-							<ModalContent
-								role="alertdialog"
-								size="md"
-								isOpen={confirm != null}
-								onOpenChange={(isOpen) => {
-									if (!isOpen) {
-										setConfirm(null);
-									}
-								}}
-							>
-								{({ close }) => (
-									<>
-										<ModalHeader>
-											<ModalTitle>{confirmation.title}</ModalTitle>
-										</ModalHeader>
-										<ModalBody>
-											<ModalDescription>{confirmation.description}</ModalDescription>
-											{/* Files which are used cannot be deleted, and their page lists where. */}
-											{confirm === "delete" && !isMedia && <EntryUsages target={target} />}
-										</ModalBody>
-										<ModalFooter>
-											<ModalClose intent="outline" autoFocus={true}>
-												Cancel
-											</ModalClose>
-											<Button
-												intent={confirm === "publish-locale" ? "primary" : "danger"}
-												onPress={() => {
-													close();
+								<ModalContent
+									size="3xl"
+									isOpen={isShowingHistory}
+									onOpenChange={setIsShowingHistory}
+								>
+									{({ close }) => <EntryHistory target={target} editor={editor} close={close} />}
+								</ModalContent>
 
-													if (confirm === "remove-translation") {
-														editor.removeTranslation();
-														return;
-													}
+								<ModalContent
+									size="3xl"
+									isOpen={isShowingChanges}
+									onOpenChange={setIsShowingChanges}
+								>
+									<ModalHeader>
+										<ModalTitle>Changes</ModalTitle>
+										<ModalDescription>{getChangesDescription(editor)}</ModalDescription>
+									</ModalHeader>
+									<ModalBody>
+										<ChangesList changes={isShowingChanges ? editor.getChanges() : []} />
+									</ModalBody>
+									<ModalFooter>
+										<ModalClose intent="outline">Close</ModalClose>
+									</ModalFooter>
+								</ModalContent>
 
-													if (confirm === "copy-field") {
-														editor.copyField(copy!.path, copy!.source);
-														return;
-													}
-
-													const action = confirm ?? "delete";
-													void run(action);
-												}}
-											>
-												{confirmation.action}
-											</Button>
-										</ModalFooter>
-									</>
+								{hasDraft && review?.note != null && (
+									<Note intent="warning">
+										<p className="cms:font-medium">{getReviewDescription(review)}</p>
+										<p className="cms:whitespace-pre-wrap">{review.note}</p>
+									</Note>
 								)}
-							</ModalContent>
 
-							<ModalContent
-								size="md"
-								isOpen={isRequestingChanges}
-								onOpenChange={setIsRequestingChanges}
-							>
-								{({ close }) => (
-									<>
-										<ModalHeader>
-											<ModalTitle>Request changes?</ModalTitle>
-										</ModalHeader>
-										<ModalBody>
-											<TextField
-												value={note}
-												onChange={setNote}
-												maxLength={maxReviewNoteLength}
-												autoFocus={true}
-											>
-												<FieldLabel
-													label="What should be changed?"
-													description="Shown above the draft, until a review is requested again."
-												/>
-												<Textarea />
-											</TextField>
-										</ModalBody>
-										<ModalFooter>
-											<ModalClose intent="outline">Cancel</ModalClose>
-											<Button
-												isDisabled={note.trim() === ""}
-												onPress={() => {
-													close();
-													void run("request-changes", { note });
-												}}
-											>
-												Request changes
-											</Button>
-										</ModalFooter>
-									</>
+								{status.type === "error" && (
+									<Note intent="danger" role="alert">
+										{getErrorMessage(status.error, config.locales)}
+									</Note>
 								)}
-							</ModalContent>
 
-							<ModalContent size="3xl" isOpen={isShowingHistory} onOpenChange={setIsShowingHistory}>
-								{({ close }) => <EntryHistory target={target} editor={editor} close={close} />}
-							</ModalContent>
-
-							<ModalContent size="3xl" isOpen={isShowingChanges} onOpenChange={setIsShowingChanges}>
-								<ModalHeader>
-									<ModalTitle>Changes</ModalTitle>
-									<ModalDescription>{getChangesDescription(editor)}</ModalDescription>
-								</ModalHeader>
-								<ModalBody>
-									<ChangesList changes={isShowingChanges ? editor.getChanges() : []} />
-								</ModalBody>
-								<ModalFooter>
-									<ModalClose intent="outline">Close</ModalClose>
-								</ModalFooter>
-							</ModalContent>
-
-							{hasDraft && review?.note != null && (
-								<Note intent="warning">
-									<p className="cms:font-medium">{getReviewDescription(review)}</p>
-									<p className="cms:whitespace-pre-wrap">{review.note}</p>
-								</Note>
-							)}
-
-							{status.type === "error" && (
-								<Note intent="danger" role="alert">
-									{getErrorMessage(status.error, config.locales)}
-								</Note>
-							)}
-
-							{/* Empty for entries which only have translated sections. */}
-							{(isNew || isTranslationMissing || hasOwnFields) && (
-								<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
-									<CardContent className="cms:flex cms:flex-col cms:gap-6">
-										{isNew && (
-											<TextField
-												value={id}
-												onChange={(value) => {
-													editor.setId(value === "" ? undefined : value);
-												}}
-												isInvalid={showIssues && editor.idIssues.length > 0}
-												validationBehavior="aria"
-											>
-												<FieldLabel
-													label="Id"
-													description="Used in the url. Derived from the title, unless changed. Cannot be changed later."
+								{/* Empty for entries which only have translated sections. */}
+								{(isNew || isTranslationMissing || hasOwnFields) && (
+									<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
+										<CardContent className="cms:flex cms:flex-col cms:gap-6">
+											{isNew && (
+												<TextField
+													value={id}
+													onChange={(value) => {
+														editor.setId(value === "" ? undefined : value);
+													}}
+													isInvalid={showIssues && editor.idIssues.length > 0}
+													validationBehavior="aria"
+												>
+													<FieldLabel
+														label="Id"
+														description="Used in the url. Derived from the title, unless changed. Cannot be changed later."
+													/>
+													<Input className="cms:font-mono" />
+													<FieldError>{getIdMessage(editor)}</FieldError>
+												</TextField>
+											)}
+											{isTranslationMissing ? (
+												<MissingTranslation onAdd={editor.addTranslation} />
+											) : descriptor.translatedFields != null && locale != null ? (
+												/** Remounts, since e.g. the rich text editor keeps its own state. */
+												<FieldsControl
+													key={`${locale}:${String(editor.version)}`}
+													fields={descriptor.translatedFields}
+													path={["translations", locale]}
+													value={editor.getValue(["translations", locale])}
+													onChange={(value) => {
+														editor.setValue(["translations", locale], value);
+													}}
 												/>
-												<Input className="cms:font-mono" />
-												<FieldError>{getIdMessage(editor)}</FieldError>
-											</TextField>
-										)}
-										{isTranslationMissing ? (
-											<MissingTranslation onAdd={editor.addTranslation} />
-										) : descriptor.translatedFields != null && locale != null ? (
-											/** Remounts, since e.g. the rich text editor keeps its own state. */
-											<FieldsControl
-												key={`${locale}:${String(editor.version)}`}
-												fields={descriptor.translatedFields}
-												path={["translations", locale]}
-												value={editor.getValue(["translations", locale])}
-												onChange={(value) => {
-													editor.setValue(["translations", locale], value);
-												}}
-											/>
-										) : (
-											<FieldsControl
-												key={editor.version}
-												fields={descriptor.fields}
-												path={[]}
-												value={editor.data}
-												onChange={(value) => {
-													editor.setValue([], value);
-												}}
-											/>
-										)}
-									</CardContent>
-								</Card>
-							)}
-							{descriptor.translatedFields != null && Object.keys(descriptor.fields).length > 0 && (
-								<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
-									<CardContent className="cms:flex cms:flex-col cms:gap-6">
-										<div>
-											<Heading level={2}>Shared content</Heading>
-											<Text>
-												{hasTranslations(descriptor.fields)
-													? "The same in all languages, except for fields which show a language."
-													: "The same in all languages."}
-											</Text>
-										</div>
-										<FieldsControl
-											key={editor.version}
-											fields={descriptor.fields}
-											path={[]}
-											value={editor.data}
-											onChange={(value) => {
-												editor.setValue([], value);
-											}}
-										/>
-									</CardContent>
-								</Card>
-							)}
-						</FormPropsContext>
-					</form>
-				</GetValueContext>
-			</FormContext>
+											) : (
+												<FieldsControl
+													key={editor.version}
+													fields={descriptor.fields}
+													path={[]}
+													value={editor.data}
+													onChange={(value) => {
+														editor.setValue([], value);
+													}}
+												/>
+											)}
+										</CardContent>
+									</Card>
+								)}
+								{descriptor.translatedFields != null &&
+									Object.keys(descriptor.fields).length > 0 && (
+										<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
+											<CardContent className="cms:flex cms:flex-col cms:gap-6">
+												<div>
+													<Heading level={2}>Shared content</Heading>
+													<Text>
+														{hasTranslations(descriptor.fields)
+															? "The same in all languages, except for fields which show a language."
+															: "The same in all languages."}
+													</Text>
+												</div>
+												<FieldsControl
+													key={editor.version}
+													fields={descriptor.fields}
+													path={[]}
+													value={editor.data}
+													onChange={(value) => {
+														editor.setValue([], value);
+													}}
+												/>
+											</CardContent>
+										</Card>
+									)}
+							</FormPropsContext>
+						</form>
+					</GetValueContext>
+				</FormContext>
+			</EditorBlocksContext>
 		</I18nProvider>
 	);
 }

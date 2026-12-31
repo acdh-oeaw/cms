@@ -157,6 +157,13 @@ test("tables, and blocks, are inserted", async ({ editor }) => {
 	await callout.click();
 	await editor.keyboard.type("Careful");
 	await expect(callout).toHaveValue("Careful");
+	/** The form is a component of the app. */
+	await text.getByRole("button", { name: "Warning" }).click();
+	await expect(text.getByRole("button", { name: "Warning" })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+	await expect(callout).toHaveValue("Careful");
 
 	await text.getByText("One", { exact: true }).click();
 	await editor.keyboard.press("End");
@@ -176,8 +183,8 @@ test("tables, and blocks, are inserted", async ({ editor }) => {
 
 	await saveDraft(editor);
 	await editor.reload();
-	/** Collapsed, with the start of its text. */
-	await expect(text.getByRole("button", { name: /^Callout/ })).toContainText("Careful");
+	/** Collapsed, with the preview of the app. */
+	await expect(text.getByText("Important: Careful")).toBeVisible();
 	await text.getByRole("button", { name: "Remove Callout" }).click();
 	await expect(text.getByRole("button", { name: /^Callout/ })).toHaveCount(0);
 	await toolbar.getByRole("button", { name: "Undo" }).click();

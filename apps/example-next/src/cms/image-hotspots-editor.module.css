@@ -1,0 +1,72 @@
+.editor {
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+}
+
+.canvas {
+	position: relative;
+	border-radius: var(--radius);
+	inline-size: fit-content;
+	max-inline-size: 100%;
+	overflow: hidden;
+}
+
+.image {
+	display: block;
+	cursor: crosshair;
+	margin: 0;
+	max-block-size: 30rem;
+	max-inline-size: 100%;
+}
+
+.hotspot {
+	position: absolute;
+	translate: -50% -50%;
+	cursor: grab;
+	border: 2px solid var(--primary-fg);
+	border-radius: 999px;
+	background-color: var(--primary);
+	block-size: 1.75rem;
+	inline-size: 1.75rem;
+	color: var(--primary-fg);
+	font-weight: 600;
+	font-size: 0.75rem;
+	touch-action: none;
+}
+
+.hotspot[aria-pressed="true"] {
+	outline: 3px solid var(--ring);
+}
+
+.hotspot[data-invalid="true"] {
+	background-color: var(--danger);
+	color: var(--danger-fg);
+}
+
+.marker {
+	position: absolute;
+	translate: -50% -50%;
+	border-radius: 999px;
+	background-color: var(--primary);
+	block-size: 0.75rem;
+	inline-size: 0.75rem;
+}
+
+.thumbnail {
+	display: block;
+	margin: 0;
+	max-block-size: 8rem;
+	max-inline-size: 100%;
+}
+
+.hint {
+	margin: 0;
+	color: var(--muted-fg);
+	font-size: 0.875rem;
+}
+
+.actions {
+	display: flex;
+	gap: 0.5rem;
+}

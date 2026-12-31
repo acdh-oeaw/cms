@@ -1,12 +1,42 @@
-import { type BlockStorage, getBlockIssues } from "../../../editor/public.ts";
+import {
+	type BlockForm,
+	type BlockStorage,
+	type Path,
+	getBlockIssues,
+	getIn,
+	setBlockValue,
+} from "../../../editor/public.ts";
 import type { Block } from "../../../schema/public.ts";
+import { mediaCollectionName } from "../../../shared/media-collection-name.ts";
 import type { NodeViewProps } from "@tiptap/core";
 import { computed, type ComputedRef, toRaw } from "vue";
 
-import { useEntryEditor } from "./use-entry-editor.ts";
+import { provideBlockForm } from "../../block-form.ts";
+import { type Form, provideForm, useEntryEditor } from "./use-entry-editor.ts";
 
-/** A custom block in rich text, from the props of its node view. */
-export function useBlock(props: Pick<NodeViewProps, "extension" | "node">): {
+/** Provides the form of a block, whose data is at `path` in the form around it. */
+export function useBlockFormOf(
+	{ getIssues, getValue, setValue }: Form,
+	{ block, path }: { block: () => BlockForm["block"]; path: () => Path },
+): void {
+	const { state } = useEntryEditor();
+
+	provideBlockForm({
+		block,
+		data: () => getValue(path()),
+		path,
+		onChange(data) {
+			setValue(path(), data);
+		},
+		locale: () => state.value.locale,
+		issues: getIssues,
+		showIssues: () => state.value.showIssues,
+		media: () => state.value.referenceOptions[mediaCollectionName] ?? [],
+	});
+}
+
+/** A custom block in rich text, from the props of its node view. Provides its form, which is one of its own. */
+export function useBlock(props: Pick<NodeViewProps, "extension" | "node" | "updateAttributes">): {
 	block: Block;
 	node: ComputedRef<NodeViewProps["node"]>;
 	attributes: ComputedRef<Record<string, unknown>>;
@@ -26,6 +56,15 @@ export function useBlock(props: Pick<NodeViewProps, "extension" | "node">): {
 	 */
 	const node = computed(() => toRaw(props.node));
 	const attributes = computed(() => node.value.attrs as Record<string, unknown>);
+
+	const form = provideForm({
+		getValue: (path) => getIn(attributes.value, path),
+		setValue(path, value) {
+			props.updateAttributes(setBlockValue(block, attributes.value, path, value));
+		},
+		getIssues: () => getBlockIssues(block, attributes.value),
+	});
+	useBlockFormOf(form, { block: () => block, path: () => [] });
 
 	return {
 		block,
