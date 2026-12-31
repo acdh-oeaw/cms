@@ -261,7 +261,8 @@ export async function loadNewEntry(
 		props: {
 			target: { kind: "collection", collection: name },
 			revision,
-			initialData: collection.defaultValue(),
+			/** Created in the browser, because defaults can depend on the timezone. */
+			initialData: undefined,
 			hasDraft: false,
 			isPublished: false,
 			publishedData: undefined,
@@ -347,7 +348,7 @@ export async function loadSingleton(
 		props: {
 			target,
 			revision: draft?.revision ?? published.revision,
-			initialData: draft?.data ?? published.data ?? singleton.defaultValue(),
+			initialData: draft?.data ?? published.data,
 			hasDraft: draft != null,
 			isPublished: published.data !== undefined,
 			publishedData: published.data,

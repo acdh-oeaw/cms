@@ -22,6 +22,8 @@ export interface Field<
 	readonly schema: TSchema;
 	/** Used when creating a new entry. May be invalid, e.g. an empty title, which the editor has to fill in. */
 	readonly defaultValue: () => v.InferOutput<TSchema>;
+	/** Whether the default was set in the config, i.e. is not only the empty value of the field. `optional()` keeps it. */
+	readonly hasDefaultValue?: boolean;
 	/**
 	 * Only set for fields which contain blocks with translated fields: returns the same field, for the locales of the
 	 * config, which are not known when a field is created.
@@ -82,6 +84,29 @@ export interface FieldParams<TValue> {
 	validation?: ReadonlyArray<v.GenericPipeItem<TValue, TValue>>;
 }
 
+/** Functions are called for every new entry, in the browser. */
+export type DefaultValue<TValue> = TValue | (() => TValue);
+
+export interface DefaultValueParams<TValue> {
+	/** For new entries, items, and blocks. Existing ones do not change. */
+	defaultValue?: DefaultValue<TValue>;
+}
+
+/** Without a default, fields start with their empty value, unless they are optional. */
+function createDefault<TValue>(
+	defaultValue: DefaultValue<TValue> | undefined,
+	emptyValue: TValue,
+): { defaultValue: () => TValue; hasDefaultValue: boolean } {
+	return {
+		defaultValue: () => {
+			return typeof defaultValue === "function"
+				? (defaultValue as () => TValue)()
+				: (defaultValue ?? emptyValue);
+		},
+		hasDefaultValue: defaultValue !== undefined,
+	};
+}
+
 /** Entry ids double as path segments in the repository and in urls. */
 export const EntryIdSchema = v.pipe(
 	v.string(),
@@ -117,7 +142,7 @@ export function optional<TField extends Field>(
 		...field,
 		optional: true,
 		schema: v.optional(field.schema),
-		defaultValue: () => undefined,
+		defaultValue: () => (field.hasDefaultValue === true ? field.defaultValue() : undefined),
 		withLocales:
 			field.withLocales != null
 				? (locales) => optional(field.withLocales!(locales) as TField)
@@ -140,29 +165,29 @@ export function readOnly<TField extends Field>(
 
 export type TextField = Field<"text", v.GenericSchema<string>>;
 
-export function text(params: FieldParams<string>): TextField {
-	const { label, description, validation } = params;
+export function text(params: DefaultValueParams<string> & FieldParams<string>): TextField {
+	const { label, description, validation, defaultValue } = params;
 
 	return {
 		kind: "text",
 		label,
 		description,
 		schema: refine(v.pipe(v.string(), v.trim()), validation),
-		defaultValue: () => "",
+		...createDefault(defaultValue, ""),
 	};
 }
 
 export type TextareaField = Field<"textarea", v.GenericSchema<string>>;
 
-export function textarea(params: FieldParams<string>): TextareaField {
-	const { label, description, validation } = params;
+export function textarea(params: DefaultValueParams<string> & FieldParams<string>): TextareaField {
+	const { label, description, validation, defaultValue } = params;
 
 	return {
 		kind: "textarea",
 		label,
 		description,
 		schema: refine(v.pipe(v.string(), v.trim()), validation),
-		defaultValue: () => "",
+		...createDefault(defaultValue, ""),
 	};
 }
 
@@ -191,12 +216,13 @@ const LinkSchema = v.pipe(
 );
 
 export function url(
-	params: FieldParams<string> & {
-		/** Also accept links to the site itself, i.e. paths like `/about`, and fragments like `#contact`. */
-		allowRelative?: boolean;
-	},
+	params: DefaultValueParams<string> &
+		FieldParams<string> & {
+			/** Also accept links to the site itself, i.e. paths like `/about`, and fragments like `#contact`. */
+			allowRelative?: boolean;
+		},
 ): UrlField {
-	const { label, description, validation, allowRelative = false } = params;
+	const { label, description, validation, defaultValue, allowRelative = false } = params;
 
 	return {
 		kind: "url",
@@ -204,21 +230,21 @@ export function url(
 		description,
 		allowRelative,
 		schema: refine(allowRelative ? LinkSchema : AbsoluteUrlSchema, validation),
-		defaultValue: () => "",
+		...createDefault(defaultValue, ""),
 	};
 }
 
 export type EmailField = Field<"email", v.GenericSchema<string>>;
 
-export function email(params: FieldParams<string>): EmailField {
-	const { label, description, validation } = params;
+export function email(params: DefaultValueParams<string> & FieldParams<string>): EmailField {
+	const { label, description, validation, defaultValue } = params;
 
 	return {
 		kind: "email",
 		label,
 		description,
 		schema: refine(v.pipe(v.string(), v.trim(), v.email()), validation),
-		defaultValue: () => "",
+		...createDefault(defaultValue, ""),
 	};
 }
 
@@ -226,8 +252,10 @@ export interface NumberField extends Field<"number", v.GenericSchema<number>> {
 	readonly integer: boolean;
 }
 
-export function number(params: FieldParams<number> & { integer?: boolean }): NumberField {
-	const { label, description, validation, integer = false } = params;
+export function number(
+	params: DefaultValueParams<number> & FieldParams<number> & { integer?: boolean },
+): NumberField {
+	const { label, description, validation, defaultValue, integer = false } = params;
 
 	return {
 		kind: "number",
@@ -235,53 +263,69 @@ export function number(params: FieldParams<number> & { integer?: boolean }): Num
 		description,
 		integer,
 		schema: refine(integer ? v.pipe(v.number(), v.integer()) : v.number(), validation),
-		defaultValue: () => 0,
+		...createDefault(defaultValue, 0),
 	};
 }
 
 export type BooleanField = Field<"boolean", v.GenericSchema<boolean>>;
 
 export function boolean(
-	params: Omit<FieldParams<boolean>, "validation"> & { defaultValue?: boolean },
+	params: Omit<FieldParams<boolean>, "validation"> & DefaultValueParams<boolean>,
 ): BooleanField {
-	const { label, description, defaultValue = false } = params;
+	const { label, description, defaultValue } = params;
 
 	return {
 		kind: "boolean",
 		label,
 		description,
 		schema: v.boolean(),
-		defaultValue: () => defaultValue,
+		...createDefault(defaultValue, false),
 	};
 }
 
 /** Stored as an iso date string, i.e. `yyyy-mm-dd`, which sorts lexicographically. */
 export type DateField = Field<"date", v.GenericSchema<string>>;
 
-export function date(params: FieldParams<string>): DateField {
-	const { label, description, validation } = params;
+/** In the local timezone, i.e. the one of the editor. */
+function getToday(): string {
+	const now = new Date();
+
+	return [
+		String(now.getFullYear()).padStart(4, "0"),
+		String(now.getMonth() + 1).padStart(2, "0"),
+		String(now.getDate()).padStart(2, "0"),
+	].join("-");
+}
+
+export function date(
+	params: FieldParams<string> & {
+		/** An iso date, or the current day in the timezone of the editor. */
+		defaultValue?: DefaultValue<string> | "today";
+	},
+): DateField {
+	const { label, description, validation, defaultValue } = params;
 
 	return {
 		kind: "date",
 		label,
 		description,
 		schema: refine(v.pipe(v.string(), v.isoDate()), validation),
-		defaultValue: () => "",
+		...createDefault(defaultValue === "today" ? getToday : defaultValue, ""),
 	};
 }
 
 /** Stored as an iso timestamp string, which sorts lexicographically when all values use the same timezone offset. */
 export type DateTimeField = Field<"datetime", v.GenericSchema<string>>;
 
-export function datetime(params: FieldParams<string>): DateTimeField {
-	const { label, description, validation } = params;
+export function datetime(params: DefaultValueParams<string> & FieldParams<string>): DateTimeField {
+	const { label, description, validation, defaultValue } = params;
 
 	return {
 		kind: "datetime",
 		label,
 		description,
 		schema: refine(v.pipe(v.string(), v.isoTimestamp()), validation),
-		defaultValue: () => "",
+		...createDefault(defaultValue, ""),
 	};
 }
 
@@ -301,7 +345,8 @@ export function select<const TValue extends string>(params: {
 	label: string;
 	description?: string;
 	options: ReadonlyArray<SelectOption<TValue>>;
-	defaultValue: NoInfer<TValue>;
+	/** Without one, nothing is selected at first. */
+	defaultValue?: DefaultValue<NoInfer<TValue>>;
 }): SelectField<TValue> {
 	const { label, description, options, defaultValue } = params;
 
@@ -311,7 +356,7 @@ export function select<const TValue extends string>(params: {
 		description,
 		options,
 		schema: v.picklist(options.map((option) => option.value)),
-		defaultValue: () => defaultValue,
+		...createDefault<TValue>(defaultValue, "" as TValue),
 	};
 }
 
@@ -326,8 +371,9 @@ export function multiSelect<const TValue extends string>(params: {
 	label: string;
 	description?: string;
 	options: ReadonlyArray<SelectOption<TValue>>;
+	defaultValue?: DefaultValue<ReadonlyArray<NoInfer<TValue>>>;
 }): MultiSelectField<TValue> {
-	const { label, description, options } = params;
+	const { label, description, options, defaultValue } = params;
 
 	return {
 		kind: "multiSelect",
@@ -341,7 +387,7 @@ export function multiSelect<const TValue extends string>(params: {
 				createMessage({ code: "duplicates" }, "Must not contain duplicates."),
 			),
 		),
-		defaultValue: () => [],
+		...createDefault<Array<TValue>>(defaultValue as DefaultValue<Array<TValue>> | undefined, []),
 	};
 }
 

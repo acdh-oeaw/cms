@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, test } from "bun:test";
+import { describe, expect, expectTypeOf, test, setSystemTime } from "bun:test";
 
 import * as v from "valibot";
 
@@ -30,6 +30,44 @@ describe("fields", () => {
 		expect(field.defaultValue()).toBeUndefined();
 		expect(v.is(field.schema, undefined)).toBe(true);
 		expect(v.is(field.schema, "not an email")).toBe(false);
+	});
+
+	test("fields start with their default value, also optional ones", () => {
+		const options = [{ value: "a", label: "A" }] as const;
+		let count = 0;
+
+		expect(fields.text({ label: "Version", defaultValue: "1.0.0" }).defaultValue()).toBe("1.0.0");
+		expect(fields.number({ label: "Position", defaultValue: 50 }).defaultValue()).toBe(50);
+		expect(
+			fields.multiSelect({ label: "Tags", options, defaultValue: ["a"] }).defaultValue(),
+		).toEqual(["a"]);
+
+		const counter = fields.number({ label: "Count", defaultValue: () => (count += 1) });
+		expect([counter.defaultValue(), counter.defaultValue()]).toEqual([1, 2]);
+
+		expect(optional(fields.number({ label: "A", defaultValue: 0 })).defaultValue()).toBe(0);
+		expect(optional(fields.number({ label: "A" })).defaultValue()).toBeUndefined();
+		expect(optional(fields.boolean({ label: "A" })).defaultValue()).toBeUndefined();
+		expect(optional(fields.select({ label: "A", options })).defaultValue()).toBeUndefined();
+		expect(optional(fields.select({ label: "A", options, defaultValue: "a" })).defaultValue()).toBe(
+			"a",
+		);
+	});
+
+	test("a select without a default value has to be filled in", () => {
+		const field = fields.select({ label: "A", options: [{ value: "a", label: "A" }] });
+
+		expect(v.is(field.schema, field.defaultValue())).toBe(false);
+	});
+
+	test("today is the current day in the local timezone", () => {
+		const field = fields.date({ label: "Date", defaultValue: "today" });
+
+		setSystemTime(new Date(2026, 0, 5, 0, 30));
+		expect(field.defaultValue()).toBe("2026-01-05");
+		setSystemTime(new Date(2026, 0, 5, 23, 30));
+		expect(field.defaultValue()).toBe("2026-01-05");
+		setSystemTime();
 	});
 
 	test("date only accepts iso dates", () => {
