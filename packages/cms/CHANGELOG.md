@@ -1,5 +1,19 @@
 # @acdh-oeaw/cms
 
+## 0.6.0
+
+### Minor Changes
+
+- [#101](https://github.com/acdh-oeaw/cms/pull/101) [`77f852c`](https://github.com/acdh-oeaw/cms/commit/77f852c7e5b18db71a34fa612aa038886bcf04dc) Thanks [@stefanprobst](https://github.com/stefanprobst)! - replace the form of custom blocks, inline blocks, and sections with components of your own, and what is shown while it is closed, e.g. inline blocks in the text, with the option `blocks` of `createEntryEditor()` for next.js, or a module which exports `blocks`, for the option `components` of the integration for astro, and of `cms.admin` for nuxt. they are built with `useBlockForm()`, `<BlockField>`, and `<BlockFields>`, from `@acdh-oeaw/cms/react` and `@acdh-oeaw/cms/admin/components/block-editor`, or `@acdh-oeaw/cms/nuxt/block-editor` for vue. for admin uis of your own, `@acdh-oeaw/cms/editor` exports `createBlockForm()`, the editor for entries has `addMedia()`, and media options have the `url`, `width`, and `height` of the original
+
+- [#99](https://github.com/acdh-oeaw/cms/pull/99) [`8bfea6b`](https://github.com/acdh-oeaw/cms/commit/8bfea6b71286df8c8916a37f6ab828c6e431e32e) Thanks [@stefanprobst](https://github.com/stefanprobst)! - support audio files in the media library: wav, mp3, ogg, and m4a. audio, and video, files are served inline, instead of as a download, and in parts when a browser asks for these, so that they can be played, and seeking works
+
+### Patch Changes
+
+- [#98](https://github.com/acdh-oeaw/cms/pull/98) [`7f0f473`](https://github.com/acdh-oeaw/cms/commit/7f0f4735515bc0a7fe833ee6465991808b9f5f61) Thanks [@stefanprobst](https://github.com/stefanprobst)! - document how to set up a github app, which is enough for both content storage, and the sign-in
+
+- [#99](https://github.com/acdh-oeaw/cms/pull/99) [`8bfea6b`](https://github.com/acdh-oeaw/cms/commit/8bfea6b71286df8c8916a37f6ab828c6e431e32e) Thanks [@stefanprobst](https://github.com/stefanprobst)! - fix serving files from s3 with the client of bun, which failed for all files except resized images
+
 ## 0.5.0
 
 ### Minor Changes
