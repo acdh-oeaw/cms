@@ -355,4 +355,6 @@ test("commits and reads binary files", async () => {
 	expect(await storage.readFile(revision, "content/media/photo-a1/missing.png")).toBeUndefined();
 	expect(await storage.list(revision, "content/media")).toEqual(["photo-a1"]);
 	expect(github.requests.filter((request) => request === "POST /git/blobs")).toHaveLength(1);
+	/** The storage has the file already, and does not download it again. */
+	expect(count(github.requests, "GET /git/blobs/")).toBe(0);
 });
