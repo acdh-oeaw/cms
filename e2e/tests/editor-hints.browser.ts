@@ -32,9 +32,12 @@ async function expectIdAfterTitle(editor: Page): Promise<void> {
 	await expect(id).toHaveValue("hello-world");
 	const titleBox = (await title.boundingBox())!;
 	const idBox = (await id.boundingBox())!;
-	const summaryBox = (await editor.getByRole("textbox", { name: "Summary" }).boundingBox())!;
+	const contentBox = (await editor
+		.locator('[data-field$="content"] [contenteditable]')
+		.first()
+		.boundingBox())!;
 	expect(idBox.y).toBeGreaterThan(titleBox.y);
-	expect(idBox.y).toBeLessThan(summaryBox.y);
+	expect(idBox.y).toBeLessThan(contentBox.y);
 }
 
 for (const [name, baseURL] of [

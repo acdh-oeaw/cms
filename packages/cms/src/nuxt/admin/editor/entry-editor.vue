@@ -12,8 +12,8 @@ import {
 	getReviewDescription,
 } from "../../../admin/shared/messages.ts";
 import type { EditorProps } from "../../../admin/pages-public.ts";
-import { getEditorLanguages, getReviewActions, getTextLanguage } from "../../../editor/public.ts";
-import { hasTranslations, isTranslatable } from "../../../schema/public.ts";
+import { getEditorLanguages, getEntryLayout, getReviewActions } from "../../../editor/public.ts";
+import { isTranslatable } from "../../../schema/public.ts";
 import {
 	Check,
 	ChevronLeft,
@@ -43,10 +43,11 @@ import StatusBadge from "../status-badge.vue";
 import ConfirmDialog from "./confirm-dialog.vue";
 import EntryChanges from "./entry-changes.vue";
 import EntryComments from "./entry-comments.vue";
+import EntryFields from "./entry-fields.vue";
 import EntryId from "./entry-id.vue";
 import EntryHistory from "./entry-history.vue";
 import EntryUsages from "./entry-usages.vue";
-import FieldsControl from "./fields-control.vue";
+import FieldsCard from "./fields-card.vue";
 import IssueFields from "./issue-fields.vue";
 import LanguageMenu from "./language-menu.vue";
 import RequestChanges from "./request-changes.vue";
@@ -63,22 +64,17 @@ const { locales } = config;
 /** Neither changes. */
 const { descriptor } = state.value;
 const { translatedFields } = descriptor;
+const layout = getEntryLayout(descriptor);
 /** The field the id of a new entry is derived from, and shown after. */
 const idSource =
 	state.value.isNew && descriptor.kind === "collection" ? descriptor.slug.from : undefined;
 
-const translatedPath = computed(() => ["translations", state.value.locale!]);
 const languages = computed(() => {
 	const { locale } = state.value;
 
 	return isTranslatable(descriptor) && locale != null
 		? getEditorLanguages({ ...state.value, locale }, locales)
 		: undefined;
-});
-const textLanguage = computed(() => {
-	const { locale } = state.value;
-
-	return locale != null ? getTextLanguage(locale, locales[locale]!) : undefined;
 });
 
 const stateIntent = computed(() => {
@@ -182,6 +178,7 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 	<form
 		ref="form"
 		novalidate
+		:data-entry-layout="layout.side != null ? 'side' : undefined"
 		:style="{ '--entry-header-block-size': `${headerSize}px` }"
 		@submit.prevent="actions.run('save')"
 	>
@@ -307,60 +304,36 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 			<IssueFields :form="form" />
 		</div>
 
-		<!-- The fields are created anew with other data, since some keep what is being entered. -->
-		<div class="card">
-			<EntryId
-				v-if="
-					languages?.isMissing &&
-					idSource != null &&
-					Object.hasOwn(translatedFields ?? {}, idSource)
-				"
-			/>
-			<EmptyState v-if="languages?.isMissing">
-				This entry is not translated to {{ languages.selected.label }} yet.
-				<div class="actions">
-					<Button @click="() => actions.addTranslation()">
-						<Plus aria-hidden="true" />
-						Add translation
-					</Button>
-					<Button
-						v-for="source in languages.others"
-						:key="source.id"
-						@click="() => actions.addTranslation(source.id)"
-					>
-						<Copy aria-hidden="true" />
-						Copy from {{ source.label }}
-					</Button>
+		<!-- The layout of the admin ui is wider with fields at the side. -->
+		<div class="container">
+			<div class="columns" :data-side="layout.side != null ? '' : undefined">
+				<div class="column">
+					<FieldsCard v-if="languages?.isMissing">
+						<EntryId v-if="idSource != null && Object.hasOwn(translatedFields ?? {}, idSource)" />
+						<EmptyState>
+							This entry is not translated to {{ languages.selected.label }} yet.
+							<div class="actions">
+								<Button @click="() => actions.addTranslation()">
+									<Plus aria-hidden="true" />
+									Add translation
+								</Button>
+								<Button
+									v-for="source in languages.others"
+									:key="source.id"
+									@click="() => actions.addTranslation(source.id)"
+								>
+									<Copy aria-hidden="true" />
+									Copy from {{ source.label }}
+								</Button>
+							</div>
+						</EmptyState>
+					</FieldsCard>
+					<EntryFields :fields="layout.main" :id-source="idSource" />
 				</div>
-			</EmptyState>
-			<FieldsControl
-				v-else-if="translatedFields != null"
-				:key="`${state.locale}:${state.version}`"
-				:fields="translatedFields"
-				:path="translatedPath"
-				:language="textLanguage"
-			>
-				<template #after="{ field }"><EntryId v-if="field === idSource" /></template>
-			</FieldsControl>
-			<FieldsControl v-else :key="state.version" :fields="descriptor.fields" :path="[]">
-				<template #after="{ field }"><EntryId v-if="field === idSource" /></template>
-			</FieldsControl>
-		</div>
-
-		<div v-if="translatedFields != null && Object.keys(descriptor.fields).length > 0" class="card">
-			<div>
-				<h2>Shared content</h2>
-				<p>
-					{{
-						hasTranslations(descriptor.fields)
-							? "The same in all languages, except for fields which show a language."
-							: "The same in all languages."
-					}}
-				</p>
+				<div v-if="layout.side != null" class="column">
+					<EntryFields :fields="layout.side" />
+				</div>
 			</div>
-			<FieldsControl :key="state.version" :fields="descriptor.fields" :path="[]">
-				<template #after="{ field }"><EntryId v-if="field === idSource" /></template>
-			</FieldsControl>
 		</div>
 	</form>
 
@@ -465,24 +438,33 @@ h1 {
 	white-space: pre-wrap;
 }
 
-.card {
+.container {
+	container-type: inline-size;
+}
+
+.columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-items: start;
+	gap: 1.5rem;
+}
+
+@container (width >= 56rem) {
+	.columns[data-side] {
+		grid-template-columns: minmax(0, 1fr) 20rem;
+	}
+}
+
+@container (width >= 72rem) {
+	.columns[data-side] {
+		grid-template-columns: minmax(0, 1fr) 24rem;
+	}
+}
+
+.column {
 	display: flex;
 	flex-direction: column;
 	gap: 1.5rem;
-	padding: 1.5rem;
-	border: 1px solid var(--border);
-	border-radius: calc(var(--radius) * 1.4);
-	background: var(--card);
-}
-
-.card h2 {
-	font-size: 1.125rem;
-	font-weight: 600;
-}
-
-.card h2 + p {
-	color: var(--muted-fg);
-	font-size: 0.875rem;
 }
 
 .danger {

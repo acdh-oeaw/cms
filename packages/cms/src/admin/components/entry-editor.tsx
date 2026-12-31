@@ -62,6 +62,7 @@ import { TextField } from "./ui/text-field.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 import { Text } from "./ui/text.tsx";
 import { focusField } from "../../editor/focus-field.ts";
+import { type LayoutFields, getEntryLayout } from "../../editor/layout.ts";
 import type { Path } from "../../editor/form.ts";
 import type { IssueField } from "../../editor/issue-fields.ts";
 import type { EntryEditorOptions } from "../../editor/entry-editor.ts";
@@ -167,8 +168,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 			? "secondary"
 			: "outline";
 
-	const hasOwnFields =
-		descriptor.translatedFields == null || Object.keys(descriptor.translatedFields).length > 0;
+	const layout = getEntryLayout(descriptor);
 	const isTranslationMissing =
 		isTranslatable(descriptor) && locale != null && !entryLocales.includes(locale);
 
@@ -272,6 +272,68 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		};
 	}, [issues, showIssues, referenceOptions, addMedia, collectionLabels, translation]);
 
+	/** Remounts with another language, or other data, since e.g. the rich text editor keeps its own state. */
+	function renderFields(fields: LayoutFields): ReactNode {
+		const ownPath =
+			descriptor.translatedFields != null && locale != null ? ["translations", locale] : [];
+
+		return (
+			<>
+				{/* Empty for entries which only have translated sections. */}
+				{!isTranslationMissing && Object.keys(fields.own).length > 0 && (
+					<FieldsCard>
+						<FieldsControl
+							key={`${locale ?? ""}:${String(editor.version)}`}
+							fields={fields.own}
+							after={idField}
+							path={ownPath}
+							value={editor.getValue(ownPath)}
+							onChange={(value) => {
+								editor.setValue(ownPath, value);
+							}}
+						/>
+					</FieldsCard>
+				)}
+				{Object.keys(fields.shared).length > 0 && (
+					<FieldsCard>
+						<div>
+							<Heading level={2}>Shared content</Heading>
+							<Text>
+								{hasTranslations(fields.shared)
+									? "The same in all languages, except for fields which show a language."
+									: "The same in all languages."}
+							</Text>
+						</div>
+						<FieldsControl
+							key={editor.version}
+							fields={fields.shared}
+							after={idField}
+							path={[]}
+							value={editor.data}
+							onChange={(value) => {
+								editor.setValue([], value);
+							}}
+						/>
+					</FieldsCard>
+				)}
+			</>
+		);
+	}
+
+	const mainFields = (
+		<>
+			{isTranslationMissing && (
+				<FieldsCard>
+					{descriptor.translatedFields != null &&
+						Object.hasOwn(descriptor.translatedFields, idField?.name ?? "") &&
+						idField?.content}
+					<MissingTranslation onAdd={editor.addTranslation} />
+				</FieldsCard>
+			)}
+			{renderFields(layout.main)}
+		</>
+	);
+
 	/**
 	 * The admin ui is english-only - also for editors whose browser prefers another language, for which react aria's
 	 * strings are not bundled, if the app limits them, see the readme.
@@ -284,6 +346,8 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 						{/* Not react aria's `Form`: it renders all inputs in it again whenever it renders, i.e. on every keystroke. */}
 						<form
 							ref={formRef}
+							/** The layout of the admin ui is wider with it. */
+							data-entry-layout={layout.side != null ? "side" : undefined}
 							className="cms:flex cms:flex-col cms:gap-6"
 							style={
 								{ "--entry-header-block-size": `${String(headerBlockSize)}px` } as CSSProperties
@@ -617,74 +681,31 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									</Note>
 								)}
 
-								{/* Empty for entries which only have translated sections. */}
-								{(isTranslationMissing || hasOwnFields) && (
-									<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
-										<CardContent className="cms:flex cms:flex-col cms:gap-6">
-											{isTranslationMissing ? (
-												<>
-													{descriptor.translatedFields != null &&
-														Object.hasOwn(descriptor.translatedFields, idField?.name ?? "") &&
-														idField?.content}
-													<MissingTranslation onAdd={editor.addTranslation} />
-												</>
-											) : descriptor.translatedFields != null && locale != null ? (
-												/** Remounts, since e.g. the rich text editor keeps its own state. */
-												<FieldsControl
-													key={`${locale}:${String(editor.version)}`}
-													fields={descriptor.translatedFields}
-													after={idField}
-													path={["translations", locale]}
-													value={editor.getValue(["translations", locale])}
-													onChange={(value) => {
-														editor.setValue(["translations", locale], value);
-													}}
-												/>
-											) : (
-												<FieldsControl
-													key={editor.version}
-													fields={descriptor.fields}
-													after={idField}
-													path={[]}
-													value={editor.data}
-													onChange={(value) => {
-														editor.setValue([], value);
-													}}
-												/>
-											)}
-										</CardContent>
-									</Card>
+								{layout.side == null ? (
+									mainFields
+								) : (
+									<div className="cms:@container">
+										<div className="cms:grid cms:grid-cols-[minmax(0,1fr)] cms:items-start cms:gap-6 cms:@4xl:grid-cols-[minmax(0,1fr)_20rem] cms:@6xl:grid-cols-[minmax(0,1fr)_24rem]">
+											<div className="cms:flex cms:flex-col cms:gap-6">{mainFields}</div>
+											<div className="cms:flex cms:flex-col cms:gap-6">
+												{renderFields(layout.side)}
+											</div>
+										</div>
+									</div>
 								)}
-								{descriptor.translatedFields != null &&
-									Object.keys(descriptor.fields).length > 0 && (
-										<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
-											<CardContent className="cms:flex cms:flex-col cms:gap-6">
-												<div>
-													<Heading level={2}>Shared content</Heading>
-													<Text>
-														{hasTranslations(descriptor.fields)
-															? "The same in all languages, except for fields which show a language."
-															: "The same in all languages."}
-													</Text>
-												</div>
-												<FieldsControl
-													key={editor.version}
-													fields={descriptor.fields}
-													after={idField}
-													path={[]}
-													value={editor.data}
-													onChange={(value) => {
-														editor.setValue([], value);
-													}}
-												/>
-											</CardContent>
-										</Card>
-									)}
 							</FormPropsContext>
 						</form>
 					</GetValueContext>
 				</FormContext>
 			</EditorBlocksContext>
 		</I18nProvider>
+	);
+}
+
+function FieldsCard(props: { children: ReactNode }): ReactNode {
+	return (
+		<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
+			<CardContent className="cms:flex cms:flex-col cms:gap-6">{props.children}</CardContent>
+		</Card>
 	);
 }

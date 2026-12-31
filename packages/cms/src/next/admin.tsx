@@ -74,7 +74,9 @@ export function createAdminLayout(
 					{...getNavigation(cms, { brand, links, userName: session.identity.name })}
 				/>
 				<main className="cms:w-full cms:min-w-0 cms:flex-1 cms:px-4 cms:py-8 cms:sm:px-6 cms:lg:px-10">
-					<div className="cms:mx-auto cms:max-w-5xl">{children}</div>
+					<div className="cms:mx-auto cms:max-w-5xl cms:has-[[data-entry-layout=side]]:max-w-7xl">
+						{children}
+					</div>
 				</main>
 			</div>
 		);

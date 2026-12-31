@@ -67,6 +67,9 @@ export const config = defineConfig({
 - `slug.from` is the field the ID of a new entry is derived from. IDs are part of URLs and paths, consist of lowercase
   letters, digits, and single hyphens, and do not change when the field does. `id.validation` adds rules for new IDs,
   e.g. to reserve some.
+- `contentField` is the field an entry mostly consists of, e.g. `contentField: "content"` for articles. The editor shows it
+  in the main area, below the field the ID is derived from, and all other fields at the side, or below it on narrow
+  screens. It must be a `richText`, or `blocks` field. Without it, all fields are in one column.
 - `preview` returns the public URL of an entry. Without it, the admin UI has no links to the site, and
   `getContentPaths()`, e.g. for sitemaps, leaves the entries out.
 - `previewPath`, next to `collections`, is where a site with prerendered pages has its previews, see

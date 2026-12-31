@@ -18,6 +18,7 @@ export {
 } from "./form.ts";
 export { focusField } from "./focus-field.ts";
 export { type IssueField, getIssueFields } from "./issue-fields.ts";
+export { type EntryLayout, type LayoutFields, getEntryLayout } from "./layout.ts";
 export {
 	type CommentsActions,
 	type CommentsState,

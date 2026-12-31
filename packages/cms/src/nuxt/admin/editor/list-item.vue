@@ -75,6 +75,10 @@ const hasErrors = computed(() => getNestedIssues(issues.value, toDotPath(props.p
 </template>
 
 <style scoped>
+.list-item {
+	container-type: inline-size;
+}
+
 .list-item[data-moving] {
 	opacity: 0.5;
 }
@@ -93,7 +97,7 @@ const hasErrors = computed(() => getNestedIssues(issues.value, toDotPath(props.p
 }
 
 /** The buttons go below the field, where they would leave it too little room. */
-@media (width < 40rem) {
+@container (width < 28rem) {
 	.content {
 		flex-basis: calc(100% - 2rem);
 	}

@@ -57,7 +57,7 @@ export function CollapseButton(props: {
 				aria-controls={contentId}
 				data-expands={path != null ? toDotPath(path) : undefined}
 				onPress={onToggle}
-				className="cms:flex-1 cms:justify-start cms:min-inline-0"
+				className="cms:flex-[1_1_9rem] cms:justify-start cms:min-inline-0"
 			>
 				<ChevronDown
 					aria-hidden={true}

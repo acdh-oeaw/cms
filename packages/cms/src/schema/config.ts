@@ -78,6 +78,11 @@ export interface Collection<TFields extends Fields = Fields> extends StoredField
 	 */
 	readonly id?: { readonly validation?: ReadonlyArray<v.GenericPipeItem<string, string>> };
 	readonly sort?: { readonly field: keyof TFields & string; readonly direction: "asc" | "desc" };
+	/**
+	 * The field an entry mostly consists of: rich text, or blocks. The editor shows it in the main area, below the field the
+	 * id is derived from, and all other fields at the side.
+	 */
+	readonly contentField?: keyof TFields & string;
 	readonly fields: TFields;
 	readonly schema: FieldsSchema<TFields>;
 	/** Validates the id of a new entry: `EntryIdSchema`, and the collection's own `id.validation`. */
@@ -93,7 +98,7 @@ export interface TranslatedCollection<
 	TTranslatedFields extends Fields = Fields,
 > extends Omit<
 	Collection<TFields>,
-	"defaultValue" | "preview" | "schema" | "slug" | "sort" | "~types"
+	"contentField" | "defaultValue" | "preview" | "schema" | "slug" | "sort" | "~types"
 > {
 	readonly "~types"?: Types<
 		InferLocalizedFields<TFields> & InferFields<TTranslatedFields>,
@@ -104,6 +109,8 @@ export interface TranslatedCollection<
 		readonly field: keyof (TFields & TTranslatedFields) & string;
 		readonly direction: "asc" | "desc";
 	};
+	/** See `Collection["contentField"]`. */
+	readonly contentField?: keyof (TFields & TTranslatedFields) & string;
 	/** Validated as a whole: an entry either is translated to a locale, with all required fields, or it is not. */
 	readonly translatedFields: TTranslatedFields;
 	readonly schema: v.GenericSchema<unknown, TranslatedData<TFields, TTranslatedFields>>;
@@ -201,6 +208,11 @@ export interface Singleton<TFields extends Fields = Fields> extends StoredFields
 	readonly label: string;
 	/** Directory in the content repository which holds the singleton's `index.json`. */
 	readonly path: string;
+	/**
+	 * The field the singleton mostly consists of: rich text, or blocks. The editor shows it in the main area, and all other
+	 * fields at the side.
+	 */
+	readonly contentField?: keyof TFields & string;
 	readonly fields: TFields;
 	readonly schema: FieldsSchema<TFields>;
 	readonly defaultValue: () => InferFields<TFields>;
@@ -211,11 +223,16 @@ export interface Singleton<TFields extends Fields = Fields> extends StoredFields
 export interface TranslatedSingleton<
 	TFields extends Fields = Fields,
 	TTranslatedFields extends Fields = Fields,
-> extends Omit<Singleton<TFields>, "defaultValue" | "fields" | "preview" | "schema" | "~types"> {
+> extends Omit<
+	Singleton<TFields>,
+	"contentField" | "defaultValue" | "fields" | "preview" | "schema" | "~types"
+> {
 	readonly "~types"?: Types<
 		InferLocalizedFields<TFields> & InferFields<TTranslatedFields>,
 		InferFields<TFields>
 	>;
+	/** See `Singleton["contentField"]`. */
+	readonly contentField?: keyof (TFields & TTranslatedFields) & string;
 	/** Fields which are the same in all locales, if there are any. */
 	readonly fields: TFields;
 	readonly translatedFields: TTranslatedFields;
@@ -251,6 +268,7 @@ export interface AnyCollection extends StoredFields {
 	readonly path: string;
 	readonly slug: { readonly from: string };
 	readonly sort?: { readonly field: string; readonly direction: "asc" | "desc" };
+	readonly contentField?: string;
 	readonly fields: Fields;
 	readonly translatedFields?: Fields;
 	readonly schema: v.GenericSchema;
@@ -265,6 +283,7 @@ export interface AnySingleton extends StoredFields {
 	readonly kind: "singleton";
 	readonly label: string;
 	readonly path: string;
+	readonly contentField?: string;
 	readonly fields: Fields;
 	readonly translatedFields?: Fields;
 	readonly schema: v.GenericSchema;
@@ -432,6 +451,8 @@ export function defineConfig<
 
 		paths.push([name, item.path]);
 
+		checkContentField(name, item);
+
 		forEachField(item.storedFields, (field, fieldPath) => {
 			if (field.kind === "richText") {
 				for (const target of (field as RichTextField).linkCollections) {
@@ -515,6 +536,22 @@ function completeAll<T extends Readonly<Record<string, AnyCollection | AnySingle
 			return [name, { ...item, ...deriveFromFields(fields, translatedFields, locales) }];
 		}),
 	) as T;
+}
+
+function checkContentField(name: string, item: AnyCollection | AnySingleton): void {
+	const { contentField, fields, translatedFields } = item;
+
+	if (contentField == null) {
+		return;
+	}
+
+	const field = { ...fields, ...translatedFields }[contentField];
+
+	if (field?.kind !== "richText" && field?.kind !== "blocks") {
+		throw new Error(
+			`\`contentField\` "${contentField}" of "${name}" must be the name of a rich text, or blocks field.`,
+		);
+	}
 }
 
 /** The same rules as for the fields of an entry. */
