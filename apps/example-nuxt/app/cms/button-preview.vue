@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useBlockForm } from "@acdh-oeaw/cms/nuxt/block-editor";
 
-import type { button } from "../../shared/cms/config.ts";
+import { button } from "../../shared/cms/config.ts";
 
 /** Shows buttons in the text like on the site. */
-const { value } = useBlockForm<typeof button>();
+const { value } = useBlockForm(button);
 </script>
 
 <template>

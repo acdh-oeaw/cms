@@ -7,7 +7,7 @@ import { ButtonPreview } from "./button-preview.tsx";
 import { ImageHotspotsEditor, ImageHotspotsPreview } from "./image-hotspots-editor.tsx";
 
 export const EntryEditor = createEntryEditor(config, {
-	blockEditors: {
+	blocks: {
 		button: { preview: ButtonPreview },
 		imageHotspots: { form: ImageHotspotsEditor, preview: ImageHotspotsPreview },
 	},

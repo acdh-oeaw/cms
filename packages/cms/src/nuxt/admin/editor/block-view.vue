@@ -4,7 +4,7 @@ import { getSummary } from "../../../editor/public.ts";
 import { GripVertical, Trash2 } from "@lucide/vue";
 import { NodeViewWrapper, nodeViewProps } from "@tiptap/vue-3";
 
-import { useBlockEditorComponents } from "../../block-form.ts";
+import { useBlockComponents } from "../../block-form.ts";
 import BlockEditorForm from "./block-editor-form.vue";
 import BlockEditorPreview from "./block-editor-preview.vue";
 import CollapsibleItem from "./collapsible-item.vue";
@@ -20,7 +20,7 @@ const { block, attributes, hasErrors, isNew } = useBlock(props);
 /** Collapsed at first, so that the text around blocks can be read, unless it was just inserted. */
 const isCollapsed = shallowRef(!isNew);
 const { name } = props.node.type;
-const components = useBlockEditorComponents(() => name);
+const components = useBlockComponents(() => name);
 const hasPreview = computed(() => components.value.preview != null);
 const summary = computed(() =>
 	hasPreview.value

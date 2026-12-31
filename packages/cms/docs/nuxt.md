@@ -114,13 +114,13 @@ export async function useContent<T>(path: string) {
 The pages of the admin UI, at `/admin`, are made with Vue, and [UI SDK](https://ui-sdk.dev). They are only added with the
 option `admin`:
 
-| Option         | Description                                                                                               |
-| -------------- | --------------------------------------------------------------------------------------------------------- |
-| `config`       | the module which exports the `config`. The browser imports it too, so it must not import server-only code |
-| `blockEditors` | the module which exports [components for custom blocks](#editors-for-custom-blocks) as `blockEditors`     |
-| `brand`        | the `name`, and the urls of a `logo`, and an `icon`                                                       |
-| `navigation`   | further links for the navigation, with `href`, `label`, and `icon`                                        |
-| `styles`       | stylesheets for the admin UI, e.g. to set `--palette-primary`                                             |
+| Option       | Description                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `config`     | the module which exports the `config`. The browser imports it too, so it must not import server-only code |
+| `components` | the module which exports [components for custom blocks](#editors-for-custom-blocks) as `blocks`           |
+| `brand`      | the `name`, and the urls of a `logo`, and an `icon`                                                       |
+| `navigation` | further links for the navigation, with `href`, `label`, and `icon`                                        |
+| `styles`     | stylesheets for the admin UI, e.g. to set `--palette-primary`                                             |
 
 - The global styles of the site do not apply to these pages, and neither do its layouts. But what `app.vue` renders around
   `<NuxtPage>` is also shown there, so the header of the site belongs in a layout.
@@ -147,16 +147,16 @@ To build another admin UI, leave out the option, and see [an admin UI of your ow
 ### Editors for custom blocks
 
 Components of your own can replace the form of a custom block, or a section, and what is shown while it is closed. Set the
-option `admin.blockEditors` to `"~/cms/block-editors.ts"`, and export them by the name of the block:
+option `admin.components` to `"~/cms/components.ts"`, and export them by the name of the block:
 
 ```ts
-// app/cms/block-editors.ts
-import type { BlockEditors } from "@acdh-oeaw/cms/nuxt/block-editor";
+// app/cms/components.ts
+import type { EditorBlocks } from "@acdh-oeaw/cms/nuxt/block-editor";
 
 import CalloutEditor from "./callout-editor.vue";
 import CalloutPreview from "./callout-preview.vue";
 
-export const blockEditors: BlockEditors = {
+export const blocks: EditorBlocks = {
 	callout: { form: CalloutEditor, preview: CalloutPreview },
 };
 ```
@@ -166,9 +166,9 @@ export const blockEditors: BlockEditors = {
 <script setup lang="ts">
 import { BlockField, useBlockForm } from "@acdh-oeaw/cms/nuxt/block-editor";
 
-import type { callout } from "../../shared/cms/config.ts";
+import { callout } from "../../shared/cms/config.ts";
 
-const { value, setValue } = useBlockForm<typeof callout>();
+const { value, setValue } = useBlockForm(callout);
 </script>
 
 <template>

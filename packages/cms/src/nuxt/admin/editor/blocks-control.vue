@@ -13,7 +13,7 @@ import { ChevronDown, Plus } from "@lucide/vue";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/vue/menu";
 
 import ItemList from "./item-list.vue";
-import { blockEditorsKey } from "../../block-form.ts";
+import { editorBlocksKey } from "../../block-form.ts";
 import BlockEditorForm from "./block-editor-form.vue";
 import BlockEditorPreview from "./block-editor-preview.vue";
 import SectionForm from "./section-form.vue";
@@ -33,7 +33,7 @@ const blocks = computed((): Blocks => props.field.blocks);
 const labels = computed(() =>
 	items.value.map(({ type }, index) => getSectionLabel(blocks.value, type, index)),
 );
-const editors = inject(blockEditorsKey, {});
+const editors = inject(editorBlocksKey, {});
 const previews = computed(() =>
 	items.value.map(
 		({ type }) =>

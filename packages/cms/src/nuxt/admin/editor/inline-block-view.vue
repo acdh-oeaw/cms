@@ -5,7 +5,7 @@ import { NodeViewWrapper, nodeViewProps } from "@tiptap/vue-3";
 import { Button } from "@ui-sdk/vue/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/vue/popover";
 
-import { useBlockEditorComponents } from "../../block-form.ts";
+import { useBlockComponents } from "../../block-form.ts";
 import BlockEditorForm from "./block-editor-form.vue";
 import BlockEditorPreview from "./block-editor-preview.vue";
 import { useBlock } from "./use-block.ts";
@@ -15,7 +15,7 @@ const props = defineProps(nodeViewProps);
 
 const { block, node, attributes, hasErrors, isNew } = useBlock(props);
 const { name } = props.node.type;
-const components = useBlockEditorComponents(() => name);
+const components = useBlockComponents(() => name);
 const text = computed(() => getBlockText(block, attributes.value));
 
 /** Not in the editor, nor the form of the entry, which it would submit. */

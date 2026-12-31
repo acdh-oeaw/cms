@@ -5,9 +5,9 @@ declare module "virtual:acdh-cms/config" {
 	export const config: import("../schema/config.ts").Config;
 }
 
-declare module "virtual:acdh-cms/block-editors" {
-	/** The app's components for custom blocks, see the `blockEditors` option. */
-	export const blockEditors: import("../admin/components/block-editor.tsx").BlockEditors;
+declare module "virtual:acdh-cms/components" {
+	/** The app's components for custom blocks, see the `components` option. */
+	export const blocks: import("../admin/components/block-editor.tsx").EditorBlocks;
 }
 
 declare module "virtual:acdh-cms/server" {

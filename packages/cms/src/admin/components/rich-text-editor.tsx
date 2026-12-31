@@ -50,7 +50,7 @@ import {
 	BlockEditorForm,
 	BlockEditorPreview,
 	BlockFormProvider,
-	useBlockEditorComponents,
+	useBlockComponents,
 } from "./block-editor.tsx";
 import { FormContext } from "./field-control.tsx";
 import { TextLanguageContext } from "./text-language-context.ts";
@@ -179,7 +179,7 @@ function InlineBlockNodeView(props: NodeViewProps): ReactNode {
 	}, [storage]);
 
 	const text = getBlockText(block, node.attrs);
-	const hasPreview = useBlockEditorComponents(node.type.name).preview != null;
+	const hasPreview = useBlockComponents(node.type.name).preview != null;
 	const label = <span className="cms:truncate">{text === "" ? block.label : text}</span>;
 
 	return (
@@ -232,7 +232,7 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 	/** Collapsed at first, so that the text around blocks can be read, unless it was just inserted. */
 	const [isCollapsed, setCollapsed] = useState(!storage.openNext);
 	const contentId = useId();
-	const hasPreview = useBlockEditorComponents(node.type.name).preview != null;
+	const hasPreview = useBlockComponents(node.type.name).preview != null;
 
 	useEffect(() => {
 		storage.openNext = false;

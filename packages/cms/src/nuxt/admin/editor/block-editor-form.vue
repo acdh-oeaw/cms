@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { injectBlockForm, useBlockEditorComponents } from "../../block-form.ts";
+import { injectBlockForm, useBlockComponents } from "../../block-form.ts";
 import BlockEditorBoundary from "./block-editor-boundary.vue";
 import BlockFields from "./block-fields.vue";
 
@@ -7,7 +7,7 @@ import BlockFields from "./block-fields.vue";
 const props = defineProps<{ name: string }>();
 
 const form = injectBlockForm();
-const components = useBlockEditorComponents(() => props.name);
+const components = useBlockComponents(() => props.name);
 </script>
 
 <template>

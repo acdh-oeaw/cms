@@ -34,7 +34,7 @@ import {
 	type FormContextValue,
 	GetValueContext,
 } from "./field-control.tsx";
-import { type BlockEditors, BlockEditorsContext } from "./block-editor.tsx";
+import { type EditorBlocks, EditorBlocksContext } from "./block-editor.tsx";
 import { FieldLabel } from "./field-label.tsx";
 import { LanguageMenu } from "./language-menu.tsx";
 import { MissingTranslation } from "./missing-translation.tsx";
@@ -82,17 +82,17 @@ import { hasTranslations } from "../../schema/fields.ts";
 import { isTranslatable } from "../../schema/translations.ts";
 
 export interface EntryEditorProps extends EntryEditorOptions {
-	/** Components for custom blocks, and sections, by name, see `BlockEditorComponents`. */
-	blockEditors?: BlockEditors;
+	/** Components for custom blocks, and sections, by name, see `BlockComponents`. */
+	blocks?: EditorBlocks;
 }
 
-const noBlockEditors: BlockEditors = {};
+const noBlocks: EditorBlocks = {};
 
 /** For the inputs in the form: issues are shown by the form itself, not by the browser. */
 const formProps: FormProps = { validationBehavior: "aria" };
 
 export function EntryEditor(props: EntryEditorProps): ReactNode {
-	const { blockEditors = noBlockEditors, ...options } = props;
+	const { blocks = noBlocks, ...options } = props;
 	const { config, target } = options;
 	const editor = useEntryEditor(options);
 	const {
@@ -227,7 +227,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	 */
 	return (
 		<I18nProvider locale="en-GB">
-			<BlockEditorsContext value={blockEditors}>
+			<EditorBlocksContext value={blocks}>
 				<FormContext value={context}>
 					<GetValueContext value={getValue}>
 						{/* Not react aria's `Form`: it renders all inputs in it again whenever it renders, i.e. on every keystroke. */}
@@ -632,7 +632,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 						</form>
 					</GetValueContext>
 				</FormContext>
-			</BlockEditorsContext>
+			</EditorBlocksContext>
 		</I18nProvider>
 	);
 }

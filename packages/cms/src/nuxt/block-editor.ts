@@ -2,11 +2,11 @@ import type { Path } from "../editor/public.ts";
 import BlockFieldComponent from "./admin/editor/block-field.js";
 import BlockFieldsComponent from "./admin/editor/block-fields.js";
 
-/** For editors of custom blocks, and sections, in the admin ui, see the option `admin.blockEditors` of the module. */
+/** For editors of custom blocks, and sections, in the admin ui, see the option `admin.components` of the module. */
 
 export {
-	type BlockEditorComponents,
-	type BlockEditors,
+	type BlockComponents,
+	type EditorBlocks,
 	type BlockFormRefs,
 	useBlockForm,
 } from "./block-form.ts";

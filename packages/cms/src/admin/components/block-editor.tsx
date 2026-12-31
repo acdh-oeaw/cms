@@ -19,7 +19,7 @@ import { FormContext } from "./field-control.tsx";
 import { TextLanguageContext } from "./text-language-context.ts";
 
 /** Components of the app for a custom block, or section. All of them use `useBlockForm()`. */
-export interface BlockEditorComponents {
+export interface BlockComponents {
 	/** Replaces the default form. */
 	form?: ComponentType;
 	/**
@@ -30,12 +30,12 @@ export interface BlockEditorComponents {
 }
 
 /** By the name of the block. */
-export type BlockEditors = Readonly<Record<string, BlockEditorComponents>>;
+export type EditorBlocks = Readonly<Record<string, BlockComponents>>;
 
-export const BlockEditorsContext = createContext<BlockEditors>({});
+export const EditorBlocksContext = createContext<EditorBlocks>({});
 
-export function useBlockEditorComponents(name: string): BlockEditorComponents {
-	const editors = use(BlockEditorsContext);
+export function useBlockComponents(name: string): BlockComponents {
+	const editors = use(EditorBlocksContext);
 
 	return Object.hasOwn(editors, name) ? editors[name]! : {};
 }
@@ -102,7 +102,7 @@ export function BlockFormProvider(props: {
 
 /** The component of the app, if there is one, or all fields. */
 export function BlockEditorForm(props: { name: string }): ReactNode {
-	const { form: Form } = useBlockEditorComponents(props.name);
+	const { form: Form } = useBlockComponents(props.name);
 	const { isTranslationMissing, locale } = useBlockForm();
 
 	/** Created anew for each language, since e.g. rich text editors have state of their own. */
@@ -118,7 +118,7 @@ export function BlockEditorForm(props: { name: string }): ReactNode {
 /** The preview of the app, or `fallback`. */
 export function BlockEditorPreview(props: { name: string; fallback?: ReactNode }): ReactNode {
 	const { name, fallback = null } = props;
-	const { preview: Preview } = useBlockEditorComponents(name);
+	const { preview: Preview } = useBlockComponents(name);
 	const { translation } = use(FormContext);
 	const textLanguage = use(TextLanguageContext);
 	const { isTranslationMissing, locale, value } = useBlockForm();

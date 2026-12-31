@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { BlockField, useBlockForm } from "@acdh-oeaw/cms/nuxt/block-editor";
 
-import type { callout } from "../../shared/cms/config.ts";
+import { callout } from "../../shared/cms/config.ts";
 
-const { value, setValue } = useBlockForm<typeof callout>();
+const { value, setValue } = useBlockForm(callout);
 
 const tones = [
 	{ value: "info", label: "Information" },

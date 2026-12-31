@@ -38,7 +38,7 @@ import {
 	BlockEditorForm,
 	BlockEditorPreview,
 	BlockFormProvider,
-	useBlockEditorComponents,
+	useBlockComponents,
 } from "./block-editor.tsx";
 import { FieldLabel } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
@@ -886,7 +886,7 @@ function BlockItem(props: {
 }): ReactNode {
 	const { item, block, index, path, sortable } = props;
 	const summary = useBlockSummary(block, item.data);
-	const hasPreview = useBlockEditorComponents(item.type).preview != null;
+	const hasPreview = useBlockComponents(item.type).preview != null;
 
 	if (block == null) {
 		return (

@@ -3,7 +3,7 @@ import { computed, inject } from "vue";
 import { getTextLanguage } from "../../../editor/public.ts";
 
 import { config } from "virtual:acdh-cms/config";
-import { injectBlockForm, useBlockEditorComponents } from "../../block-form.ts";
+import { injectBlockForm, useBlockComponents } from "../../block-form.ts";
 import BlockEditorBoundary from "./block-editor-boundary.vue";
 import { textLanguageKey } from "./use-entry-editor.ts";
 
@@ -11,7 +11,7 @@ import { textLanguageKey } from "./use-entry-editor.ts";
 const props = defineProps<{ name: string }>();
 
 const form = injectBlockForm();
-const components = useBlockEditorComponents(() => props.name);
+const components = useBlockComponents(() => props.name);
 
 const textLanguage = inject(textLanguageKey, undefined);
 const language = computed(() => {

@@ -104,7 +104,7 @@ import { cms } from "../../../../cms/server.ts";
 export default createAdminPage(cms, { brand: { name: "My site" }, EntryEditor });
 ```
 
-To replace the form of a custom block, pass `blockEditors` to `createEntryEditor()`, see
+To replace the form of a custom block, pass `blocks` to `createEntryEditor()`, see
 [editors for custom blocks](admin-ui.md#editors-for-custom-blocks).
 
 See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next) for a complete site.

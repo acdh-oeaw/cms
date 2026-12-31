@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { createBlockForm, getBlockField } from "../../src/editor/block-form.ts";
+import { createBlockForm, expectBlock, getBlockField } from "../../src/editor/block-form.ts";
 import { block, fields, optional } from "../../src/schema/index.ts";
 
 const section = block({ label: "Section", fields: { title: fields.text({ label: "Title" }) } });
@@ -160,4 +160,25 @@ describe("sections with translated fields", () => {
 		form.setValue(["text"], "A");
 		expect(getLatest()).toEqual(initial);
 	});
+});
+
+test("components are only used for the block they were made for", () => {
+	const callout = block({ label: "Callout", fields: { text: fields.text({ label: "Text" }) } });
+	const quote = block({ label: "Quote", fields: { source: fields.text({ label: "Source" }) } });
+	const form = createBlockForm({
+		block: callout,
+		data: { text: "A" },
+		onChange() {
+			/** Not changed here. */
+		},
+		issues: new Map(),
+		showIssues: false,
+		media: [],
+	});
+
+	/** The one in the config can be a copy. */
+	expect(expectBlock(form, { ...callout }).value.text).toBe("A");
+	expect(() => expectBlock(form, quote)).toThrow(
+		'for the block "Quote", but is used for "Callout"',
+	);
 });

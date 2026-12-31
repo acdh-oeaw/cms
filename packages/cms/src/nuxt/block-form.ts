@@ -14,10 +14,11 @@ import {
 	type Option,
 	type Path,
 	createBlockForm,
+	expectBlock,
 } from "../editor/public.ts";
 
 /** Components of the app for a custom block, or section. All of them use `useBlockForm()`. */
-export interface BlockEditorComponents {
+export interface BlockComponents {
 	/** Replaces the default form. */
 	form?: Component;
 	/**
@@ -28,14 +29,12 @@ export interface BlockEditorComponents {
 }
 
 /** By the name of the block. */
-export type BlockEditors = Readonly<Record<string, BlockEditorComponents>>;
+export type EditorBlocks = Readonly<Record<string, BlockComponents>>;
 
-export const blockEditorsKey: InjectionKey<BlockEditors> = Symbol("block editors");
+export const editorBlocksKey: InjectionKey<EditorBlocks> = Symbol("block editors");
 
-export function useBlockEditorComponents(
-	getName: () => string,
-): ComputedRef<BlockEditorComponents> {
-	const editors = inject(blockEditorsKey, {});
+export function useBlockComponents(getName: () => string): ComputedRef<BlockComponents> {
+	const editors = inject(editorBlocksKey, {});
 
 	return computed(() => {
 		const name = getName();
@@ -112,13 +111,14 @@ export type BlockFormRefs<TBlock extends BlockForm["block"]> = {
 } & Omit<BlockForm<TBlock>, keyof BlockFormValues<TBlock>>;
 
 /**
- * The form of the custom block, or section, around the component. Pass the type of the block, which is not checked:
- * `useBlockForm<typeof callout>()`.
+ * The form of the custom block, or section, around the component. Pass the block from the config, which its types come
+ * from, or nothing in components for any block.
  */
-export function useBlockForm<
-	TBlock extends BlockForm["block"] = BlockForm["block"],
->(): BlockFormRefs<TBlock> {
-	const form = injectBlockForm() as unknown as ComputedRef<BlockForm<TBlock>>;
+export function useBlockForm<TBlock extends BlockForm["block"] = BlockForm["block"]>(
+	block?: TBlock,
+): BlockFormRefs<TBlock> {
+	const context = injectBlockForm();
+	const form = computed(() => expectBlock(context.value, block));
 
 	return {
 		block: computed(() => form.value.block),

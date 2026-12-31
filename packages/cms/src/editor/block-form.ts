@@ -218,6 +218,27 @@ export function createBlockForm<TBlock extends AnyBlock>(params: {
 	};
 }
 
+function getFieldNames({ fields, translatedFields }: AnyBlock): string {
+	return JSON.stringify([Object.keys(fields), Object.keys(translatedFields ?? {})]);
+}
+
+/**
+ * Checks that a component is used for the block it was made for, which also is what its types rely on. Blocks are compared
+ * by their fields, since the ones in the config are copies.
+ */
+export function expectBlock<TBlock extends AnyBlock>(
+	form: BlockForm,
+	block: TBlock | undefined,
+): BlockForm<TBlock> {
+	if (block != null && getFieldNames(form.block) !== getFieldNames(block)) {
+		throw new Error(
+			`This component is for the block "${block.label}", but is used for "${form.block.label}".`,
+		);
+	}
+
+	return form as unknown as BlockForm<TBlock>;
+}
+
 function isFieldOfKind<TField extends Field>(
 	field: Field | undefined,
 	kind: TField["kind"],

@@ -108,13 +108,13 @@ parts as the default form:
 
 ```tsx
 // src/cms/callout-editor.tsx
-import { BlockField, BlockFields } from "@acdh-oeaw/cms/admin/components/block-editor";
+import { BlockField } from "@acdh-oeaw/cms/admin/components/block-editor";
 import { useBlockForm } from "@acdh-oeaw/cms/react";
 
-import type { callout } from "./config.ts";
+import { callout } from "./config.ts";
 
 export function CalloutEditor() {
-	const { value, update } = useBlockForm<typeof callout>();
+	const { value, update } = useBlockForm(callout);
 
 	return (
 		<>
@@ -132,19 +132,20 @@ Pass the components by the name of the block, which is the same one in rich text
 
 ```ts
 export const EntryEditor = createEntryEditor(config, {
-	blockEditors: { callout: { form: CalloutEditor, preview: CalloutPreview } },
+	blocks: { callout: { form: CalloutEditor, preview: CalloutPreview } },
 });
 ```
 
-In Astro, export them as `blockEditors` from a module, and add it to the options of the integration:
-`blockEditors: "./src/cms/block-editors.ts"`. In Nuxt, they are [components in Vue](nuxt.md#editors-for-custom-blocks).
+In Astro, export them as `blocks` from a module, and add it to the options of the integration:
+`components: "./src/cms/components.ts"`. In Nuxt, they are [components in Vue](nuxt.md#editors-for-custom-blocks).
 
 Both are optional. The `preview` is shown while the form is closed, and uses `useBlockForm()` too. For inline blocks, it is
 what is shown in the text, instead of the text of the block. It is part of a button there, so it must not have links, or
 buttons, itself. For other blocks, and sections, it is shown below the header, instead of the summary.
 
-- `useBlockForm()` returns the `value` of the block, in which any field can still be missing, and works in all components
-  below. The type of the block is not checked.
+- `useBlockForm(callout)` returns the `value` of the block, in which any field can still be missing, and works in all
+  components below. Its types come from the block, which has to be exported from the config. In components for any block,
+  leave it out.
 - `update()` changes any number of fields at once, which are also undone together. While something is dragged, keep its position in
   the state of the component, and call `update()` at the end. `setValue(path, value)` changes one field.
 - `getMedia(id)` returns the `url` of a file in the media library, and the `width` and `height` of an image, if they are known.

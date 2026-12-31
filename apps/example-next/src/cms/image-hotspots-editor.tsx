@@ -6,7 +6,7 @@ import { getNestedIssues } from "@acdh-oeaw/cms/editor";
 import { useBlockForm } from "@acdh-oeaw/cms/react";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
 
-import type { imageHotspots } from "./config.ts";
+import { imageHotspots } from "./config.ts";
 import styles from "./image-hotspots-editor.module.css";
 
 interface Position {
@@ -27,7 +27,7 @@ const arrowKeys: Readonly<Record<string, Position>> = {
 
 /** Places hotspots by clicking on the image, and dragging them, instead of entering their positions. */
 export function ImageHotspotsEditor(): ReactNode {
-	const { value, issues, showIssues, update, getMedia } = useBlockForm<typeof imageHotspots>();
+	const { value, issues, showIssues, update, getMedia } = useBlockForm(imageHotspots);
 	const [selected, setSelected] = useState<number>();
 	/** Only saved at the end, so that all of the movement is undone at once. */
 	const [dragged, setDragged] = useState<Position & { index: number }>();
@@ -196,7 +196,7 @@ export function ImageHotspotsEditor(): ReactNode {
 
 /** Shown while the form is closed. */
 export function ImageHotspotsPreview(): ReactNode {
-	const { value, getMedia } = useBlockForm<typeof imageHotspots>();
+	const { value, getMedia } = useBlockForm(imageHotspots);
 	const image = getMedia(value.image);
 
 	if (image == null) {

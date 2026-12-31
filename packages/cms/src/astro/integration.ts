@@ -16,10 +16,10 @@ export interface CmsIntegrationOptions {
 	/** The module which exports the result of `createCms()` as `cms`, relative to the project root. */
 	server: string;
 	/**
-	 * The module which exports components for custom blocks, and sections, as `blockEditors`, by name, relative to the
+	 * The module which exports components for custom blocks, and sections, as `blocks`, by name, relative to the
 	 * project root. They need react.
 	 */
-	blockEditors?: string;
+	components?: string;
 	brand?: Brand;
 	/** Further links for the navigation of the admin ui. */
 	navigation?: ReadonlyArray<NavigationLink>;
@@ -124,10 +124,10 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 				const modules = new Map([
 					["virtual:acdh-cms/config", `export { config } from ${resolve(options.config)};`],
 					[
-						"virtual:acdh-cms/block-editors",
-						options.blockEditors != null
-							? `export { blockEditors } from ${resolve(options.blockEditors)};`
-							: "export const blockEditors = {};",
+						"virtual:acdh-cms/components",
+						options.components != null
+							? `export { blocks } from ${resolve(options.components)};`
+							: "export const blocks = {};",
 					],
 					["virtual:acdh-cms/server", `export { cms } from ${resolve(options.server)};`],
 					[
@@ -208,8 +208,8 @@ export function cms(options: CmsIntegrationOptions): AstroIntegration {
 	export const config: import("${packageName}/schema").Config;
 }
 
-declare module "virtual:acdh-cms/block-editors" {
-	export const blockEditors: import("${packageName}/admin/components/block-editor").BlockEditors;
+declare module "virtual:acdh-cms/components" {
+	export const blocks: import("${packageName}/admin/components/block-editor").EditorBlocks;
 }
 
 declare module "virtual:acdh-cms/server" {

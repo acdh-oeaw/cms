@@ -35,9 +35,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/vue/fie
 import { Input } from "@ui-sdk/vue/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/vue/menu";
 
-import { blockEditors } from "virtual:acdh-cms/block-editors";
+import { blocks } from "virtual:acdh-cms/components";
 import { config } from "virtual:acdh-cms/config";
-import { blockEditorsKey } from "../../block-form.ts";
+import { editorBlocksKey } from "../../block-form.ts";
 import ButtonLink from "../button-link.vue";
 import EmptyState from "../empty-state.vue";
 import ReviewBadge from "../review-badge.vue";
@@ -57,7 +57,7 @@ const props = defineProps<{ editor: EditorProps }>();
 
 const { state, actions } = provideEntryEditor({ ...props.editor, config });
 
-provide(blockEditorsKey, blockEditors);
+provide(editorBlocksKey, blocks);
 
 const { locales } = config;
 /** Neither changes. */

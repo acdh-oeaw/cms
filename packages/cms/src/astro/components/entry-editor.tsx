@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { blockEditors } from "virtual:acdh-cms/block-editors";
+import { blocks } from "virtual:acdh-cms/components";
 import { config } from "virtual:acdh-cms/config";
 
 import {
@@ -8,6 +8,6 @@ import {
 } from "../../admin/components/entry-editor.tsx";
 
 /** Imports the config, and components of the app, in the browser, since they cannot be passed to an island. */
-export function EntryEditor(props: Omit<EntryEditorProps, "blockEditors" | "config">): ReactNode {
-	return <BaseEntryEditor {...props} config={config} blockEditors={blockEditors} />;
+export function EntryEditor(props: Omit<EntryEditorProps, "blocks" | "config">): ReactNode {
+	return <BaseEntryEditor {...props} config={config} blocks={blocks} />;
 }
