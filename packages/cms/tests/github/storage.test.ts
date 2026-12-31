@@ -358,3 +358,151 @@ test("commits and reads binary files", async () => {
 	/** The storage has the file already, and does not download it again. */
 	expect(count(github.requests, "GET /git/blobs/")).toBe(0);
 });
+
+test("does not download anything after a commit", async () => {
+	const { github, storage } = setup();
+	const base = (await storage.resolve("main"))!;
+	const content = new Uint8Array([0, 255, 1]);
+
+	const revision = (
+		await storage.commit({
+			ref: "main",
+			expectedRevision: base,
+			changes: [
+				{ type: "put", path: "content/news/a", data: { title: "Ä" } },
+				{ type: "put", path: "content/news/c", data: { title: "C" } },
+				{ type: "put-file", path: "content/news/c/c.png", content },
+				{ type: "delete", path: "content/news/b" },
+			],
+			message: "Save",
+			author,
+		})
+	).unwrap();
+
+	const requests = github.requests.length;
+
+	expect(await storage.list(revision, "content/news")).toEqual(["a", "c"]);
+	expect(await storage.read(revision, "content/news/a")).toEqual({ title: "Ä" });
+	expect(await storage.read(revision, "content/news/b")).toBeUndefined();
+	expect(await storage.readFile(revision, "content/news/c/c.png")).toEqual(content);
+	const changed = await storage.diff(base, revision);
+	expect(github.requests).toHaveLength(requests);
+
+	/** The previous revision is not affected. */
+	expect(await storage.read(base, "content/news/a")).toEqual({ title: "A" });
+
+	/** The same as what github has. */
+	const client = createGitHubClient({
+		repository: "owner/repo",
+		auth: createStaticTokenProvider("token"),
+		fetch: github.fetch,
+	});
+	const other = createGitHubStorage({ client });
+	expect(await other.diff(base, revision)).toEqual(changed);
+	expect(await other.read(revision, "content/news/a")).toEqual({ title: "Ä" });
+
+	/** Based on the tree which was not downloaded. */
+	const second = (
+		await storage.commit({
+			ref: "main",
+			expectedRevision: revision,
+			changes: [{ type: "delete", path: "content/news/c" }],
+			message: "Delete",
+			author,
+		})
+	).unwrap();
+	expect(await other.list(second, "content/news")).toEqual(["a"]);
+	expect(await other.readFile(second, "content/news/c/c.png")).toBeUndefined();
+});
+
+describe("lists of refs", () => {
+	const prefix = "cms/drafts/";
+	const matching = "GET /git/matching-refs/";
+
+	function setupTwo() {
+		let time = 0;
+		const { github, storage } = setup({ now: () => time });
+		const other = createGitHubStorage({
+			client: createGitHubClient({
+				repository: "owner/repo",
+				auth: createStaticTokenProvider("token"),
+				fetch: github.fetch,
+			}),
+		});
+		const listNames = async (options?: { isFresh?: boolean }) =>
+			(await storage.listRefs(prefix, options)).map(({ ref }) => ref.slice(prefix.length));
+
+		return {
+			github,
+			storage,
+			other,
+			listNames,
+			main: github.ref("main")!,
+			wait(milliseconds: number) {
+				time += milliseconds;
+			},
+		};
+	}
+
+	test("are reused for the ttl, and then checked with a conditional request", async () => {
+		const { github, other, listNames, main, wait } = setupTwo();
+		await other.createRef(`${prefix}a`, main);
+
+		expect(await Promise.all([listNames(), listNames()])).toEqual([["a"], ["a"]]);
+		expect(count(github.requests, matching)).toBe(1);
+
+		wait(10_001);
+		expect(await listNames()).toEqual(["a"]);
+		expect(count(github.requests, matching)).toBe(2);
+		expect(github.statuses.at(-1)).toBe(304);
+
+		await other.createRef(`${prefix}b`, main);
+		expect(await listNames()).toEqual(["a"]);
+		expect(await listNames({ isFresh: true })).toEqual(["a", "b"]);
+		await other.deleteRef(`${prefix}a`);
+		wait(10_001);
+		expect(await listNames()).toEqual(["b"]);
+	});
+
+	test("include changes by the same process right away", async () => {
+		const { github, storage, listNames, main } = setupTwo();
+		expect(await listNames()).toEqual([]);
+
+		await storage.createRef(`${prefix}b`, main);
+		await storage.createRef(`${prefix}a`, main);
+		expect(await listNames()).toEqual(["a", "b"]);
+
+		const revision = (
+			await storage.commit({
+				ref: `${prefix}a`,
+				expectedRevision: main,
+				changes: [{ type: "put", path: "content/news/a", data: {} }],
+				message: "Save",
+				author,
+			})
+		).unwrap();
+		await storage.deleteRef(`${prefix}b`);
+
+		expect(await storage.listRefs(prefix)).toEqual([{ ref: `${prefix}a`, revision }]);
+		expect(count(github.requests, matching)).toBe(1);
+	});
+
+	test("are not older than a conflict", async () => {
+		const { github, storage, listNames, main } = setupTwo();
+		expect(await listNames()).toEqual([]);
+
+		await storage.createRef(`${prefix}a`, main);
+		github.push(`${prefix}a`, { "content/news/a/index.json": "{}" });
+
+		const result = await storage.commit({
+			ref: `${prefix}a`,
+			expectedRevision: main,
+			changes: [{ type: "put", path: "content/news/a", data: { title: "Mine" } }],
+			message: "Save",
+			author,
+		});
+
+		expect(result.isErr()).toBe(true);
+		expect(await listNames()).toEqual(["a"]);
+	});
+});

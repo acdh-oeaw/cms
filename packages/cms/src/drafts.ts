@@ -188,7 +188,8 @@ export interface PublishResult extends WriteResult {
 }
 
 export interface Drafts {
-	list: () => Promise<Array<Draft>>;
+	/** With `isFresh`, includes what other processes changed in the last seconds, see `ContentStorage["listRefs"]`. */
+	list: (options?: { isFresh?: boolean }) => Promise<Array<Draft>>;
 	/** The published version, and the draft if there is one. `data` is `undefined` for versions without the entry. */
 	load: (target: EntryTarget) => Promise<EntryVersions>;
 	/**
@@ -613,8 +614,8 @@ export function createDrafts(params: {
 	}
 
 	const drafts: Drafts = {
-		async list() {
-			const refs = await storage.listRefs(draftRefPrefix);
+		async list(options) {
+			const refs = await storage.listRefs(draftRefPrefix, options);
 			const drafts: Array<Draft> = [];
 
 			for (const { ref, revision } of refs) {
