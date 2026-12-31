@@ -227,6 +227,26 @@ createCms({ logger /* ... */ });
   than one, use Typesense, and a shared cache.
 - Do not cache pages with search results.
 
+## Uploads
+
+Uploads are always committed to the published branch, also those of contributors, and also when the entry which uses the
+file is still a draft: the media library is shared by all entries. With files in the repository, there are two commits for
+each upload, one for the file, and one for its media entry. With files in S3, there is only the second one.
+
+If every commit starts a deployment, you can leave it out for uploads. The CMS serves files without one, and the next
+commit deploys them too. Many CI services, e.g. GitHub Actions, skip commits with `[skip ci]` in their message:
+
+```ts
+export const config = defineConfig({
+	commitMessage({ action, label }) {
+		const message = `content: ${action} ${label}`;
+
+		return action === "upload" ? `${message} [skip ci]` : message;
+	},
+	/* ... */
+});
+```
+
 ## Storing files in S3
 
 `createS3AssetStorage()` takes a `Bun.S3Client`, or any object with the same few methods. Media entries record the name of

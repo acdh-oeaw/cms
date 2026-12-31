@@ -401,6 +401,9 @@ export function createGitHubStorage(params: {
 							path: "/git/blobs",
 							body: { content: Buffer.from(change.content).toString("base64"), encoding: "base64" },
 						});
+						/** Read again right away, e.g. to complete an upload. */
+						// oxlint-disable-next-line no-await-in-loop
+						await files.get(blob!.sha, () => Promise.resolve(change.content));
 						entries.set(change.path, {
 							path: change.path,
 							mode: "100644",
