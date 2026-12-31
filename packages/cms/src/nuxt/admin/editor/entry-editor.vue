@@ -7,7 +7,6 @@ import {
 	getEntryStateLabel,
 	getEntryTitle,
 	getErrorMessage,
-	getIdMessage,
 	getResultMessage,
 	getReviewDescription,
 } from "../../../admin/shared/messages.ts";
@@ -31,8 +30,6 @@ import {
 } from "@lucide/vue";
 import { Button } from "@ui-sdk/vue/button";
 import { Dialog, DialogBackdrop, DialogContent } from "@ui-sdk/vue/dialog";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/vue/field";
-import { Input } from "@ui-sdk/vue/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/vue/menu";
 
 import { blocks } from "virtual:acdh-cms/components";
@@ -45,6 +42,7 @@ import StatusBadge from "../status-badge.vue";
 import ConfirmDialog from "./confirm-dialog.vue";
 import EntryChanges from "./entry-changes.vue";
 import EntryComments from "./entry-comments.vue";
+import EntryId from "./entry-id.vue";
 import EntryHistory from "./entry-history.vue";
 import EntryUsages from "./entry-usages.vue";
 import FieldsControl from "./fields-control.vue";
@@ -63,6 +61,9 @@ const { locales } = config;
 /** Neither changes. */
 const { descriptor } = state.value;
 const { translatedFields } = descriptor;
+/** The field the id of a new entry is derived from, and shown after. */
+const idSource =
+	state.value.isNew && descriptor.kind === "collection" ? descriptor.slug.from : undefined;
 
 const translatedPath = computed(() => ["translations", state.value.locale!]);
 const languages = computed(() => {
@@ -284,19 +285,13 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 
 		<!-- The fields are created anew with other data, since some keep what is being entered. -->
 		<div class="card">
-			<Field v-if="state.isNew" :invalid="state.showIssues && state.idIssues.length > 0">
-				<FieldLabel>Id</FieldLabel>
-				<FieldDescription>
-					Used in the url. Derived from the title, unless changed. Cannot be changed later.
-				</FieldDescription>
-				<Input
-					:value="state.id"
-					@value-change="(id) => actions.setId(id !== '' ? id : undefined)"
-				/>
-				<FieldError v-if="state.showIssues && state.idIssues.length > 0" match>
-					{{ getIdMessage(state) }}
-				</FieldError>
-			</Field>
+			<EntryId
+				v-if="
+					languages?.isMissing &&
+					idSource != null &&
+					Object.hasOwn(translatedFields ?? {}, idSource)
+				"
+			/>
 			<EmptyState v-if="languages?.isMissing">
 				This entry is not translated to {{ languages.selected.label }} yet.
 				<div class="actions">
@@ -320,8 +315,12 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 				:fields="translatedFields"
 				:path="translatedPath"
 				:language="textLanguage"
-			/>
-			<FieldsControl v-else :key="state.version" :fields="descriptor.fields" :path="[]" />
+			>
+				<template #after="{ field }"><EntryId v-if="field === idSource" /></template>
+			</FieldsControl>
+			<FieldsControl v-else :key="state.version" :fields="descriptor.fields" :path="[]">
+				<template #after="{ field }"><EntryId v-if="field === idSource" /></template>
+			</FieldsControl>
 		</div>
 
 		<div v-if="translatedFields != null && Object.keys(descriptor.fields).length > 0" class="card">
@@ -335,7 +334,9 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 					}}
 				</p>
 			</div>
-			<FieldsControl :key="state.version" :fields="descriptor.fields" :path="[]" />
+			<FieldsControl :key="state.version" :fields="descriptor.fields" :path="[]">
+				<template #after="{ field }"><EntryId v-if="field === idSource" /></template>
+			</FieldsControl>
 		</div>
 	</form>
 

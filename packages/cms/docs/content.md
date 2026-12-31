@@ -91,7 +91,8 @@ export const config = defineConfig({
 | `blocks`                | `Array<{ id, type, data }>`   | A list of different `block()`s, e.g. page sections. Switch on `type`                                           |
 | `richText`              | a Tiptap document             | Only allows the `marks`, `nodes`, `blocks`, and `inlineBlocks` listed. The level 1 heading is the page's title |
 
-Fields are required, unless wrapped in `optional()`, and then `undefined` when empty. `readOnly()` shows a field without
+Fields are required, unless wrapped in `optional()`, and then `undefined` when empty. Lists can
+stay empty, and are marked as optional in the editor, unless their `validation` has a minimum, e.g. `v.minLength(1)`. `readOnly()` shows a field without
 letting editors change it: the API refuses changes too, and only code with the role `system` can make them. All fields take a `label`, and a `description`. `validation` takes additional
 [Valibot](https://valibot.dev) actions, applied after the field's own.
 

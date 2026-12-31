@@ -168,6 +168,31 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 	const isTranslationMissing =
 		isTranslatable(descriptor) && locale != null && !entryLocales.includes(locale);
 
+	/** After the field it is derived from. */
+	const idField =
+		isNew && descriptor.kind === "collection"
+			? {
+					name: descriptor.slug.from,
+					content: (
+						<TextField
+							value={id}
+							onChange={(value) => {
+								editor.setId(value === "" ? undefined : value);
+							}}
+							isInvalid={showIssues && editor.idIssues.length > 0}
+							validationBehavior="aria"
+						>
+							<FieldLabel
+								label="Id"
+								description="Used in the url. Derived from the field above, unless changed. Cannot be changed later."
+							/>
+							<Input className="cms:font-mono" />
+							<FieldError>{getIdMessage(editor)}</FieldError>
+						</TextField>
+					),
+				}
+			: undefined;
+
 	const confirmation = getConfirmationMessage(
 		confirm === "copy-field"
 			? { type: "copy-field", label: copy?.label ?? "", from: copy?.from ?? "" }
@@ -557,33 +582,22 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 								)}
 
 								{/* Empty for entries which only have translated sections. */}
-								{(isNew || isTranslationMissing || hasOwnFields) && (
+								{(isTranslationMissing || hasOwnFields) && (
 									<Card className="cms:[--gutter:--spacing(4)] cms:sm:[--gutter:--spacing(6)]">
 										<CardContent className="cms:flex cms:flex-col cms:gap-6">
-											{isNew && (
-												<TextField
-													value={id}
-													onChange={(value) => {
-														editor.setId(value === "" ? undefined : value);
-													}}
-													isInvalid={showIssues && editor.idIssues.length > 0}
-													validationBehavior="aria"
-												>
-													<FieldLabel
-														label="Id"
-														description="Used in the url. Derived from the title, unless changed. Cannot be changed later."
-													/>
-													<Input className="cms:font-mono" />
-													<FieldError>{getIdMessage(editor)}</FieldError>
-												</TextField>
-											)}
 											{isTranslationMissing ? (
-												<MissingTranslation onAdd={editor.addTranslation} />
+												<>
+													{descriptor.translatedFields != null &&
+														Object.hasOwn(descriptor.translatedFields, idField?.name ?? "") &&
+														idField?.content}
+													<MissingTranslation onAdd={editor.addTranslation} />
+												</>
 											) : descriptor.translatedFields != null && locale != null ? (
 												/** Remounts, since e.g. the rich text editor keeps its own state. */
 												<FieldsControl
 													key={`${locale}:${String(editor.version)}`}
 													fields={descriptor.translatedFields}
+													after={idField}
 													path={["translations", locale]}
 													value={editor.getValue(["translations", locale])}
 													onChange={(value) => {
@@ -594,6 +608,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 												<FieldsControl
 													key={editor.version}
 													fields={descriptor.fields}
+													after={idField}
 													path={[]}
 													value={editor.data}
 													onChange={(value) => {
@@ -619,6 +634,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 												<FieldsControl
 													key={editor.version}
 													fields={descriptor.fields}
+													after={idField}
 													path={[]}
 													value={editor.data}
 													onChange={(value) => {

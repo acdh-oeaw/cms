@@ -55,6 +55,7 @@ import {
 import { FormContext } from "./field-control.tsx";
 import { TextLanguageContext } from "./text-language-context.ts";
 import { FieldLabel } from "./field-label.tsx";
+import { IconTooltip } from "./icon-tooltip.tsx";
 import type { Option } from "../../editor/options.ts";
 import { type BlockStorage, createRichTextExtensions } from "../../editor/rich-text.ts";
 import {
@@ -266,14 +267,16 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 							setCollapsed(!isCollapsed);
 						}}
 					/>
-					<Button
-						intent="plain"
-						size="sq-sm"
-						aria-label={`Remove ${block.label}`}
-						onPress={deleteNode}
-					>
-						<Trash2 aria-hidden={true} />
-					</Button>
+					<IconTooltip label={`Remove ${block.label}`}>
+						<Button
+							intent="plain"
+							size="sq-sm"
+							aria-label={`Remove ${block.label}`}
+							onPress={deleteNode}
+						>
+							<Trash2 aria-hidden={true} />
+						</Button>
+					</IconTooltip>
 				</div>
 				<BlockNodeFormProvider {...props}>
 					{isCollapsed && hasPreview && (
@@ -332,35 +335,37 @@ function EditorToolbar(props: {
 
 		if (action === "horizontalRule" || action === "undo" || action === "redo") {
 			return (
-				<Button
-					key={action}
-					intent="plain"
-					size="sq-sm"
-					aria-label={label}
-					isDisabled={isDisabled}
-					onPress={() => {
-						runRichTextAction(editor, action);
-					}}
-				>
-					<Icon aria-hidden={true} />
-				</Button>
+				<IconTooltip key={action} label={label}>
+					<Button
+						intent="plain"
+						size="sq-sm"
+						aria-label={label}
+						isDisabled={isDisabled}
+						onPress={() => {
+							runRichTextAction(editor, action);
+						}}
+					>
+						<Icon aria-hidden={true} />
+					</Button>
+				</IconTooltip>
 			);
 		}
 
 		return (
-			<ToolbarItem
-				key={action}
-				isDisabled={isDisabled}
-				aria-label={label}
-				size="sq-sm"
-				intent="plain"
-				isSelected={state.active[action] === true}
-				onChange={() => {
-					runRichTextAction(editor, action);
-				}}
-			>
-				<Icon aria-hidden={true} />
-			</ToolbarItem>
+			<IconTooltip key={action} label={label}>
+				<ToolbarItem
+					isDisabled={isDisabled}
+					aria-label={label}
+					size="sq-sm"
+					intent="plain"
+					isSelected={state.active[action] === true}
+					onChange={() => {
+						runRichTextAction(editor, action);
+					}}
+				>
+					<Icon aria-hidden={true} />
+				</ToolbarItem>
+			</IconTooltip>
 		);
 	}
 
@@ -442,14 +447,16 @@ function TableMenu(props: { editor: Editor; isInTable: boolean }): ReactNode {
 
 	return (
 		<Menu>
-			<MenuTrigger
-				aria-label="Table"
-				data-selected={isInTable || undefined}
-				className={buttonStyles({ intent: "plain", size: "sm" })}
-			>
-				<TableIcon aria-hidden={true} />
-				<ChevronDown aria-hidden={true} />
-			</MenuTrigger>
+			<IconTooltip label="Table">
+				<MenuTrigger
+					aria-label="Table"
+					data-selected={isInTable || undefined}
+					className={buttonStyles({ intent: "plain", size: "sm" })}
+				>
+					<TableIcon aria-hidden={true} />
+					<ChevronDown aria-hidden={true} />
+				</MenuTrigger>
+			</IconTooltip>
 			<MenuContent
 				placement="bottom start"
 				items={getTableActions(isInTable).map((action) => {
@@ -504,9 +511,11 @@ function LinkButton(props: {
 				setOpen(isOpen);
 			}}
 		>
-			<ToolbarItem aria-label="Link" size="sq-sm" intent="plain" isSelected={isActive}>
-				<LinkIcon aria-hidden={true} />
-			</ToolbarItem>
+			<IconTooltip label="Link">
+				<ToolbarItem aria-label="Link" size="sq-sm" intent="plain" isSelected={isActive}>
+					<LinkIcon aria-hidden={true} />
+				</ToolbarItem>
+			</IconTooltip>
 			<PopoverContent placement="bottom start">
 				<Dialog aria-label="Link">
 					<Form

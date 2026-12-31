@@ -44,6 +44,7 @@ import { Toggle } from "@ui-sdk/vue/toggle";
 import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarSeparator } from "@ui-sdk/vue/toolbar";
 import { type Component, onBeforeUnmount, shallowRef } from "vue";
 
+import IconTooltip from "./icon-tooltip.vue";
 import LinkButton from "./link-button.vue";
 
 const props = defineProps<{ editor: Editor; field: RichTextField }>();
@@ -108,16 +109,22 @@ const styles = toolbar.textStyles.map((style) => {
 			</SelectContent>
 		</Select>
 		<ToolbarGroup v-if="toolbar.marks.length > 0 || toolbar.hasLinks" aria-label="Text formatting">
-			<Toggle
+			<IconTooltip
 				v-for="action in toolbar.marks"
 				:key="action"
-				:aria-label="richTextActionLabels[action]"
-				:pressed="state.active[action] === true"
-				:disabled="state.disabled[action] === true"
-				@pressed-change="runRichTextAction(editor, action)"
+				v-slot="{ trigger }"
+				:label="richTextActionLabels[action]"
 			>
-				<component :is="icons[action]" aria-hidden="true" />
-			</Toggle>
+				<Toggle
+					v-bind="trigger"
+					:aria-label="richTextActionLabels[action]"
+					:pressed="state.active[action] === true"
+					:disabled="state.disabled[action] === true"
+					@pressed-change="runRichTextAction(editor, action)"
+				>
+					<component :is="icons[action]" aria-hidden="true" />
+				</Toggle>
+			</IconTooltip>
 			<LinkButton
 				v-if="toolbar.hasLinks"
 				:editor="editor"
@@ -130,9 +137,15 @@ const styles = toolbar.textStyles.map((style) => {
 			v-if="toolbar.nodes.length > 0 || toolbar.hasTables || state.blocks.length > 0"
 			aria-label="Blocks"
 		>
-			<template v-for="action in toolbar.nodes" :key="action">
+			<IconTooltip
+				v-for="action in toolbar.nodes"
+				:key="action"
+				v-slot="{ trigger }"
+				:label="richTextActionLabels[action]"
+			>
 				<ToolbarButton
 					v-if="action === 'horizontalRule'"
+					v-bind="trigger"
 					:aria-label="richTextActionLabels[action]"
 					:disabled="state.disabled[action] === true"
 					@click="runRichTextAction(editor, action)"
@@ -141,6 +154,7 @@ const styles = toolbar.textStyles.map((style) => {
 				</ToolbarButton>
 				<Toggle
 					v-else
+					v-bind="trigger"
 					:aria-label="richTextActionLabels[action]"
 					:pressed="state.active[action] === true"
 					:disabled="state.disabled[action] === true"
@@ -148,23 +162,25 @@ const styles = toolbar.textStyles.map((style) => {
 				>
 					<component :is="icons[action]" aria-hidden="true" />
 				</Toggle>
-			</template>
+			</IconTooltip>
 			<Menu
 				v-if="toolbar.hasTables"
 				@action="(action) => runTableAction(editor, action as TableAction)"
 			>
-				<ToolbarButton>
-					<template #render="{ props: button }">
-						<MenuTrigger
-							v-bind="button"
-							aria-label="Table"
-							:data-pressed="state.isInTable ? '' : undefined"
-						>
-							<Table aria-hidden="true" />
-							<ChevronDown aria-hidden="true" />
-						</MenuTrigger>
-					</template>
-				</ToolbarButton>
+				<IconTooltip v-slot="{ trigger }" label="Table">
+					<ToolbarButton v-bind="trigger">
+						<template #render="{ props: button }">
+							<MenuTrigger
+								v-bind="button"
+								aria-label="Table"
+								:data-pressed="state.isInTable ? '' : undefined"
+							>
+								<Table aria-hidden="true" />
+								<ChevronDown aria-hidden="true" />
+							</MenuTrigger>
+						</template>
+					</ToolbarButton>
+				</IconTooltip>
 				<MenuContent align="start" final-focus="none">
 					<MenuItem
 						v-for="action in getTableActions(state.isInTable)"
@@ -199,15 +215,21 @@ const styles = toolbar.textStyles.map((style) => {
 		<template v-if="toolbar.hasHistory">
 			<ToolbarSeparator />
 			<ToolbarGroup aria-label="History">
-				<ToolbarButton
+				<IconTooltip
 					v-for="action in ['undo', 'redo'] as const"
 					:key="action"
-					:aria-label="richTextActionLabels[action]"
-					:disabled="state.disabled[action] === true"
-					@click="runRichTextAction(editor, action)"
+					v-slot="{ trigger }"
+					:label="richTextActionLabels[action]"
 				>
-					<component :is="icons[action]" aria-hidden="true" />
-				</ToolbarButton>
+					<ToolbarButton
+						v-bind="trigger"
+						:aria-label="richTextActionLabels[action]"
+						:disabled="state.disabled[action] === true"
+						@click="runRichTextAction(editor, action)"
+					>
+						<component :is="icons[action]" aria-hidden="true" />
+					</ToolbarButton>
+				</IconTooltip>
 			</ToolbarGroup>
 		</template>
 	</Toolbar>

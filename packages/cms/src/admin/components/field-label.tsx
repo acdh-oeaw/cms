@@ -2,6 +2,10 @@ import type { ReactNode } from "react";
 
 import { Description, Label } from "./ui/field.tsx";
 
+export function OptionalMark(): ReactNode {
+	return <span className="cms:font-normal cms:text-muted-fg"> (optional)</span>;
+}
+
 /**
  * A field's label - marking optional rather than required fields, since most are required - and description.
  *
@@ -29,7 +33,7 @@ export function FieldLabel(props: {
 		<>
 			<Label id={labelId} elementType={elementType} className="cms:font-medium">
 				{label}
-				{isOptional && <span className="cms:font-normal cms:text-muted-fg"> (optional)</span>}
+				{isOptional && <OptionalMark />}
 			</Label>
 			{description != null && <Description id={descriptionId}>{description}</Description>}
 		</>

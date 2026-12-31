@@ -8,6 +8,7 @@ export {
 	type Issue,
 	type IssuesByPath,
 	type Path,
+	canStayEmpty,
 	getIn,
 	getNestedIssues,
 	groupIssues,

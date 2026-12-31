@@ -92,7 +92,7 @@ test("sections are moved, duplicated, and removed", async ({ editor }) => {
 
 test("short items are always shown, and keep what was entered when moved", async ({ editor }) => {
 	await createEvent(editor, "Links");
-	const links = editor.getByRole("group", { name: "Links", exact: true });
+	const links = editor.getByRole("group", { name: "Links (optional)", exact: true });
 	const labels = links.getByRole("textbox", { name: "Label" });
 
 	for (const label of ["One", "Two"]) {
