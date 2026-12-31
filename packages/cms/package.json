@@ -216,7 +216,7 @@
 		"types:check": "tsc --noEmit --runExternalCode && bun run --cwd ../.. --bun vue-tsc --noEmit --project packages/cms/src/nuxt/admin"
 	},
 	"dependencies": {
-		"@acdh-oeaw/typesense-lib": "^0.3.0",
+		"@acdh-oeaw/typesense-lib": "^0.3.1",
 		"@internationalized/date": "^3.12.4",
 		"@tiptap/core": "^3.35.2",
 		"@tiptap/extension-code": "^3.35.2",
