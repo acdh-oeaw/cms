@@ -378,9 +378,12 @@ export function createDrafts(params: {
 
 	/** `path` is the one of the entry. */
 	async function loadReview(revision: Revision, path: string): Promise<Review | undefined> {
-		const stored = await readStoredReview(revision);
+		const [stored, data] = await Promise.all([
+			readStoredReview(revision),
+			storage.read(revision, path),
+		]);
 
-		return stored != null ? toReview(stored, await storage.read(revision, path)) : undefined;
+		return stored != null ? toReview(stored, data) : undefined;
 	}
 
 	/** Adds a decision to the review which was requested. */
@@ -644,16 +647,15 @@ export function createDrafts(params: {
 				storage.resolve(getDraftRef(draftRefPrefix, resolved.value)),
 			]);
 
+			const [publishedData, draftData, review] = await Promise.all([
+				storage.read(published, path),
+				draft != null ? storage.read(draft, path) : undefined,
+				draft != null ? loadReview(draft, path) : undefined,
+			]);
+
 			return {
-				published: { revision: published, data: await storage.read(published, path) },
-				draft:
-					draft != null
-						? {
-								revision: draft,
-								data: await storage.read(draft, path),
-								review: await loadReview(draft, path),
-							}
-						: undefined,
+				published: { revision: published, data: publishedData },
+				draft: draft != null ? { revision: draft, data: draftData, review } : undefined,
 			};
 		},
 

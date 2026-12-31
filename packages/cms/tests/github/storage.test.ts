@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { createGitHubClient, createStaticTokenProvider } from "../../src/github/client.ts";
 import { createGitHubStorage } from "../../src/storage/github/storage.ts";
-import { ConflictError, RefNotFoundError } from "../../src/storage/types.ts";
+import { ConflictError, RefNotFoundError, RevisionNotFoundError } from "../../src/storage/types.ts";
 import { createFakeGitHub } from "./fake-github.ts";
 import { getRejection } from "../helpers.ts";
 
@@ -92,7 +92,8 @@ describe("github storage", () => {
 	});
 
 	test("fetches a revision's tree once, and only blobs which changed", async () => {
-		const { github, storage } = setup();
+		let now = 0;
+		const { github, storage } = setup({ now: () => now });
 		const first = (await storage.resolve("main"))!;
 
 		await Promise.all([
@@ -109,6 +110,8 @@ describe("github storage", () => {
 		const second = github.push("main", {
 			"content/news/b/index.json": JSON.stringify({ title: "B2" }),
 		});
+		now += 60_001;
+		await storage.resolve("main");
 
 		expect(await storage.read(second, "content/news/a")).toEqual({ title: "A" });
 		expect(await storage.read(second, "content/news/b")).toEqual({ title: "B2" });
@@ -504,5 +507,66 @@ describe("lists of refs", () => {
 
 		expect(result.isErr()).toBe(true);
 		expect(await listNames()).toEqual(["a"]);
+	});
+});
+
+describe("revisions other than the published one", () => {
+	const title = (value: string) => JSON.stringify({ title: value });
+
+	test("are read without their tree, in one request", async () => {
+		const { github, storage } = setup();
+		const main = (await storage.resolve("main"))!;
+		const revisions = ["a", "b"].map((id) => {
+			github.reset(id, main);
+
+			return github.push(id, { [`content/news/${id}/index.json`]: title(`Draft ${id}`) });
+		});
+		const requests = github.requests.length;
+		const readAll = () =>
+			Promise.all(
+				revisions.flatMap((revision, index) => [
+					storage.read(revision, `content/news/${["a", "b"][index]!}`),
+					storage.read(revision, ".cms/review"),
+				]),
+			);
+
+		expect(await readAll()).toEqual([
+			{ title: "Draft a" },
+			undefined,
+			{ title: "Draft b" },
+			undefined,
+		]);
+		await readAll();
+		expect(github.requests.slice(requests)).toEqual(["POST /graphql"]);
+	});
+
+	test("are read from the tree if it is there anyway", async () => {
+		const { github, storage } = setup();
+		await storage.resolve("main");
+		const revision = github.push("main", { "content/news/a/index.json": title("A2") });
+
+		await storage.list(revision, "content/news");
+		const requests = github.requests.length;
+		expect(await storage.read(revision, "content/news/missing")).toBeUndefined();
+		expect(github.requests).toHaveLength(requests);
+	});
+
+	test("fail if they do not exist, instead of looking empty", async () => {
+		const { storage } = setup();
+
+		for (const revision of ["0".repeat(40), "main"]) {
+			// oxlint-disable-next-line no-await-in-loop
+			const error = await getRejection(storage.read(revision, "content/news/a"));
+			expect(RevisionNotFoundError.is(error)).toBe(true);
+		}
+	});
+
+	test("have large entries, which the graphql api leaves out", async () => {
+		const { github, storage } = setup();
+		await storage.resolve("main");
+		const large = "x".repeat(600_000);
+		const revision = github.push("main", { "content/news/a/index.json": title(large) });
+
+		expect(await storage.read(revision, "content/news/a")).toEqual({ title: large });
 	});
 });
