@@ -98,8 +98,8 @@ In production, use a single GitHub App, both to access the repository, and to si
    });
    ```
 
-7. If the published branch is protected, allow the app to bypass the rules which prevent direct pushes. Otherwise, publishing
-   fails.
+7. If the published branch is protected, allow the app to bypass the rules which prevent direct pushes, and, if there is
+   one, the rule which requires signed commits. Otherwise, publishing fails.
 
 Users do not need to install the app. Signing in only establishes who they are, and the authorizer decides what they may do.
 Content is always read, and written, with the app's own token.
@@ -112,6 +112,13 @@ To use the admin UI on a preview deployment, e.g. of a pull request:
 - Set `baseUrl` to a URL which stays the same between deployments, e.g. the one of the git branch.
 - Add the callback URL for this `baseUrl` to the app, which can have up to 10.
 - Set the `branch` of `createGitHubStorage()` to the one of the pull request. Otherwise, publishing commits to `main`.
+
+**Drafts are shared by all deployments which use the same repository**, since `branch` only sets where content is published.
+A draft saved on a preview deployment is also listed in production, where publishing it commits to `main`, and removes the
+draft. To keep them apart, use another repository for the content of the preview.
+
+A GitHub App has a single webhook URL, so pushes are not announced to preview deployments. Their pages stay outdated after a
+push, until their cache expires.
 
 For development, a fine-grained personal access token with `createStaticTokenProvider()` works as well.
 

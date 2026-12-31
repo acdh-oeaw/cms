@@ -52,7 +52,8 @@ const tokenRenewalMargin = 5 * 60 * 1000;
 
 /**
  * Authenticates as a github app installation, which only has the permissions granted to the app, and only on the
- * repositories it is installed on. Commits are attributed to the app as committer.
+ * repositories it is installed on. Commits are attributed to the editor, also as committer, unless the storage has another
+ * `committer`.
  */
 export function createAppTokenProvider(params: {
 	appId: string;
