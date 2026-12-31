@@ -79,8 +79,11 @@ In production, use a single GitHub App, both to access the repository, and to si
    `<baseUrl>/api/webhooks/github`, with a secret, subscribe to the "Push" event, and pass the same secret to
    `createGitHubWebhook()`, added as `github` to the `webhooks` of `createCms()`. Otherwise, disable the webhook.
 4. Install it on the content repository only.
-5. Pass its app ID, installation ID, and private key to `createAppTokenProvider()`, and its client ID, and client secret, to
-   `createGitHubAuthProvider()`:
+5. Create a private key in the settings of the app, under "Credentials", "Key pairs". It is downloaded as a `.pem` file, and
+   cannot be downloaded again. The app ID is also in these settings, and the installation ID is the number at the end of the
+   URL of the installation's settings, i.e. `…/settings/installations/<id>`.
+6. Pass the app ID, installation ID, and content of the private key file to `createAppTokenProvider()`, and the client ID,
+   and client secret, to `createGitHubAuthProvider()`:
 
    ```ts
    import { createAppTokenProvider, createGitHubClient } from "@acdh-oeaw/cms/storage/github";
@@ -95,11 +98,20 @@ In production, use a single GitHub App, both to access the repository, and to si
    });
    ```
 
-6. If the published branch is protected, allow the app to bypass the rules which prevent direct pushes. Otherwise, publishing
+7. If the published branch is protected, allow the app to bypass the rules which prevent direct pushes. Otherwise, publishing
    fails.
 
 Users do not need to install the app. Signing in only establishes who they are, and the authorizer decides what they may do.
 Content is always read, and written, with the app's own token.
+
+Commits are attributed with the user's GitHub `noreply` address by default. With `commitEmail: "primary"`, the app also needs
+the account permission "Email addresses: Read-only".
+
+To use the admin UI on a preview deployment, e.g. of a pull request:
+
+- Set `baseUrl` to a URL which stays the same between deployments, e.g. the one of the git branch.
+- Add the callback URL for this `baseUrl` to the app, which can have up to 10.
+- Set the `branch` of `createGitHubStorage()` to the one of the pull request. Otherwise, publishing commits to `main`.
 
 For development, a fine-grained personal access token with `createStaticTokenProvider()` works as well.
 
