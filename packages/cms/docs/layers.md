@@ -40,6 +40,8 @@ export const cms = createCms({
 
 In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
 
+This reads and writes content with a personal access token. In production, use a [GitHub App](#setting-up-github) instead.
+
 | Layer           | Option     | Interface                    | Included                                                            |
 | --------------- | ---------- | ---------------------------- | ------------------------------------------------------------------- |
 | Content storage | `storage`  | `ContentStorage`             | `./storage/github`, `./storage/filesystem` (for development)        |
@@ -66,6 +68,59 @@ In Next.js, wrap this in `createSingleton()`, see [Next.js](next.md#setup).
   `createAllowlistAuthorizer()`: a login can be renamed, and then be taken by someone else.
 - **Webhooks** announce changes which were not made in the admin UI. With GitHub storage, add `createGitHubWebhook()` for
   push events. Otherwise, pages stay outdated after a push, until their cache expires.
+
+## Setting up GitHub
+
+In production, use a single GitHub App, both to access the repository, and to sign in. A separate OAuth app is not needed.
+
+1. Create a GitHub App, with the repository permission "Contents: Read and write".
+2. Set its callback URL to `<baseUrl>/api/cms/auth/callback`.
+3. GitHub enables the webhook of a new app by default, and asks for a URL. To announce pushes, set it to
+   `<baseUrl>/api/webhooks/github`, with a secret, subscribe to the "Push" event, and pass the same secret to
+   `createGitHubWebhook()`, added as `github` to the `webhooks` of `createCms()`. Otherwise, disable the webhook.
+4. Install it on the content repository only.
+5. Create a private key in the settings of the app, under "Credentials", "Key pairs". It is downloaded as a `.pem` file, and
+   cannot be downloaded again. The app ID is also in these settings, and the installation ID is the number at the end of the
+   URL of the installation's settings, i.e. `…/settings/installations/<id>`.
+6. Pass the app ID, installation ID, and content of the private key file to `createAppTokenProvider()`, and the client ID,
+   and client secret, to `createGitHubAuthProvider()`:
+
+   ```ts
+   import { createAppTokenProvider, createGitHubClient } from "@acdh-oeaw/cms/storage/github";
+
+   const client = createGitHubClient({
+   	repository: "owner/repo",
+   	auth: createAppTokenProvider({
+   		appId: process.env.GITHUB_APP_ID!,
+   		installationId: process.env.GITHUB_APP_INSTALLATION_ID!,
+   		privateKey: process.env.GITHUB_APP_PRIVATE_KEY!,
+   	}),
+   });
+   ```
+
+7. If the published branch is protected, allow the app to bypass the rules which prevent direct pushes, and, if there is
+   one, the rule which requires signed commits. Otherwise, publishing fails.
+
+Users do not need to install the app. Signing in only establishes who they are, and the authorizer decides what they may do.
+Content is always read, and written, with the app's own token.
+
+Commits are attributed with the user's GitHub `noreply` address by default. With `commitEmail: "primary"`, the app also needs
+the account permission "Email addresses: Read-only".
+
+To use the admin UI on a preview deployment, e.g. of a pull request:
+
+- Set `baseUrl` to a URL which stays the same between deployments, e.g. the one of the git branch.
+- Add the callback URL for this `baseUrl` to the app, which can have up to 10.
+- Set the `branch` of `createGitHubStorage()` to the one of the pull request. Otherwise, publishing commits to `main`.
+
+**Drafts are shared by all deployments which use the same repository**, since `branch` only sets where content is published.
+A draft saved on a preview deployment is also listed in production, where publishing it commits to `main`, and removes the
+draft. To keep them apart, use another repository for the content of the preview.
+
+A GitHub App has a single webhook URL, so pushes are not announced to preview deployments. Their pages stay outdated after a
+push, until their cache expires.
+
+For development, a fine-grained personal access token with `createStaticTokenProvider()` works as well.
 
 ## Search
 
