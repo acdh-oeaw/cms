@@ -1,5 +1,21 @@
 # @acdh-oeaw/cms
 
+## 0.8.0
+
+### Minor Changes
+
+- [#118](https://github.com/acdh-oeaw/cms/pull/118) [`d507b4b`](https://github.com/acdh-oeaw/cms/commit/d507b4bd149f4127284bca0ca3c9d09c266a95fa) Thanks [@stefanprobst](https://github.com/stefanprobst)! - make the editor easier to understand: lists which can stay empty are marked as optional, the id of a new entry is below the field it is derived from, and buttons with only an icon have tooltips
+
+- [#119](https://github.com/acdh-oeaw/cms/pull/119) [`c4db847`](https://github.com/acdh-oeaw/cms/commit/c4db84730070a52281f6297cc83a863dd4807e07) Thanks [@stefanprobst](https://github.com/stefanprobst)! - list the fields which are left to do in an incomplete draft, and why there is no preview. selecting one leads to the field. the list is also shown when publishing fails
+
+- [#120](https://github.com/acdh-oeaw/cms/pull/120) [`205c5a4`](https://github.com/acdh-oeaw/cms/commit/205c5a4bc88d96a86ef2d050e48ca754b6bf6407) Thanks [@stefanprobst](https://github.com/stefanprobst)! - add `contentField` to collections and singletons: the editor shows this rich text or blocks field in the main area, and all other fields at the side
+
+### Patch Changes
+
+- [#121](https://github.com/acdh-oeaw/cms/pull/121) [`b5abd98`](https://github.com/acdh-oeaw/cms/commit/b5abd983005c3c262f55e57e7e9c058c22388960) Thanks [@stefanprobst](https://github.com/stefanprobst)! - update `@acdh-oeaw/typesense-lib` to 0.3.1. the search index of cms 0.4.0, and earlier, is not deleted anymore when it is replaced, delete its collection yourself
+
+- [#116](https://github.com/acdh-oeaw/cms/pull/116) [`a9178ea`](https://github.com/acdh-oeaw/cms/commit/a9178ea8f5b8ea4fe5788cff60c5beb62ab824d7) Thanks [@stefanprobst](https://github.com/stefanprobst)! - do not download uploaded files from github again to complete the upload, when they are stored in the repository
+
 ## 0.7.0
 
 ### Minor Changes
