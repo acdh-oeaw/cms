@@ -35,11 +35,26 @@ export const cms = createSingleton("cms", () => createCms({ config /* ... */ }))
 
 ```ts
 // src/cms/content.ts
-import { createCmsImage, createGetContent } from "@acdh-oeaw/cms/next";
+import {
+	type ContentQuery,
+	createCmsImage,
+	createGetContent,
+	readContent,
+} from "@acdh-oeaw/cms/next";
+import { cacheLife } from "next/cache";
 
 import { cms } from "./server.ts";
 
-export const getContent = createGetContent(cms);
+/** Has to be in the app, because of `"use cache"`. Only reads published content. */
+async function readCached(query: ContentQuery): Promise<unknown> {
+	"use cache";
+
+	cacheLife("max");
+
+	return readContent(cms, query);
+}
+
+export const getContent = createGetContent(cms, readCached);
 export const CmsImage = createCmsImage(cms, getContent);
 ```
 
@@ -114,15 +129,11 @@ See [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-ne
 Prerendered pages are supported, and do not need a new build after publishing: Next.js renders them again when their content
 changes - for dynamic routes, see the note on `generateStaticParams()` below. Fully static sites, with `output: "export"`, are not, since the admin UI needs a server.
 
-Call `getContent()` in a function or component with `"use cache"`. It adds cache tags for everything which is read, and
-publishing invalidates them right away, so content can be cached for long:
+Read content with `getContent()`, in any server component. What it reads is cached by `readCached()`, see
+[above](#setup), with cache tags. Publishing invalidates these right away, so content can be cached for long:
 
 ```tsx
 export default async function NewsPage() {
-	"use cache";
-
-	cacheLife("max");
-
 	const content = await getContent();
 	const news = await content.list("news");
 
@@ -133,11 +144,11 @@ export default async function NewsPage() {
 Render rich text with `RichText` from `@acdh-oeaw/cms/components/rich-text`. Custom blocks are passed as `blocks`, by
 name, and get the block's fields as props: `<RichText value={data.content} blocks={{ callout: Callout }} />`.
 
-- **`getContent()` fails without `"use cache"`**, since tags cannot be added to anything. Read content which should not be
-  cached with `cms.createReader()`, which ignores drafts.
+- **Do not call `getContent()` in functions with `"use cache"`**, or render `CmsImage` in them. This works for visitors, but
+  fails in previews, which need the session, and cached functions cannot read cookies. To cache something expensive, pass
+  the content to it.
+- To read the latest published content, without caching, use `cms.createReader()`, below a `<Suspense>`.
 - **For a site in several languages**, call `getContent({ locale })`, see [below](#several-languages).
-- **`CmsImage` reads content too**, so it must be rendered by a component with `"use cache"`, also when it is a block of
-  a rich text field.
 - **`generateStaticParams()` is a trade-off**, because of a bug in Next.js 16.5.3, see
   [next.js#101927](https://github.com/vercel/next.js/pull/101927). Only dynamic routes, e.g. `/news/[id]`, are affected:
   - With it, pages are prerendered, and served as finished HTML. But after every change, the first request to a changed
@@ -147,7 +158,8 @@ name, and get the block's fields as props: `<RichText value={data.content} block
     content. `params` are then only known at request time, which Next.js refuses to build, unless you either set
     `export const instant = false`, which confirms that visitors wait for the page, and does not change how it is rendered,
     or read `params` below a `<Suspense>`, whose fallback is shown until the content arrives.
-- For content which changes with time, e.g. upcoming events, limit the lifetime with `cacheLife()`.
+- For pages which change with time, e.g. upcoming events, get the current date in a function with `"use cache"`, and limit
+  its lifetime with `cacheLife()`, see the events in the example app.
 - `notFound()` in a page with `params` shows the not-found page, with `noindex`, but the status is 200. This is
   [how Next.js works](https://nextjs.org/docs/app/api-reference/file-conventions/loading#status-codes) with Cache
   Components.
@@ -155,13 +167,16 @@ name, and get the block's fields as props: `<RichText value={data.content} block
 ## Previews
 
 Links to previews in the admin UI end in `?preview`. The proxy turns them into Next.js' Draft Mode, in which
-`getContent()` returns drafts, and nothing is cached. It applies to the whole site, until it is ended with a link to
+`getContent()` returns drafts to signed-in users, and nothing is cached. It applies to the whole site, until it is ended with a link to
 `/api/cms/preview/exit`. Add a note with that link to the site's layout, for when `(await draftMode()).isEnabled`. Use
 `<a>`, not `<Link>`, which could be prefetched, and end the preview.
 
-**Do not remove the proxy, or exclude pages from its `matcher`.** Next.js does not know about the CMS' sessions, so only
-the proxy ends Draft Mode for someone who has signed out, or lost access. Components cannot check this, because cached
-ones cannot read cookies. If the app has a proxy already, call `createProxy(cms)` in it.
+`getContent()` checks the session itself, since Draft Mode only says that a preview was started, and not who is asking.
+Someone who has signed out, or lost access, gets published content. The proxy ends Draft Mode for them, and starts
+previews, so it should run for all pages. If the app has a proxy already, call `createProxy(cms)` in it.
+
+**`cms.drafts.list()` and `cms.createPreviewReader()` do not check anything.** Before calling them directly, check the
+session with `getSession(cms)` from `@acdh-oeaw/cms/next`. This also applies to a note which shows the number of drafts.
 
 Keep `/api` out of the `matcher`: Next.js limits the size of request bodies which pass through the proxy, and larger
 uploads would fail.
