@@ -1,5 +1,15 @@
 # @acdh-oeaw/cms
 
+## 0.7.0
+
+### Minor Changes
+
+- [#112](https://github.com/acdh-oeaw/cms/pull/112) [`c6d96b3`](https://github.com/acdh-oeaw/cms/commit/c6d96b379822b4bb9f97bb6fe461baf6c92b1e2f) Thanks [@stefanprobst](https://github.com/stefanprobst)! - add the option `branchPrefix` to `createGitHubStorage()`, so that deployments which publish to different branches of a repository, e.g. previews of a pull request, do not share their drafts, and comments. other storages can set `refPrefix`
+
+### Patch Changes
+
+- [#114](https://github.com/acdh-oeaw/cms/pull/114) [`0305516`](https://github.com/acdh-oeaw/cms/commit/03055164483e32fa681200306af307e961af2261) Thanks [@stefanprobst](https://github.com/stefanprobst)! - fix the loading spinner, which did not spin while a page was loading, and the horizontal scrollbar of the date picker
+
 ## 0.6.0
 
 ### Minor Changes
