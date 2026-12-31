@@ -60,8 +60,9 @@ watch(
 	background: var(--bg);
 }
 
+/** The buttons go below the label in narrow columns. */
 .trigger {
-	flex: 1;
+	flex: 1 1 9rem;
 	gap: 0.5rem;
 	min-inline-size: 0;
 }

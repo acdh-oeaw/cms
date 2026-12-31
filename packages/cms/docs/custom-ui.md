@@ -129,6 +129,7 @@ export function Editor(props: EditorProps) {
 - Only render it in the browser: with `client:only="react"` in Astro, and `dynamic()` with `ssr: false` in Next.js.
 - Render inputs from `editor.descriptor.fields`, by the `kind` of each field. Translated fields are in
   `editor.descriptor.translatedFields`, and their values below `["translations", editor.locale]`.
+  `getEntryLayout(editor.descriptor)` returns which fields to show in the main area, and which at the side, see `contentField`.
 - Show `editor.issues` once `editor.showIssues` is set.
 - If `editor.isIncomplete` is set, list `editor.issueFields`: what is left to do before the draft can be published, with labels.
   `editor.isPreviewIncomplete` tells whether this is also why there is no `editor.previewUrl`. `focusField(form, field.path)` moves

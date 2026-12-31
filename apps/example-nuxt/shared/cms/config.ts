@@ -186,6 +186,7 @@ export const config = defineConfig({
 			path: "content/news",
 			slug: { from: "title" },
 			sort: { field: "publicationDate", direction: "desc" },
+			contentField: "content",
 			fields: {
 				title: fields.text({ label: "Title", validation: [v.minLength(1)] }),
 				summary: fields.textarea({

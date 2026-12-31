@@ -45,7 +45,7 @@ const currentRoute = getCurrentRoute(navigation.sections, Astro.url.pathname);
 			<div class="cms:flex cms:min-h-dvh cms:flex-col cms:md:flex-row">
 				<AdminNavigation client:load {...navigation} currentRoute={currentRoute} />
 				<main class="cms:w-full cms:min-w-0 cms:flex-1 cms:px-4 cms:py-8 cms:sm:px-6 cms:lg:px-10">
-					<div class="cms:mx-auto cms:max-w-5xl">
+					<div class="cms:mx-auto cms:max-w-5xl cms:has-[[data-entry-layout=side]]:max-w-7xl">
 						<slot />
 					</div>
 				</main>

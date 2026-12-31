@@ -723,16 +723,16 @@ function ArrayControl(
 						}
 
 						return (
-							<li key={key}>
+							<li key={key} className="cms:@container">
 								<InsertionZone
 									sortable={sortable}
 									position={index}
 									label={`before ${label}`}
 									className="cms:mbe-3"
 								/>
-								{/* The item actions go below the field on narrow viewports, where they would leave it too little room. */}
+								{/* The item actions go below the field in narrow columns, where they would leave it too little room. */}
 								<div
-									className={`cms:grid cms:grid-cols-[auto_minmax(0,1fr)] cms:items-end cms:gap-2 cms:sm:grid-cols-[auto_minmax(0,1fr)_auto] ${sortable.dragging === index ? "cms:opacity-50" : ""}`}
+									className={`cms:grid cms:grid-cols-[auto_minmax(0,1fr)] cms:items-end cms:gap-2 cms:@md:grid-cols-[auto_minmax(0,1fr)_auto] ${sortable.dragging === index ? "cms:opacity-50" : ""}`}
 								>
 									<div className="cms:pbe-1">
 										<DragHandle sortable={sortable} index={index} label={label} />
@@ -747,7 +747,7 @@ function ArrayControl(
 											}}
 										/>
 									</div>
-									<div className="cms:col-start-2 cms:justify-self-end cms:pbe-1 cms:sm:col-start-auto">
+									<div className="cms:col-start-2 cms:justify-self-end cms:pbe-1 cms:@md:col-start-auto">
 										<ItemActions label={label} index={index} sortable={sortable} />
 									</div>
 								</div>
@@ -832,7 +832,8 @@ function CollapsibleItem(props: {
 			<div
 				className={`cms:rounded-lg cms:border cms:border-border cms:bg-bg cms:p-2 cms:shadow-xs ${sortable.dragging === index ? "cms:opacity-50" : ""}`}
 			>
-				<div className="cms:flex cms:items-center cms:gap-1">
+				{/* The item actions go below the label in narrow columns. */}
+				<div className="cms:flex cms:flex-wrap cms:items-center cms:gap-1">
 					<DragHandle sortable={sortable} index={index} label={label} />
 					<CollapseButton
 						label={label}
@@ -843,7 +844,9 @@ function CollapsibleItem(props: {
 						path={path}
 						onToggle={onToggle}
 					/>
-					<ItemActions label={label} index={index} sortable={sortable} />
+					<div className="cms:ms-auto">
+						<ItemActions label={label} index={index} sortable={sortable} />
+					</div>
 				</div>
 				{isCollapsed && preview != null && (
 					<div className="cms:px-2 cms:pbs-1 cms:pbe-2">{preview}</div>

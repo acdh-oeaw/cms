@@ -76,6 +76,11 @@ main {
 	margin-inline: auto;
 }
 
+/** The editor, with fields at the side. */
+.content:has([data-entry-layout="side"]) {
+	max-inline-size: 80rem;
+}
+
 @media (width >= 40rem) {
 	main {
 		padding-inline: 1.5rem;

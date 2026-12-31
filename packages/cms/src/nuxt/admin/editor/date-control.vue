@@ -88,6 +88,12 @@ function onChange(next: string | [string, string] | null): void {
 	gap: 0.5rem;
 }
 
+/** As wide as the date, also in narrow columns. */
+.date > :deep([data-slot="date-input"]) {
+	flex-shrink: 0;
+	inline-size: max-content;
+}
+
 .trigger {
 	inline-size: 2rem;
 	block-size: 2rem;

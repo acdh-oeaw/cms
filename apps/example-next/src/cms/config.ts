@@ -137,6 +137,7 @@ export const config = defineConfig({
 			path: "content/news",
 			slug: { from: "title" },
 			sort: { field: "publicationDate", direction: "desc" },
+			contentField: "content",
 			fields: {
 				publicationDate: fields.date({ label: "Publication date" }),
 				image: optional(fields.image({ label: "Cover image" })),

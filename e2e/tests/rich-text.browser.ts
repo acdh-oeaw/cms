@@ -13,7 +13,8 @@ function getToolbar(page: Page): Locator {
 async function openLinkForm(page: Page): Promise<Locator> {
 	await getToolbar(page).getByRole("button", { name: "Link", exact: true }).click();
 
-	return page.getByRole("dialog", { name: "Link" });
+	/** The one for the type of the link is named "Link to", and shortly stays open. */
+	return page.getByRole("dialog", { name: "Link", exact: true });
 }
 
 async function insert(page: Page, menu: string, item: string): Promise<void> {
