@@ -1,6 +1,7 @@
 import { AlertCircle, ChevronDown } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { type Path, toDotPath } from "../../editor/form.ts";
 import {
 	getInitiallyCollapsed,
 	isAllCollapsed,
@@ -41,9 +42,11 @@ export function CollapseButton(props: {
 	/** The errors in the content are hidden with it, so they are summarised here instead. */
 	hasErrors: boolean;
 	contentId: string;
+	/** Of the item, to expand it for a field in it, see `focusField()`. */
+	path?: Path;
 	onToggle: () => void;
 }): ReactNode {
-	const { label, summary, isCollapsed, hasErrors, contentId, onToggle } = props;
+	const { label, summary, isCollapsed, hasErrors, contentId, path, onToggle } = props;
 
 	return (
 		<>
@@ -52,6 +55,7 @@ export function CollapseButton(props: {
 				size="sm"
 				aria-expanded={!isCollapsed}
 				aria-controls={contentId}
+				data-expands={path != null ? toDotPath(path) : undefined}
 				onPress={onToggle}
 				className="cms:flex-1 cms:justify-start cms:min-inline-0"
 			>
@@ -84,9 +88,11 @@ export function CollapsibleContent(props: {
 	id: string;
 	isCollapsed: boolean;
 	className?: string;
+	/** Of the item, see `focusField()`. */
+	path?: Path;
 	children: ReactNode;
 }): ReactNode {
-	const { id, isCollapsed, className, children } = props;
+	const { id, isCollapsed, className, path, children } = props;
 	const [wasExpanded, setWasExpanded] = useState(!isCollapsed);
 
 	if (!isCollapsed && !wasExpanded) {
@@ -94,7 +100,12 @@ export function CollapsibleContent(props: {
 	}
 
 	return (
-		<div id={id} hidden={isCollapsed} className={className}>
+		<div
+			id={id}
+			hidden={isCollapsed}
+			className={className}
+			data-field={path != null ? toDotPath(path) : undefined}
+		>
 			{wasExpanded && children}
 		</div>
 	);

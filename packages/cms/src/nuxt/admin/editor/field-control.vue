@@ -119,140 +119,155 @@ const description = computed(() => {
 </script>
 
 <template>
-	<div v-if="field.readOnly === true" class="read-only">
-		<span>{{ field.label }}</span>
-		<span>{{ ["string", "number", "boolean"].includes(typeof value) ? String(value) : "–" }}</span>
-	</div>
-
-	<FieldSet v-else-if="isGroup" class="group">
-		<FieldLegend>
-			{{ field.label }}
-			<span v-if="canStayEmpty(field)" class="optional">(optional)</span>
-		</FieldLegend>
-		<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
-		<ArrayControl v-if="field.kind === 'array'" :field="field as ArrayField" :path="path" />
-		<BlocksControl v-else-if="field.kind === 'blocks'" :field="field as BlocksField" :path="path" />
-		<FieldsControl v-else :fields="(field as ObjectField).fields" :path="path" />
-		<ItemIssues :path="path" />
-	</FieldSet>
-
-	<RichTextEditor
-		v-else-if="field.kind === 'richText'"
-		:field="field as RichTextField"
-		:value="value"
-		:error="error"
-		@change="setValue"
-	/>
-
-	<ImageControl
-		v-else-if="field.kind === 'image'"
-		:field="field as ImageField"
-		:value="text"
-		:error="error"
-		@change="setText"
-	/>
-
-	<FieldRoot v-else-if="field.kind === 'boolean'" :invalid="isInvalid">
-		<div class="checkbox">
-			<Checkbox :checked="value === true" @checked-change="setValue">
-				<CheckboxIndicator><Check aria-hidden="true" /></CheckboxIndicator>
-			</Checkbox>
-			<FieldLabel>{{ field.label }}</FieldLabel>
+	<!-- See `focusField()`. -->
+	<div class="field" :data-field="toDotPath(path)">
+		<div v-if="field.readOnly === true" class="read-only">
+			<span>{{ field.label }}</span>
+			<span>{{
+				["string", "number", "boolean"].includes(typeof value) ? String(value) : "–"
+			}}</span>
 		</div>
-		<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
-		<FieldError v-if="isInvalid" match>{{ error }}</FieldError>
-	</FieldRoot>
 
-	<FieldRoot v-else :invalid="isInvalid">
-		<FieldLabel>
-			{{ field.label }}
-			<span v-if="canStayEmpty(field)" class="optional">(optional)</span>
-		</FieldLabel>
-		<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
+		<FieldSet v-else-if="isGroup" class="group">
+			<FieldLegend>
+				{{ field.label }}
+				<span v-if="canStayEmpty(field)" class="optional">(optional)</span>
+			</FieldLegend>
+			<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
+			<ArrayControl v-if="field.kind === 'array'" :field="field as ArrayField" :path="path" />
+			<BlocksControl
+				v-else-if="field.kind === 'blocks'"
+				:field="field as BlocksField"
+				:path="path"
+			/>
+			<FieldsControl v-else :fields="(field as ObjectField).fields" :path="path" />
+			<ItemIssues :path="path" />
+		</FieldSet>
 
-		<Textarea
-			v-if="field.kind === 'textarea'"
-			v-bind="language"
-			rows="3"
-			:value="text"
-			@value-change="setText"
+		<RichTextEditor
+			v-else-if="field.kind === 'richText'"
+			:field="field as RichTextField"
+			:value="value"
+			:error="error"
+			@change="setValue"
 		/>
-		<DateControl
-			v-else-if="field.kind === 'date' || field.kind === 'datetime'"
-			:label="field.label"
-			:has-time="field.kind === 'datetime'"
+
+		<ImageControl
+			v-else-if="field.kind === 'image'"
+			:field="field as ImageField"
 			:value="text"
+			:error="error"
 			@change="setText"
 		/>
-		<NumberControl v-else-if="field.kind === 'number'" :value="value" @change="setValue" />
-		<Select
-			v-else-if="field.kind === 'select'"
-			:items="options"
-			:value="text !== '' ? text : null"
-			@value-change="(next) => setText(next === noneOption ? null : next)"
-		>
-			<SelectTrigger>
-				<SelectValue placeholder="Select an option" />
-				<ChevronDown aria-hidden="true" />
-			</SelectTrigger>
-			<SelectContent>
-				<SelectItem v-for="option in options" :key="option.value" :value="option.value">
-					{{ option.label }}
-				</SelectItem>
-			</SelectContent>
-		</Select>
-		<CheckboxGroup
-			v-else-if="field.kind === 'multiSelect'"
-			:value="Array.isArray(value) ? value : []"
-			@value-change="setValue"
-		>
-			<div class="options">
-				<label v-for="option in (field as MultiSelectField).options" :key="option.value">
-					<Checkbox :value="option.value">
-						<CheckboxIndicator><Check aria-hidden="true" /></CheckboxIndicator>
-					</Checkbox>
-					{{ option.label }}
-				</label>
-			</div>
-		</CheckboxGroup>
-		<Combobox
-			v-else-if="field.kind === 'reference'"
-			:items="entries"
-			:value="text !== '' ? text : null"
-			@value-change="setText"
-		>
-			<div class="reference">
-				<ComboboxInput placeholder="Search…" />
-				<ComboboxClear :aria-label="`Clear ${field.label}`"><X aria-hidden="true" /></ComboboxClear>
-			</div>
-			<ComboboxContent>
-				<ComboboxEmpty>Nothing found.</ComboboxEmpty>
-				<ComboboxList v-slot="{ state: list }">
-					<ComboboxItem
-						v-for="item in list.items as typeof entries"
-						:key="item.value"
-						:value="item.value"
-					>
-						{{ item.label }}
-					</ComboboxItem>
-				</ComboboxList>
-			</ComboboxContent>
-		</Combobox>
-		<!-- Urls, and email addresses are not in a language. -->
-		<Input
-			v-else
-			v-bind="field.kind === 'text' ? language : undefined"
-			:type="isRelativeUrl ? 'text' : field.kind"
-			:inputmode="isRelativeUrl ? 'url' : undefined"
-			:value="text"
-			@value-change="setText"
-		/>
 
-		<FieldError v-if="isInvalid" match>{{ error }}</FieldError>
-	</FieldRoot>
+		<FieldRoot v-else-if="field.kind === 'boolean'" :invalid="isInvalid">
+			<div class="checkbox">
+				<Checkbox :checked="value === true" @checked-change="setValue">
+					<CheckboxIndicator><Check aria-hidden="true" /></CheckboxIndicator>
+				</Checkbox>
+				<FieldLabel>{{ field.label }}</FieldLabel>
+			</div>
+			<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
+			<FieldError v-if="isInvalid" match>{{ error }}</FieldError>
+		</FieldRoot>
+
+		<FieldRoot v-else :invalid="isInvalid">
+			<FieldLabel>
+				{{ field.label }}
+				<span v-if="canStayEmpty(field)" class="optional">(optional)</span>
+			</FieldLabel>
+			<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
+
+			<Textarea
+				v-if="field.kind === 'textarea'"
+				v-bind="language"
+				rows="3"
+				:value="text"
+				@value-change="setText"
+			/>
+			<DateControl
+				v-else-if="field.kind === 'date' || field.kind === 'datetime'"
+				:label="field.label"
+				:has-time="field.kind === 'datetime'"
+				:value="text"
+				@change="setText"
+			/>
+			<NumberControl v-else-if="field.kind === 'number'" :value="value" @change="setValue" />
+			<Select
+				v-else-if="field.kind === 'select'"
+				:items="options"
+				:value="text !== '' ? text : null"
+				@value-change="(next) => setText(next === noneOption ? null : next)"
+			>
+				<SelectTrigger>
+					<SelectValue placeholder="Select an option" />
+					<ChevronDown aria-hidden="true" />
+				</SelectTrigger>
+				<SelectContent>
+					<SelectItem v-for="option in options" :key="option.value" :value="option.value">
+						{{ option.label }}
+					</SelectItem>
+				</SelectContent>
+			</Select>
+			<CheckboxGroup
+				v-else-if="field.kind === 'multiSelect'"
+				:value="Array.isArray(value) ? value : []"
+				@value-change="setValue"
+			>
+				<div class="options">
+					<label v-for="option in (field as MultiSelectField).options" :key="option.value">
+						<Checkbox :value="option.value">
+							<CheckboxIndicator><Check aria-hidden="true" /></CheckboxIndicator>
+						</Checkbox>
+						{{ option.label }}
+					</label>
+				</div>
+			</CheckboxGroup>
+			<Combobox
+				v-else-if="field.kind === 'reference'"
+				:items="entries"
+				:value="text !== '' ? text : null"
+				@value-change="setText"
+			>
+				<div class="reference">
+					<ComboboxInput placeholder="Search…" />
+					<ComboboxClear :aria-label="`Clear ${field.label}`"
+						><X aria-hidden="true"
+					/></ComboboxClear>
+				</div>
+				<ComboboxContent>
+					<ComboboxEmpty>Nothing found.</ComboboxEmpty>
+					<ComboboxList v-slot="{ state: list }">
+						<ComboboxItem
+							v-for="item in list.items as typeof entries"
+							:key="item.value"
+							:value="item.value"
+						>
+							{{ item.label }}
+						</ComboboxItem>
+					</ComboboxList>
+				</ComboboxContent>
+			</Combobox>
+			<!-- Urls, and email addresses are not in a language. -->
+			<Input
+				v-else
+				v-bind="field.kind === 'text' ? language : undefined"
+				:type="isRelativeUrl ? 'text' : field.kind"
+				:inputmode="isRelativeUrl ? 'url' : undefined"
+				:value="text"
+				@value-change="setText"
+			/>
+
+			<FieldError v-if="isInvalid" match>{{ error }}</FieldError>
+		</FieldRoot>
+	</div>
 </template>
 
 <style scoped>
+.field {
+	display: contents;
+}
+
 .optional {
 	color: var(--muted-fg);
 	font-weight: 400;

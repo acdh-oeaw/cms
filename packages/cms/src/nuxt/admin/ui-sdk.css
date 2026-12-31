@@ -117,6 +117,11 @@ a {
 	color: var(--danger-subtle-fg);
 }
 
+.note[data-intent="info"] {
+	background: var(--info-subtle);
+	color: var(--info-subtle-fg);
+}
+
 .note[data-intent="warning"] {
 	background: var(--warning-subtle);
 	color: var(--warning-subtle-fg);

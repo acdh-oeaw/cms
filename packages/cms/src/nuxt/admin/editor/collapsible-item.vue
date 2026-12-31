@@ -13,6 +13,8 @@ const props = defineProps<{
 	isCollapsed: boolean;
 	/** The errors in the content are hidden with it. */
 	hasErrors: boolean;
+	/** The dot path of the item, to expand it for a field in it, see `focusField()`. */
+	path?: string;
 }>();
 const emit = defineEmits<{ toggle: [] }>();
 
@@ -29,7 +31,7 @@ watch(
 <template>
 	<Collapsible class="item" :open="!isCollapsed" @open-change="emit('toggle')">
 		<slot name="handle" />
-		<CollapsibleTrigger class="trigger">
+		<CollapsibleTrigger class="trigger" :data-expands="path">
 			<ChevronDown aria-hidden="true" />
 			<span>{{ label }}</span>
 			<span v-if="isCollapsed && summary != null" class="summary">{{ summary }}</span>
@@ -41,7 +43,7 @@ watch(
 		<slot name="actions" />
 		<div v-if="isCollapsed && $slots.preview != null" class="preview"><slot name="preview" /></div>
 		<CollapsiblePanel keep-mounted class="panel">
-			<div v-if="wasExpanded" class="content"><slot /></div>
+			<div v-if="wasExpanded" class="content" :data-field="path"><slot /></div>
 		</CollapsiblePanel>
 	</Collapsible>
 </template>

@@ -32,6 +32,7 @@ const hasErrors = computed(() => getNestedIssues(issues.value, toDotPath(props.p
 			:summary="summary"
 			:is-collapsed="isCollapsed"
 			:has-errors="hasErrors"
+			:path="toDotPath(path)"
 			@toggle="emit('toggle')"
 		>
 			<template #handle>
