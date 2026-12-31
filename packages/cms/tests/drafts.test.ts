@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 
+import { createComments } from "../src/comments.ts";
 import { createDrafts, getDraftRef, parseDraftRef } from "../src/drafts.ts";
 import { createReader } from "../src/reader.ts";
 import { collection, defineConfig, fields } from "../src/schema/index.ts";
@@ -52,14 +53,14 @@ function setup() {
 }
 
 test("draft refs round-trip", () => {
-	expect(getDraftRef(resolveTarget(config, a).unwrap())).toBe(draftOfA);
-	expect(parseDraftRef(draftOfA)).toEqual(a);
-	expect(parseDraftRef("cms/drafts/singletons/settings")).toEqual({
+	expect(getDraftRef("cms/drafts/", resolveTarget(config, a).unwrap())).toBe(draftOfA);
+	expect(parseDraftRef("cms/drafts/", draftOfA)).toEqual(a);
+	expect(parseDraftRef("cms/drafts/", "cms/drafts/singletons/settings")).toEqual({
 		kind: "singleton",
 		singleton: "settings",
 	});
-	expect(parseDraftRef("cms/drafts/collections/news")).toBeUndefined();
-	expect(parseDraftRef("main")).toBeUndefined();
+	expect(parseDraftRef("cms/drafts/", "cms/drafts/collections/news")).toBeUndefined();
+	expect(parseDraftRef("cms/drafts/", "main")).toBeUndefined();
 });
 
 describe("drafts", () => {
@@ -613,5 +614,82 @@ describe("drafts with filesystem storage", () => {
 			}),
 		);
 		expect(String(rejection)).toContain("does not support deleting entries of main");
+	});
+});
+
+describe("deployments which publish to different branches", () => {
+	async function setupPreview(branchPrefix?: string) {
+		const { github, storage, drafts, file } = setup();
+		await storage.createRef("feature", github.ref("main")!);
+
+		const previewStorage = createGitHubStorage({
+			client: createGitHubClient({
+				repository: "owner/repo",
+				auth: createStaticTokenProvider("t"),
+				fetch: github.fetch,
+			}),
+			refTtl: 0,
+			branch: "feature",
+			branchPrefix,
+		});
+		const previewDrafts = createDrafts({ config, storage: previewStorage });
+
+		return {
+			github,
+			file,
+			production: { drafts, comments: createComments({ config, storage, drafts }) },
+			preview: {
+				drafts: previewDrafts,
+				comments: createComments({ config, storage: previewStorage, drafts: previewDrafts }),
+			},
+		};
+	}
+
+	test("have their own drafts with another prefix", async () => {
+		const { github, file, production, preview } = await setupPreview("cms-feature/");
+		const revision = (await preview.drafts.load(a)).published.revision;
+		const save = { target: a, revision, actor };
+
+		(await production.drafts.save({ ...save, data: { title: "Production" } })).unwrap();
+		const saved = (await preview.drafts.save({ ...save, data: { title: "Preview" } })).unwrap();
+
+		expect(github.ref("cms-feature/drafts/collections/news/a")).toBe(saved.revision);
+		expect((await production.drafts.list()).map(({ ref }) => ref)).toEqual([draftOfA]);
+		expect((await production.drafts.load(a)).draft?.data).toEqual({ title: "Production" });
+		expect((await preview.drafts.load(a)).draft?.data).toEqual({ title: "Preview" });
+
+		(await preview.drafts.publish({ target: a, revision: saved.revision, actor })).unwrap();
+
+		expect(file("feature", "a")).toEqual({ title: "Preview" });
+		expect(file("main", "a")).toEqual({ title: "A" });
+		expect(await preview.drafts.list()).toEqual([]);
+		expect(await production.drafts.list()).toHaveLength(1);
+	});
+
+	test("have their own comments with another prefix", async () => {
+		const { production, preview } = await setupPreview("cms-feature/");
+
+		(await preview.comments.add({ target: a, text: "Preview", actor })).unwrap();
+
+		expect(await preview.comments.list(a)).toHaveLength(1);
+		expect(await production.comments.list(a)).toEqual([]);
+	});
+
+	test("share drafts, and comments, without one", async () => {
+		const { production, preview } = await setupPreview();
+		const { revision } = (await preview.drafts.load(a)).published;
+
+		(await preview.drafts.save({ target: a, data: { title: "A2" }, revision, actor })).unwrap();
+		(await preview.comments.add({ target: a, text: "Preview", actor })).unwrap();
+
+		expect(await production.drafts.list()).toHaveLength(1);
+		expect(await production.comments.list(a)).toHaveLength(1);
+	});
+
+	test("cannot use a prefix which git, or other drafts, are in the way of", async () => {
+		for (const prefix of ["", "cms", "/", "../", "feature/", "cms/drafts/", "cms/comments/"]) {
+			// oxlint-disable-next-line no-await-in-loop
+			expect(await getRejection(setupPreview(prefix))).toBeInstanceOf(Error);
+		}
 	});
 });

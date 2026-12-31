@@ -53,6 +53,7 @@ This reads and writes content with a personal access token. In production, use a
 
 - **Content storage** versions JSON documents and files: named refs point to immutable revisions, and commits detect
   conflicts. `publishedRef` is the one with the published content: `main`, or the `branch` option of the GitHub storage.
+  `refPrefix` is optional, and what the refs of drafts, and comments, start with, `cms/` by default.
   Refs and revisions can come from requests, so refuse anything which is not one, e.g. refs with `..` segments. Throw a `RateLimitError` when the backend asks to slow down, so that editors are told when to try again,
   and a `RefNotFoundError` for commits to a ref which does not exist. `listVersions()` is optional: with it, the admin UI has
   a [history](content.md#history), and reading a revision which does not exist has to throw a `RevisionNotFoundError`.
@@ -112,10 +113,13 @@ To use the admin UI on a preview deployment, e.g. of a pull request:
 - Set `baseUrl` to a URL which stays the same between deployments, e.g. the one of the git branch.
 - Add the callback URL for this `baseUrl` to the app, which can have up to 10.
 - Set the `branch` of `createGitHubStorage()` to the one of the pull request. Otherwise, publishing commits to `main`.
+- Set its `branchPrefix` too, e.g. to `cms-preview/`, which is what the branches with drafts, and comments, start with.
+  **Otherwise, the preview shares its drafts with production**, where publishing one commits to `main`, and removes it. Use
+  a different prefix for each branch. It must end with a slash, and cannot start with the name of another branch, since Git
+  does not allow this.
 
-**Drafts are shared by all deployments which use the same repository**, since `branch` only sets where content is published.
-A draft saved on a preview deployment is also listed in production, where publishing it commits to `main`, and removes the
-draft. To keep them apart, use another repository for the content of the preview.
+Drafts, and comments, of a preview are not deleted along with its branch, so delete the branches with its prefix when it is
+not needed anymore.
 
 A GitHub App has a single webhook URL, so pushes are not announced to preview deployments. Their pages stay outdated after a
 push, until their cache expires.

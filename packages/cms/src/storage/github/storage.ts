@@ -12,6 +12,7 @@ import {
 	RefNotFoundError,
 	type Revision,
 	RevisionNotFoundError,
+	defaultRefPrefix,
 } from "../types.ts";
 
 export interface GitHubStorage extends ContentStorage {
@@ -73,6 +74,21 @@ function refPath(ref: Ref, endpoint: "ref" | "refs"): string {
 		.join("/")}`;
 }
 
+/** Git cannot have a branch below another one, e.g. `main/drafts` next to `main`. */
+function assertValidBranchPrefix(prefix: string, branch: string): void {
+	const isBelowBranch = [branch, `${defaultRefPrefix}comments`, `${defaultRefPrefix}drafts`].some(
+		(name) => prefix.startsWith(`${name}/`),
+	);
+
+	if (!prefix.endsWith("/") || isBelowBranch) {
+		throw new Error(
+			`The branch prefix "${prefix}" must end with a slash, and must not start with the name of another branch.`,
+		);
+	}
+
+	assertValidRef(prefix.slice(0, -1));
+}
+
 /** Revisions come from requests too, but only shas are immutable - trees of e.g. branches must not be cached. */
 const shaPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
@@ -101,6 +117,11 @@ export function createGitHubStorage(params: {
 	/** The branch with the published content, `main` by default. */
 	branch?: string;
 	/**
+	 * What the branches with drafts, and comments, start with, `cms/` by default. Without another one, deployments with a
+	 * different `branch`, e.g. previews of a pull request, share their drafts. Must end with a slash.
+	 */
+	branchPrefix?: string;
+	/**
 	 * Recorded as committer, while the editor is recorded as author. Github uses the author as committer when this is not
 	 * set.
 	 */
@@ -120,6 +141,7 @@ export function createGitHubStorage(params: {
 	const {
 		client,
 		branch = "main",
+		branchPrefix = defaultRefPrefix,
 		committer,
 		refTtl = 10_000,
 		maxCachedTrees = 20,
@@ -144,6 +166,10 @@ export function createGitHubStorage(params: {
 	const loadBlob = createBlobLoader(client);
 
 	assertValidRef(branch);
+
+	if (params.branchPrefix != null) {
+		assertValidBranchPrefix(params.branchPrefix, branch);
+	}
 
 	function getTree(revision: Revision): Promise<Tree> {
 		if (!shaPattern.test(revision)) {
@@ -215,6 +241,7 @@ export function createGitHubStorage(params: {
 		name: "github",
 
 		publishedRef: branch,
+		refPrefix: branchPrefix,
 
 		async recordPush(ref, { before, after }) {
 			const known = (await refs.get(ref)?.state.catch(() => undefined))?.revision;

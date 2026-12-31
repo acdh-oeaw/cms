@@ -386,7 +386,7 @@ got its current path. Drafts are not listed, and neither are deleted entries: re
 
 Published content is on the `main` branch. With GitHub storage, drafts are on branches of their own: do not merge or
 delete these by hand. The same goes for `cms/comments`, which has the comments of all entries, and is never merged: exclude it
-from anything which cleans up old branches. With filesystem storage, drafts and comments are in `.cms/`, which should be ignored by Git.
+from anything which cleans up old branches. Both start with `cms/`, or the `branchPrefix` option of the storage. With filesystem storage, drafts and comments are in `.cms/`, which should be ignored by Git.
 
 Each item of `blocks` has an `id`, by which it is recognized after it was moved, or edited, and which can be used e.g. as
 `key` in React. It is optional in files written by hand: until the entry is saved in the admin UI, the item is numbered,
