@@ -69,6 +69,11 @@ export interface ContentStorage {
 	readonly name: string;
 	/** The ref with the published content, which must exist, e.g. `main`. */
 	readonly publishedRef: Ref;
+	/**
+	 * What the refs for drafts, and comments, start with, `cms/` by default. Deployments which publish to different refs of
+	 * the same storage need different ones, to not share their drafts.
+	 */
+	readonly refPrefix?: string;
 	/** Resolves a ref to the revision it currently points to, or `undefined` if the ref does not exist. */
 	resolve: (ref: Ref) => Promise<Revision | undefined>;
 	/** Reads the `index.json` of an entry directory, or `undefined` if there is none. */
@@ -110,6 +115,8 @@ export interface ContentStorage {
 		page: number;
 	}) => Promise<{ versions: Array<Version>; hasMore: boolean }>;
 }
+
+export const defaultRefPrefix = "cms/";
 
 /** For refs which must exist, e.g. the one with the published content. */
 export async function resolveRef(

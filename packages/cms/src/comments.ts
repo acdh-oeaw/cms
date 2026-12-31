@@ -12,6 +12,7 @@ import {
 	type ContentStorage,
 	type Ref,
 	type Revision,
+	defaultRefPrefix,
 	resolvePublished,
 } from "./storage/types.ts";
 import {
@@ -27,7 +28,10 @@ import { EntryConflictError, type WriteError, createForbiddenError } from "./wri
  * it is published, or discarded, and commenting does not get in the way of someone who is editing. Only this directory of
  * the ref is used. Everything else on it is the content from when the ref was created.
  */
-export const commentsRef: Ref = "cms/comments";
+export function getCommentsRef(storage: Pick<ContentStorage, "refPrefix">): Ref {
+	return `${storage.refPrefix ?? defaultRefPrefix}comments`;
+}
+
 const commentsPath = ".cms/comments";
 
 const AuthorSchema = v.object({ name: v.string(), email: v.string() });
@@ -97,6 +101,8 @@ export function createComments(params: {
 	drafts: Pick<Drafts, "load">;
 }): Comments {
 	const { config, storage, drafts } = params;
+
+	const commentsRef = getCommentsRef(storage);
 
 	async function read(
 		revision: Revision,

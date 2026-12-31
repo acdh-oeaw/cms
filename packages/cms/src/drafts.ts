@@ -18,6 +18,7 @@ import {
 	type ContentStorage,
 	type Ref,
 	type Revision,
+	defaultRefPrefix,
 	resolvePublished as resolvePublishedRef,
 } from "./storage/types.ts";
 import {
@@ -42,19 +43,19 @@ import {
  * published entry without publishing them, and preview them. Publishing writes the entry to the published ref, and deletes
  * the draft.
  */
-export const draftRefPrefix = "cms/drafts/";
-
-/** Only for resolved targets, since anything else could lead to a ref which is not a draft. */
-export function getDraftRef({ target }: ResolvedTarget): Ref {
-	return target.kind === "collection"
-		? `${draftRefPrefix}collections/${target.collection}/${target.id}`
-		: `${draftRefPrefix}singletons/${target.singleton}`;
+export function getDraftRefPrefix(storage: Pick<ContentStorage, "refPrefix">): string {
+	return `${storage.refPrefix ?? defaultRefPrefix}drafts/`;
 }
 
-export function parseDraftRef(ref: Ref): EntryTarget | undefined {
-	const segments = ref.startsWith(draftRefPrefix)
-		? ref.slice(draftRefPrefix.length).split("/")
-		: [];
+/** Only for resolved targets, since anything else could lead to a ref which is not a draft. */
+export function getDraftRef(prefix: string, { target }: ResolvedTarget): Ref {
+	return target.kind === "collection"
+		? `${prefix}collections/${target.collection}/${target.id}`
+		: `${prefix}singletons/${target.singleton}`;
+}
+
+export function parseDraftRef(prefix: string, ref: Ref): EntryTarget | undefined {
+	const segments = ref.startsWith(prefix) ? ref.slice(prefix.length).split("/") : [];
 
 	if (segments[0] === "collections" && segments.length === 3) {
 		return { kind: "collection", collection: segments[1]!, id: segments[2]! };
@@ -299,6 +300,7 @@ export function createDrafts(params: {
 	const { config, storage, logger = console } = params;
 
 	const writer = createWriter({ config, storage });
+	const draftRefPrefix = getDraftRefPrefix(storage);
 
 	function resolvePublished(): Promise<Revision> {
 		return resolvePublishedRef(storage);
@@ -430,7 +432,7 @@ export function createDrafts(params: {
 			return resolved;
 		}
 
-		const ref = getDraftRef(resolved.value);
+		const ref = getDraftRef(draftRefPrefix, resolved.value);
 		const draftHead = await storage.resolve(ref);
 
 		if (draftHead == null) {
@@ -509,7 +511,7 @@ export function createDrafts(params: {
 
 		const { descriptor, path } = resolved.value;
 		const data = addSectionIds(descriptor, params.data);
-		const ref = getDraftRef(resolved.value);
+		const ref = getDraftRef(draftRefPrefix, resolved.value);
 		const loaded = await storage.read(revision, path);
 
 		/** Again if someone else saves at the same time. */
@@ -616,7 +618,7 @@ export function createDrafts(params: {
 			const drafts: Array<Draft> = [];
 
 			for (const { ref, revision } of refs) {
-				const target = parseDraftRef(ref);
+				const target = parseDraftRef(draftRefPrefix, ref);
 				const resolved = target != null ? resolveTarget(config, target) : undefined;
 
 				/** Skips drafts of collections, or singletons, which were removed from the config. */
@@ -638,7 +640,7 @@ export function createDrafts(params: {
 			const { path } = resolved.value;
 			const [published, draft] = await Promise.all([
 				resolvePublished(),
-				storage.resolve(getDraftRef(resolved.value)),
+				storage.resolve(getDraftRef(draftRefPrefix, resolved.value)),
 			]);
 
 			return {
@@ -669,7 +671,7 @@ export function createDrafts(params: {
 			}
 
 			const { descriptor, path, getLabel } = resolved.value;
-			const ref = getDraftRef(resolved.value);
+			const ref = getDraftRef(draftRefPrefix, resolved.value);
 			const draftHead = await storage.resolve(ref);
 
 			if (
@@ -854,7 +856,7 @@ export function createDrafts(params: {
 
 			/** Nothing to withdraw - e.g. someone else withdrew it already. */
 			if (
-				(await storage.resolve(getDraftRef(resolved.value))) === revision &&
+				(await storage.resolve(getDraftRef(draftRefPrefix, resolved.value))) === revision &&
 				(await readStoredReview(revision)) == null
 			) {
 				return Result.ok(revision);
@@ -876,7 +878,7 @@ export function createDrafts(params: {
 				return resolved;
 			}
 
-			const ref = getDraftRef(resolved.value);
+			const ref = getDraftRef(draftRefPrefix, resolved.value);
 			const draftHead = await storage.resolve(ref);
 
 			if (draftHead != null && draftHead !== revision) {
@@ -899,7 +901,7 @@ export function createDrafts(params: {
 				return resolved;
 			}
 
-			const ref = getDraftRef(resolved.value);
+			const ref = getDraftRef(draftRefPrefix, resolved.value);
 			const draftHead = await storage.resolve(ref);
 
 			if (draftHead != null && draftHead !== revision) {

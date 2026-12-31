@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 
-import { commentsRef, createComments } from "../src/comments.ts";
+import { getCommentsRef, createComments } from "../src/comments.ts";
 import { createDrafts } from "../src/drafts.ts";
 import { createGitHubClient, createStaticTokenProvider } from "../src/github/client.ts";
 import { getCommentFields } from "../src/schema/comment-fields.ts";
@@ -75,7 +75,7 @@ describe("comments", () => {
 		const main = github.ref("main");
 
 		expect(await comments.list(a)).toEqual([]);
-		expect(github.ref(commentsRef)).toBeUndefined();
+		expect(github.ref(getCommentsRef({}))).toBeUndefined();
 
 		const first = new Date("2026-01-01T10:00:00Z");
 		const second = new Date("2026-01-01T11:00:00Z");
@@ -112,7 +112,7 @@ describe("comments", () => {
 		const { github, comments } = setup();
 		(await comments.add({ target: b, text: "Other", actor: jane })).unwrap();
 		const [other] = await comments.list(b);
-		const head = github.ref(commentsRef);
+		const head = github.ref(getCommentsRef({}));
 
 		for (const id of [`../b/${other!.id}`, "..", ""]) {
 			for (const result of [
@@ -125,7 +125,7 @@ describe("comments", () => {
 			}
 		}
 
-		expect(github.ref(commentsRef)).toBe(head!);
+		expect(github.ref(getCommentsRef({}))).toBe(head!);
 	});
 
 	test("resolving twice keeps who did it first", async () => {
@@ -134,10 +134,10 @@ describe("comments", () => {
 		const [{ id } = { id: "" }] = await comments.list(a);
 
 		(await comments.resolve({ target: a, id, actor: joe })).unwrap();
-		const head = github.ref(commentsRef);
+		const head = github.ref(getCommentsRef({}));
 		(await comments.resolve({ target: a, id, actor: jane })).unwrap();
 
-		expect(github.ref(commentsRef)).toBe(head!);
+		expect(github.ref(getCommentsRef({}))).toBe(head!);
 		expect(await comments.list(a)).toMatchObject([{ resolved: { by: joe.identity } }]);
 	});
 });
