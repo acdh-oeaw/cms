@@ -7,6 +7,7 @@ import {
 	getEntryStateLabel,
 	getEntryTitle,
 	getErrorMessage,
+	getIncompleteMessage,
 	getResultMessage,
 	getReviewDescription,
 } from "../../../admin/shared/messages.ts";
@@ -46,6 +47,7 @@ import EntryId from "./entry-id.vue";
 import EntryHistory from "./entry-history.vue";
 import EntryUsages from "./entry-usages.vue";
 import FieldsControl from "./fields-control.vue";
+import IssueFields from "./issue-fields.vue";
 import LanguageMenu from "./language-menu.vue";
 import RequestChanges from "./request-changes.vue";
 import { provideEntryEditor } from "./use-entry-editor.ts";
@@ -151,6 +153,16 @@ function onConfirm(): void {
 }
 
 /** Changes with the title, and when the buttons wrap. The toolbars of rich text fields stay below it. */
+const form = useTemplateRef("form");
+const isInvalid = computed(() => {
+	const { status } = state.value;
+
+	return (
+		status.type === "error" &&
+		(status.error.code === "invalid-fields" || status.error.code === "invalid-entry")
+	);
+});
+
 const header = useTemplateRef("header");
 const headerSize = shallowRef(0);
 onMounted(() => {
@@ -168,6 +180,7 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 
 <template>
 	<form
+		ref="form"
 		novalidate
 		:style="{ '--entry-header-block-size': `${headerSize}px` }"
 		@submit.prevent="actions.run('save')"
@@ -279,9 +292,20 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 			<p class="review-note" v-text="state.review.note" />
 		</div>
 
-		<p v-if="state.status.type === 'error'" role="alert" class="note" data-intent="danger">
-			{{ getErrorMessage(state.status.error, locales) }}
-		</p>
+		<div v-if="state.status.type === 'error'" class="note" data-intent="danger">
+			<p role="alert">{{ getErrorMessage(state.status.error, locales) }}</p>
+			<IssueFields v-if="isInvalid && state.issueFields.length > 0" :form="form" />
+		</div>
+
+		<!-- A hint, since saving an incomplete draft is fine. -->
+		<div
+			v-if="state.isIncomplete && !isInvalid && state.issueFields.length > 0"
+			class="note"
+			data-intent="info"
+		>
+			<p>{{ getIncompleteMessage(state) }}</p>
+			<IssueFields :form="form" />
+		</div>
 
 		<!-- The fields are created anew with other data, since some keep what is being entered. -->
 		<div class="card">

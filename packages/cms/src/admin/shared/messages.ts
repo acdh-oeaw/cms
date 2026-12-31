@@ -10,6 +10,7 @@ import type {
 	EntryEditorResult,
 	EntryEditorState,
 } from "../../editor/entry-editor.ts";
+import type { IssueField } from "../../editor/issue-fields.ts";
 import type { EditorLanguages, LanguageStatus } from "../../editor/languages.ts";
 import type { MediaUpload, MediaUploadError } from "../../editor/media-uploads.ts";
 import type {
@@ -622,6 +623,28 @@ export function getMissingReferencesMessage(
 	);
 
 	return `This version uses entries which are not published, or do not exist anymore: ${entries.join(", ")}. The website leaves them out.`;
+}
+
+/** Above the list of fields which are left to do in an incomplete draft. */
+export function getIncompleteMessage(
+	editor: Pick<EntryEditorState, "canPublish" | "isPreviewIncomplete">,
+): string {
+	const { canPublish, isPreviewIncomplete } = editor;
+
+	return `Before you can ${canPublish ? "publish" : "request a review"}${isPreviewIncomplete ? ", or see a preview" : ""}, complete:`;
+}
+
+/** Tells the language only of fields which are not shown right now. */
+export function getIssueFieldLabel(
+	{ labels, locale }: IssueField,
+	currentLocale: string | undefined,
+	locales: Locales,
+): string {
+	const label = labels.join(" › ");
+
+	return locale != null && locale !== currentLocale
+		? `${label} (${getLocaleLabel(locales, locale)})`
+		: label;
 }
 
 /** What a comment is about, if it still exists. */

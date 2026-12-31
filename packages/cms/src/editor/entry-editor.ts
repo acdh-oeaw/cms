@@ -38,6 +38,7 @@ import {
 	validate,
 } from "./form.ts";
 import { mediaCollectionName } from "../shared/media-collection.ts";
+import { type IssueField, getIssueFields } from "./issue-fields.ts";
 import type { Option } from "./options.ts";
 import { type Store, createStore, memoizeLast } from "./store.ts";
 
@@ -136,6 +137,10 @@ export interface EntryEditorState {
 	version: number;
 	/** By dot path, see `toDotPath()`. */
 	issues: IssuesByPath;
+	/** The fields with `issues`, in the order of the form, with their labels. */
+	issueFields: ReadonlyArray<IssueField>;
+	/** Whether there is a draft which cannot be published as it was last saved. */
+	isIncomplete: boolean;
 	/** Set once the editor tried to save, so that issues are not shown while they are still typing. */
 	showIssues: boolean;
 	referenceOptions: Readonly<Record<string, ReadonlyArray<Option>>>;
@@ -173,6 +178,8 @@ export interface EntryEditorState {
 	/** The page of the published entry, and of its draft, if there are any. */
 	siteUrl: string | undefined;
 	previewUrl: string | undefined;
+	/** Whether there is no `previewUrl` only because the draft is incomplete. */
+	isPreviewIncomplete: boolean;
 }
 
 /** These always stay the same functions, and work on the latest state. */
@@ -328,6 +335,9 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 	const parseIssues = memoizeLast((json: string) =>
 		groupIssues(JSON.parse(json) as Array<Pick<Issue, "path" | "reason">>),
 	);
+	const parseIssueFields = memoizeLast(
+		(json: string) => JSON.parse(json) as ReadonlyArray<IssueField>,
+	);
 	const parseLocales = memoizeLast((json: string) => JSON.parse(json) as Array<string>);
 	/**
 	 * What links are based on: unsaved changes, e.g. to a date in the url, are not on the site, or in a preview. The
@@ -372,6 +382,8 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			!isNew && !saved.issueLocales.has(undefined) && !saved.issueLocales.has(locale)
 				? getEntryPath(config, descriptor, { id, data: saved.data }, locale)
 				: undefined;
+		const issues = parseIssues(JSON.stringify([...getClientIssues(data), ...state.serverIssues]));
+		const isIncomplete = hasDraft && saved.issueLocales.size > 0;
 		const hasSitePage =
 			isPublished && (locale == null || publishedLocales.includes(locale)) && siteUrl != null;
 
@@ -383,7 +395,11 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			data,
 			getValue: createGetValue(data),
 			version: state.mergeCount,
-			issues: parseIssues(JSON.stringify([...getClientIssues(data), ...state.serverIssues])),
+			issues,
+			issueFields: parseIssueFields(
+				JSON.stringify(getIssueFields(descriptor, data, issues.keys())),
+			),
+			isIncomplete,
 			showIssues: state.showIssues,
 			referenceOptions: state.referenceOptions,
 			collectionLabels,
@@ -425,6 +441,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 					: listUrl,
 			siteUrl: hasSitePage ? siteUrl : undefined,
 			previewUrl: siteUrl != null && hasDraft ? getPreviewUrl(config, siteUrl) : undefined,
+			isPreviewIncomplete: isIncomplete && siteUrl == null && descriptor.preview != null,
 		};
 	});
 

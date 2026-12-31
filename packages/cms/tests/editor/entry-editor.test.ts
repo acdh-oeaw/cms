@@ -604,3 +604,25 @@ test("finds what an earlier version uses, but does not exist anymore", () => {
 	]);
 	expect(editor.getMissingReferences(undefined)).toEqual([]);
 });
+
+test("tells what is left to do in an incomplete draft, and why there is no preview", () => {
+	const incomplete = { ...jane, name: "" };
+	const editor = edit({ hasDraft: true, initialData: incomplete });
+
+	expect(editor.getState()).toMatchObject({
+		isIncomplete: true,
+		isPreviewIncomplete: true,
+		previewUrl: undefined,
+		issueFields: [{ path: "name", labels: ["Name"] }],
+	});
+
+	/** Only what was saved can be previewed. */
+	editor.setValue(["name"], "Jane");
+	expect(editor.getState()).toMatchObject({ isIncomplete: true, issueFields: [] });
+
+	expect(edit({ initialData: incomplete }).getState().isIncomplete).toBe(false);
+	expect(edit({ hasDraft: true }).getState()).toMatchObject({
+		isIncomplete: false,
+		isPreviewIncomplete: false,
+	});
+});

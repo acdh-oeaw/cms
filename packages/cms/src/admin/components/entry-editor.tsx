@@ -36,6 +36,7 @@ import {
 } from "./field-control.tsx";
 import { type EditorBlocks, EditorBlocksContext } from "./block-editor.tsx";
 import { FieldLabel } from "./field-label.tsx";
+import { IssueFields } from "./issue-fields.tsx";
 import { LanguageMenu } from "./language-menu.tsx";
 import { MissingTranslation } from "./missing-translation.tsx";
 import { ReviewBadge } from "./review-badge.tsx";
@@ -60,7 +61,9 @@ import { Note } from "./ui/note.tsx";
 import { TextField } from "./ui/text-field.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 import { Text } from "./ui/text.tsx";
+import { focusField } from "../../editor/focus-field.ts";
 import type { Path } from "../../editor/form.ts";
+import type { IssueField } from "../../editor/issue-fields.ts";
 import type { EntryEditorOptions } from "../../editor/entry-editor.ts";
 import { useEntryEditor } from "../../react/use-entry-editor.ts";
 import {
@@ -71,6 +74,7 @@ import {
 	getEntryTitle,
 	getErrorMessage,
 	getIdMessage,
+	getIncompleteMessage,
 	getResultMessage,
 	getReviewDescription,
 } from "../shared/messages.ts";
@@ -201,6 +205,28 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		config.locales,
 	);
 
+	const formRef = useRef<HTMLFormElement>(null);
+
+	function onSelectField(field: IssueField): void {
+		if (field.locale != null && field.locale !== locale) {
+			editor.selectLocale(field.locale);
+		}
+
+		void focusField(formRef.current!, field.path);
+	}
+
+	const isInvalid =
+		status.type === "error" &&
+		(status.error.code === "invalid-fields" || status.error.code === "invalid-entry");
+	const issueFields = (
+		<IssueFields
+			fields={editor.issueFields}
+			locale={locale}
+			locales={config.locales}
+			onSelect={onSelectField}
+		/>
+	);
+
 	const { compareLocale, copies, getValue } = editor;
 	const isTranslated = isTranslatable(descriptor);
 
@@ -257,6 +283,7 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 					<GetValueContext value={getValue}>
 						{/* Not react aria's `Form`: it renders all inputs in it again whenever it renders, i.e. on every keystroke. */}
 						<form
+							ref={formRef}
 							className="cms:flex cms:flex-col cms:gap-6"
 							style={
 								{ "--entry-header-block-size": `${String(headerBlockSize)}px` } as CSSProperties
@@ -576,8 +603,17 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 								)}
 
 								{status.type === "error" && (
-									<Note intent="danger" role="alert">
-										{getErrorMessage(status.error, config.locales)}
+									<Note intent="danger">
+										<p role="alert">{getErrorMessage(status.error, config.locales)}</p>
+										{isInvalid && editor.issueFields.length > 0 && issueFields}
+									</Note>
+								)}
+
+								{/* A hint, since saving an incomplete draft is fine. */}
+								{editor.isIncomplete && !isInvalid && editor.issueFields.length > 0 && (
+									<Note intent="info">
+										<p>{getIncompleteMessage(editor)}</p>
+										{issueFields}
 									</Note>
 								)}
 

@@ -210,7 +210,12 @@ export function FieldControl(props: FieldControlProps): ReactNode {
 		latestOnChange.current(value);
 	}, []);
 
-	return <MemoizedFieldControl {...props} onChange={stableOnChange} />;
+	return (
+		/** See `focusField()`. */
+		<div data-field={toDotPath(props.path)} className="cms:contents">
+			<MemoizedFieldControl {...props} onChange={stableOnChange} />
+		</div>
+	);
 }
 
 const MemoizedFieldControl = memo(FieldInput, (a, b) => {
@@ -835,6 +840,7 @@ function CollapsibleItem(props: {
 						isCollapsed={isCollapsed}
 						hasErrors={hasErrors}
 						contentId={contentId}
+						path={path}
 						onToggle={onToggle}
 					/>
 					<ItemActions label={label} index={index} sortable={sortable} />
@@ -846,6 +852,7 @@ function CollapsibleItem(props: {
 					id={contentId}
 					isCollapsed={isCollapsed}
 					className="cms:px-2 cms:pbs-4 cms:pbe-2"
+					path={path}
 				>
 					{children}
 				</CollapsibleContent>

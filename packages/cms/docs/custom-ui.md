@@ -130,6 +130,10 @@ export function Editor(props: EditorProps) {
 - Render inputs from `editor.descriptor.fields`, by the `kind` of each field. Translated fields are in
   `editor.descriptor.translatedFields`, and their values below `["translations", editor.locale]`.
 - Show `editor.issues` once `editor.showIssues` is set.
+- If `editor.isIncomplete` is set, list `editor.issueFields`: what is left to do before the draft can be published, with labels.
+  `editor.isPreviewIncomplete` tells whether this is also why there is no `editor.previewUrl`. `focusField(form, field.path)` moves
+  the focus to a field, if its element has the path in `data-field`, and expands the items it is in, if the buttons for this have
+  the path of the item in `data-expands`. Before, call `editor.selectLocale(field.locale)` for a field in another language.
 - Fields which keep their own state, like rich text editors, need `editor.version`, and the locale, in their `key`.
 - `editor.getChanges()` returns how the entry differs from its published version, field by field, with a `type`, e.g. `added`,
   `labels`, a `locale`, and the values `before` and `after`. `diffText()` compares two texts by word, and `diffItems()` two

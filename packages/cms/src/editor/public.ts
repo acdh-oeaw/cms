@@ -16,6 +16,8 @@ export {
 	toDotPath,
 	validate,
 } from "./form.ts";
+export { focusField } from "./focus-field.ts";
+export { type IssueField, getIssueFields } from "./issue-fields.ts";
 export {
 	type CommentsActions,
 	type CommentsState,
