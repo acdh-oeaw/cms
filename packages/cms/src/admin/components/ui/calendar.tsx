@@ -25,8 +25,9 @@ const CalendarHeader = ({ className, ...props }: React.ComponentProps<"header">)
 	return (
 		<header
 			data-slot="calendar-header"
+			/** The touch target of the last button is 8px wider than the button, and would make the popover scroll. */
 			className={twMerge(
-				"cms:flex cms:justify-between cms:gap-1.5 cms:ps-1.5 cms:pe-1 cms:pbs-1 cms:pbe-5 cms:inline-full cms:sm:pbe-4",
+				"cms:flex cms:justify-between cms:gap-1.5 cms:ps-1.5 cms:pe-2 cms:pbs-1 cms:pbe-5 cms:inline-full cms:sm:pbe-4",
 				className,
 			)}
 			{...props}

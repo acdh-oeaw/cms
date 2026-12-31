@@ -49,8 +49,16 @@
  * `swipeAnimation` and `stackAnimation` props.
  */
 @theme static {
+	/** Not animated in the svg, since that only starts once the page has loaded. */
+	--animate-loader: loader 833ms steps(12) infinite;
 	--animate-sheet-backdrop: sheet-backdrop 300ms linear both;
 	--animate-sheet-scale-back: sheet-scale-back 300ms ease-out both;
+
+	@keyframes loader {
+		to {
+			rotate: 1turn;
+		}
+	}
 
 	@keyframes sheet-backdrop {
 		from {
