@@ -2,7 +2,7 @@ import type { InferEntry } from "@acdh-oeaw/cms/schema";
 import type { ReactNode } from "react";
 
 import type { config } from "../cms/config.ts";
-import { Content } from "./content.tsx";
+import { Content, ImageHotspots } from "./content.tsx";
 
 interface SectionsProps {
 	sections: InferEntry<(typeof config)["collections"]["pages"]>["sections"];
@@ -35,6 +35,10 @@ export function Sections(props: SectionsProps): ReactNode {
 						))}
 					</ul>
 				);
+			}
+
+			case "imageHotspots": {
+				return <ImageHotspots key={section.id} {...section.data} />;
 			}
 		}
 	});

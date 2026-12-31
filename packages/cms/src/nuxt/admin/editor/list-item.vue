@@ -51,6 +51,7 @@ const hasErrors = computed(() => getNestedIssues(issues.value, toDotPath(props.p
 					@remove="emit('remove')"
 				/>
 			</template>
+			<template v-if="$slots.preview != null" #preview><slot name="preview" /></template>
 			<slot />
 		</CollapsibleItem>
 		<div v-else class="row">

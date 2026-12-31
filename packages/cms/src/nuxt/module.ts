@@ -24,6 +24,11 @@ export interface CmsAdminOptions {
 	 * the browser too, so it must not import server-only code.
 	 */
 	config: string;
+	/**
+	 * The module which exports components for custom blocks, and sections, as `blockEditors`, by name, e.g.
+	 * `~/cms/block-editors.ts`.
+	 */
+	blockEditors?: string;
 	brand?: Brand;
 	/** Further links for the navigation of the admin ui. */
 	navigation?: ReadonlyArray<NavigationLink>;
@@ -68,10 +73,18 @@ async function addAdminPages(options: CmsAdminOptions, nuxt: Nuxt): Promise<void
 	}
 
 	const config = await resolvePath(options.config);
+	const blockEditors =
+		options.blockEditors != null ? await resolvePath(options.blockEditors) : undefined;
 	const stylesheets = await Promise.all(styles.map((file) => resolvePath(file)));
 
 	const modules = new Map([
 		["virtual:acdh-cms/config", `export { config } from ${JSON.stringify(config)};`],
+		[
+			"virtual:acdh-cms/block-editors",
+			blockEditors != null
+				? `export { blockEditors } from ${JSON.stringify(blockEditors)};`
+				: "export const blockEditors = {};",
+		],
 		[
 			"virtual:acdh-cms/styles",
 			[

@@ -37,7 +37,7 @@ function Figure(props: { image: string }): ReactNode {
 	);
 }
 
-function ImageHotspots(props: {
+export function ImageHotspots(props: {
 	image: string;
 	hotspots: ReadonlyArray<{ label: string; text: string; x: number; y: number }>;
 }): ReactNode {

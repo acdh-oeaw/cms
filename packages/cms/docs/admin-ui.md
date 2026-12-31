@@ -102,8 +102,9 @@ For an editor of your own, or no default pages at all, see [an admin UI of your 
 
 ## Editors for custom blocks
 
-The form of a custom block in rich text, or an inline block, has an input for each field. A component of your own can replace
-it, or add to it, e.g. to place things on an image. It is built from the same parts as the default form:
+The form of a custom block in rich text, an inline block, or a section, i.e. a block of a `blocks` field, has an input for
+each field. A component of your own can replace it, or add to it, e.g. to place things on an image. It is built from the same
+parts as the default form:
 
 ```tsx
 // src/cms/callout-editor.tsx
@@ -127,14 +128,20 @@ export function CalloutEditor() {
 }
 ```
 
-Pass the components by the name of the block. In Next.js:
+Pass the components by the name of the block, which is the same one in rich text, and in sections. In Next.js:
 
 ```ts
-export const EntryEditor = createEntryEditor(config, { blockEditors: { callout: CalloutEditor } });
+export const EntryEditor = createEntryEditor(config, {
+	blockEditors: { callout: { form: CalloutEditor, preview: CalloutPreview } },
+});
 ```
 
 In Astro, export them as `blockEditors` from a module, and add it to the options of the integration:
-`blockEditors: "./src/cms/block-editors.ts"`.
+`blockEditors: "./src/cms/block-editors.ts"`. In Nuxt, they are [components in Vue](nuxt.md#editors-for-custom-blocks).
+
+Both are optional. The `preview` is shown while the form is closed, and uses `useBlockForm()` too. For inline blocks, it is
+what is shown in the text, instead of the text of the block. It is part of a button there, so it must not have links, or
+buttons, itself. For other blocks, and sections, it is shown below the header, instead of the summary.
 
 - `useBlockForm()` returns the `value` of the block, in which any field can still be missing, and works in all components
   below. The type of the block is not checked.
@@ -145,12 +152,14 @@ In Astro, export them as `blockEditors` from a module, and add it to the options
   itself.
 - `<BlockFields>` is the whole default form, and `<BlockField>` the default input for one field, including rich text, and items
   of arrays, e.g. `path={["items", 0]}`. Set a `key` when it shows another item.
-- If the component throws an error while rendering, the default form is shown instead.
+- Translated fields of a section are in `value` like all others, in the language which is edited, which is the `locale`. The
+  component is only shown once there is a translation.
+- If a component throws an error while rendering, the default form, or summary, is shown instead.
 - Everything should also work with the keyboard, e.g. by keeping the inputs for a position next to an image.
 
 The example app for Next.js has
-[an editor for hotspots on an image](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next/src/cms/image-hotspots-editor.tsx).
-Sections, i.e. `blocks` fields, and the admin UI for Nuxt, always use the default form.
+[an editor for hotspots on an image](https://github.com/acdh-oeaw/cms/tree/main/apps/example-next/src/cms/image-hotspots-editor.tsx),
+which is used in rich text, and as a section, and a preview for buttons in the text.
 
 ## Changing content from a page
 

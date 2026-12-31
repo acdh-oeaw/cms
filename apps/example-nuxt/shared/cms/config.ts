@@ -12,7 +12,7 @@ import * as v from "valibot";
 
 /** Imported by both the server and the admin ui, so this module must not import server-only code. */
 
-const callout = block({
+export const callout = block({
 	label: "Callout",
 	fields: {
 		tone: fields.select({
@@ -33,7 +33,7 @@ const figure = block({
 });
 
 /** Inline, i.e. within a line of text. */
-const button = block({
+export const button = block({
 	label: "Button",
 	fields: {
 		label: fields.text({ label: "Label", validation: [v.minLength(1)] }),

@@ -44,7 +44,7 @@ export function AdminNavigation(props: Omit<AdminNavigationProps, "currentRoute"
 export function createEntryEditor(
 	config: Config,
 	options: {
-		/** Components for custom blocks in rich text, by name, instead of the default form. */
+		/** Components for custom blocks, and sections, by name, see `BlockEditorComponents`. */
 		blockEditors?: BlockEditors;
 	} = {},
 ): (props: Omit<EntryEditorProps, "blockEditors" | "config">) => ReactNode {

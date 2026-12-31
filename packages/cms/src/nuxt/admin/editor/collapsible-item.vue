@@ -39,6 +39,7 @@ watch(
 			Has errors
 		</StatusBadge>
 		<slot name="actions" />
+		<div v-if="isCollapsed && $slots.preview != null" class="preview"><slot name="preview" /></div>
 		<CollapsiblePanel keep-mounted class="panel">
 			<div v-if="wasExpanded" class="content"><slot /></div>
 		</CollapsiblePanel>
@@ -83,6 +84,12 @@ watch(
 	font-weight: 400;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.preview {
+	flex-basis: 100%;
+	min-inline-size: 0;
+	padding: 0.25rem 0.5rem 0.5rem;
 }
 
 .panel {

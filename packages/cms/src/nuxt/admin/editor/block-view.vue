@@ -4,7 +4,9 @@ import { getSummary } from "../../../editor/public.ts";
 import { GripVertical, Trash2 } from "@lucide/vue";
 import { NodeViewWrapper, nodeViewProps } from "@tiptap/vue-3";
 
-import BlockFields from "./block-fields.vue";
+import { useBlockEditorComponents } from "../../block-form.ts";
+import BlockEditorForm from "./block-editor-form.vue";
+import BlockEditorPreview from "./block-editor-preview.vue";
 import CollapsibleItem from "./collapsible-item.vue";
 import { useBlock } from "./use-block.ts";
 import { useEntryEditor } from "./use-entry-editor.ts";
@@ -17,8 +19,13 @@ const { block, attributes, hasErrors, isNew } = useBlock(props);
 
 /** Collapsed at first, so that the text around blocks can be read, unless it was just inserted. */
 const isCollapsed = shallowRef(!isNew);
+const { name } = props.node.type;
+const components = useBlockEditorComponents(() => name);
+const hasPreview = computed(() => components.value.preview != null);
 const summary = computed(() =>
-	getSummary(block.fields, attributes.value, state.value.referenceOptions),
+	hasPreview.value
+		? undefined
+		: getSummary(block.fields, attributes.value, state.value.referenceOptions),
 );
 </script>
 
@@ -48,7 +55,8 @@ const summary = computed(() =>
 						<Trash2 aria-hidden="true" />
 					</button>
 				</template>
-				<BlockFields :block="block" :attributes="attributes" @change="updateAttributes" />
+				<template v-if="hasPreview" #preview><BlockEditorPreview :name="name" /></template>
+				<BlockEditorForm :name="name" />
 			</CollapsibleItem>
 		</div>
 	</NodeViewWrapper>

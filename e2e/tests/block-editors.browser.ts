@@ -79,4 +79,40 @@ test("custom blocks are edited with a component of the app", async ({ editor, pu
 	await expect(text.getByRole("button", { name: /^Hotspot 2:/ })).toBeVisible();
 	await text.getByRole("button", { name: "Remove hotspot 2" }).click();
 	await expect(text.getByRole("button", { name: /^Hotspot 2:/ })).toHaveCount(0);
+
+	/** The preview is shown instead of the form. */
+	await text.getByRole("button", { name: "Image with hotspots", exact: true }).click();
+	await expect(x).toBeHidden();
+	await expect(text.getByRole("img", { name: "map.svg" })).toBeVisible();
+});
+
+test("sections are edited with the same component", async ({ editor }) => {
+	await editor.goto("/admin/collections/pages/new");
+	await editor.getByRole("button", { name: "Add section" }).click();
+	await editor.getByRole("menuitem", { name: "Image with hotspots" }).click();
+	const sections = editor.getByRole("group", { name: "Sections" });
+
+	await sections.getByRole("button", { name: "Choose" }).click();
+	await editor.getByRole("dialog").locator("input[type=file]").setInputFiles(image);
+	await expect(sections.locator('img[src^="/media/"][width="400"]')).toBeVisible();
+	await sections.getByRole("button", { name: "Add hotspot" }).click();
+	await expect(sections.getByRole("textbox", { name: "Position from the left (%)" })).toHaveValue(
+		"50",
+	);
+
+	/** Issues are shown at the hotspot, and its field. */
+	await editor.getByRole("button", { name: "Publish", exact: true }).click();
+	await expect(sections.getByRole("button", { name: /^Hotspot 1:/ })).toHaveAttribute(
+		"data-invalid",
+		"true",
+	);
+	await expect(sections.getByRole("textbox", { name: "Label" })).toHaveAttribute(
+		"aria-invalid",
+		"true",
+	);
+	await sections.getByRole("textbox", { name: "Label" }).fill("Vienna");
+	await expect(sections.getByRole("button", { name: "Hotspot 1: Vienna" })).toHaveAttribute(
+		"data-invalid",
+		"false",
+	);
 });

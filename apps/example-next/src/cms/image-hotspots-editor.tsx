@@ -193,3 +193,32 @@ export function ImageHotspotsEditor(): ReactNode {
 		</div>
 	);
 }
+
+/** Shown while the form is closed. */
+export function ImageHotspotsPreview(): ReactNode {
+	const { value, getMedia } = useBlockForm<typeof imageHotspots>();
+	const image = getMedia(value.image);
+
+	if (image == null) {
+		return <p className={styles.hint}>No image selected.</p>;
+	}
+
+	return (
+		<div className={styles.canvas}>
+			<img
+				src={image.url}
+				alt={image.label}
+				width={image.width}
+				height={image.height}
+				className={styles.thumbnail}
+			/>
+			{value.hotspots?.map(({ x = 0, y = 0 }, index) => (
+				<span
+					key={index}
+					className={styles.marker}
+					style={{ left: `${String(x)}%`, top: `${String(y)}%` }}
+				/>
+			))}
+		</div>
+	);
+}

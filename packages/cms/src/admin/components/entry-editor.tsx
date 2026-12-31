@@ -15,7 +15,6 @@ import {
 import {
 	type CSSProperties,
 	type ReactNode,
-	useCallback,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
@@ -61,7 +60,6 @@ import { Note } from "./ui/note.tsx";
 import { TextField } from "./ui/text-field.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 import { Text } from "./ui/text.tsx";
-import type { Option } from "../../editor/options.ts";
 import type { Path } from "../../editor/form.ts";
 import type { EntryEditorOptions } from "../../editor/entry-editor.ts";
 import { useEntryEditor } from "../../react/use-entry-editor.ts";
@@ -84,7 +82,7 @@ import { hasTranslations } from "../../schema/fields.ts";
 import { isTranslatable } from "../../schema/translations.ts";
 
 export interface EntryEditorProps extends EntryEditorOptions {
-	/** Components for custom blocks in rich text, by name, instead of the default form. */
+	/** Components for custom blocks, and sections, by name, see `BlockEditorComponents`. */
 	blockEditors?: BlockEditors;
 }
 
@@ -114,29 +112,14 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		run,
 		issues,
 		showIssues,
+		referenceOptions,
+		addMedia,
 		collectionLabels,
 		locale,
 		entryLocales,
 		siteUrl,
 		previewUrl,
 	} = editor;
-
-	/** Uploaded while the editor is open, so not part of the options loaded with the page. */
-	const [uploadedMedia, setUploadedMedia] = useState<ReadonlyArray<Option>>([]);
-	const referenceOptions = useMemo(() => {
-		return uploadedMedia.length > 0
-			? {
-					...editor.referenceOptions,
-					[mediaCollectionName]: [
-						...uploadedMedia,
-						...(editor.referenceOptions[mediaCollectionName] ?? []),
-					],
-				}
-			: editor.referenceOptions;
-	}, [editor.referenceOptions, uploadedMedia]);
-	const onMediaUploaded = useCallback((option: Option) => {
-		setUploadedMedia((current) => [option, ...current]);
-	}, []);
 
 	const title = getEntryTitle(editor);
 
@@ -232,11 +215,11 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 			issues,
 			showIssues,
 			referenceOptions,
-			onMediaUploaded,
+			onMediaUploaded: addMedia,
 			collectionLabels,
 			translation,
 		};
-	}, [issues, showIssues, referenceOptions, onMediaUploaded, collectionLabels, translation]);
+	}, [issues, showIssues, referenceOptions, addMedia, collectionLabels, translation]);
 
 	/**
 	 * The admin ui is english-only - also for editors whose browser prefers another language, for which react aria's

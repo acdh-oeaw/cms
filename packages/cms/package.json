@@ -132,6 +132,10 @@
 			"types": "./dist/nuxt/admin-layout.d.ts",
 			"default": "./dist/nuxt/admin-layout.js"
 		},
+		"./nuxt/block-editor": {
+			"types": "./dist/nuxt/block-editor.d.ts",
+			"default": "./dist/nuxt/block-editor.js"
+		},
 		"./nuxt/cache": {
 			"types": "./dist/nuxt/cache.d.ts",
 			"default": "./dist/nuxt/cache.js"

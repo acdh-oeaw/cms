@@ -3,8 +3,12 @@
 import { createEntryEditor } from "@acdh-oeaw/cms/next/entry-editor";
 
 import { config } from "./config.ts";
-import { ImageHotspotsEditor } from "./image-hotspots-editor.tsx";
+import { ButtonPreview } from "./button-preview.tsx";
+import { ImageHotspotsEditor, ImageHotspotsPreview } from "./image-hotspots-editor.tsx";
 
 export const EntryEditor = createEntryEditor(config, {
-	blockEditors: { imageHotspots: ImageHotspotsEditor },
+	blockEditors: {
+		button: { preview: ButtonPreview },
+		imageHotspots: { form: ImageHotspotsEditor, preview: ImageHotspotsPreview },
+	},
 });

@@ -6,15 +6,19 @@ import type {
 	Fields,
 	InferFields,
 	ObjectField,
+	TranslatedBlock,
 } from "../schema/fields.ts";
+import { createDefaultValue, translationsKey } from "../schema/fields.ts";
 import type { RichTextDocument } from "../schema/rich-text.ts";
-import { type IssuesByPath, type Path, getIn, setIn } from "./form.ts";
+import { type IssuesByPath, type Path, getIn, setIn, toDotPath } from "./form.ts";
 import type { Option } from "./options.ts";
 
 /**
- * The form of a custom block, without any ui, and for any framework. It does not know where the block is stored: it gets
- * the value, and reports a new one.
+ * The form of a custom block, or a section, without any ui, and for any framework. It hides where the block is stored,
+ * and that translated fields are stored by locale, so that the same component can edit all of them.
  */
+
+type AnyBlock = Block | TranslatedBlock;
 
 type Draft<T> = T extends RichTextDocument
 	? T
@@ -24,8 +28,13 @@ type Draft<T> = T extends RichTextDocument
 			? { [TKey in keyof T]?: Draft<T[TKey]> }
 			: T;
 
-/** The value of a block while it is edited, when any field can still be missing. */
-export type BlockDraft<TBlock extends Block = Block> = Draft<InferFields<TBlock["fields"]>>;
+/** The value of a block while it is edited, when any field can still be missing. Translated fields are in one language. */
+export type BlockDraft<TBlock extends AnyBlock = AnyBlock> = Draft<
+	InferFields<TBlock["fields"]> &
+		(TBlock extends { readonly translatedFields: infer TFields extends Fields }
+			? InferFields<TFields>
+			: unknown)
+>;
 
 /** A file of the media library. */
 export interface BlockMedia {
@@ -40,10 +49,10 @@ export interface BlockMedia {
 	height?: number;
 }
 
-export interface BlockForm<TBlock extends Block = Block> {
+export interface BlockForm<TBlock extends AnyBlock = AnyBlock> {
 	readonly block: TBlock;
 	readonly value: BlockDraft<TBlock>;
-	/** By path in the block, e.g. `items.0.label`. Only show them once `showIssues` is set. */
+	/** By path in `value`, e.g. `items.0.label`. Only show them once `showIssues` is set. */
 	readonly issues: IssuesByPath;
 	readonly showIssues: boolean;
 	/** Changes any number of fields at once. In rich text, they are also undone together. */
@@ -52,41 +61,134 @@ export interface BlockForm<TBlock extends Block = Block> {
 	setValue: (path: Path, value: unknown) => void;
 	/** `undefined` if there is no such file, e.g. because none was chosen yet. */
 	getMedia: (id: string | undefined) => BlockMedia | undefined;
+
+	/** The language of the translated fields, if there are any. */
+	readonly locale: string | undefined;
+	/** Whether the block has translated fields, but none in this language, so there is nothing to edit yet. */
+	readonly isTranslationMissing: boolean;
+	addTranslation: () => void;
+	/** Where the field at `path` is in the data of the form around the block. */
+	getFieldPath: (path: Path) => Path;
 }
 
-export function createBlockForm<TBlock extends Block>(params: {
+function toRecord(value: unknown): Record<string, unknown> {
+	return value != null && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+export function isTranslatedField(block: AnyBlock, path: Path): boolean {
+	return (
+		block.translatedFields != null &&
+		path[0] != null &&
+		Object.hasOwn(block.translatedFields, path[0])
+	);
+}
+
+export function createBlockForm<TBlock extends AnyBlock>(params: {
 	block: TBlock;
-	value: unknown;
-	/** The current value, if it can change before `value` does, e.g. with two updates in a row. */
-	getLatestValue?: () => unknown;
-	onChange: (value: BlockDraft<TBlock>) => void;
+	/** As stored. */
+	data: unknown;
+	/** The current data, if it can change before `data` does, e.g. with two updates in a row. */
+	getLatestData?: () => unknown;
+	onChange: (data: unknown) => void;
+	/** Where `data` is in the form around the block. A block in rich text is a form of its own. */
+	path?: Path;
+	/** What is edited, in an entry with translations. */
+	locale?: string;
+	/** Of the form around the block. */
 	issues: IssuesByPath;
 	showIssues: boolean;
 	media: ReadonlyArray<Option>;
 }): BlockForm<TBlock> {
 	const {
 		block,
-		value,
-		getLatestValue = () => value,
+		data,
+		getLatestData = () => data,
 		onChange,
+		path: dataPath = [],
 		issues,
 		showIssues,
 		media,
 	} = params;
+	const locale = block.translatedFields != null ? params.locale : undefined;
+	const translationPath = locale != null ? [translationsKey, locale] : undefined;
+
+	function toValue(stored: unknown): BlockDraft<TBlock> {
+		if (block.translatedFields == null) {
+			return stored as BlockDraft<TBlock>;
+		}
+
+		const { [translationsKey]: _translations, ...shared } = toRecord(stored);
+
+		return {
+			...shared,
+			...(translationPath != null ? toRecord(getIn(stored, translationPath)) : {}),
+		} as BlockDraft<TBlock>;
+	}
+
+	function toData(stored: unknown, value: BlockDraft<TBlock>): unknown {
+		if (block.translatedFields == null) {
+			return value;
+		}
+
+		const fields = Object.entries(toRecord(value));
+		const isTranslated = ([name]: [string, unknown]): boolean => isTranslatedField(block, [name]);
+		const next = {
+			...Object.fromEntries(fields.filter((field) => !isTranslated(field))),
+			[translationsKey]: toRecord(stored)[translationsKey] ?? {},
+		};
+
+		/** An incomplete translation would not be valid, so it is only added with `addTranslation()`. */
+		return translationPath != null && getIn(stored, translationPath) != null
+			? setIn(next, translationPath, Object.fromEntries(fields.filter(isTranslated)))
+			: next;
+	}
+
+	function getFieldPath(path: Path): Path {
+		return translationPath != null && isTranslatedField(block, path)
+			? [...dataPath, ...translationPath, ...path]
+			: [...dataPath, ...path];
+	}
+
+	function getIssues(): IssuesByPath {
+		if (dataPath.length === 0 && translationPath == null) {
+			return issues;
+		}
+
+		const prefix = dataPath.length > 0 ? `${toDotPath(dataPath)}.` : "";
+		const translationPrefix =
+			translationPath != null ? `${toDotPath(translationPath)}.` : undefined;
+
+		return new Map(
+			Array.from(issues)
+				.filter(([path]) => path.startsWith(prefix))
+				.map(([path, reasons]) => {
+					const key = path.slice(prefix.length);
+
+					return [
+						translationPrefix != null && key.startsWith(translationPrefix)
+							? key.slice(translationPrefix.length)
+							: key,
+						reasons,
+					] as const;
+				}),
+		);
+	}
 
 	const update: BlockForm<TBlock>["update"] = (getValue) => {
-		onChange(getValue(getLatestValue() as BlockDraft<TBlock>));
+		const latest = getLatestData();
+
+		onChange(toData(latest, getValue(toValue(latest))));
 	};
 
 	return {
 		block,
-		value: value as BlockDraft<TBlock>,
-		issues,
+		value: toValue(data),
+		issues: getIssues(),
 		showIssues,
 		update,
 
-		setValue(path, fieldValue) {
-			update((current) => setIn(current, path, fieldValue) as BlockDraft<TBlock>);
+		setValue(path, value) {
+			update((current) => setIn(current, path, value) as BlockDraft<TBlock>);
 		},
 
 		getMedia(id) {
@@ -100,6 +202,19 @@ export function createBlockForm<TBlock extends Block>(params: {
 
 			return { id: option.id, label, url, contentType, width, height };
 		},
+
+		locale,
+		isTranslationMissing: translationPath != null && getIn(data, translationPath) == null,
+
+		addTranslation() {
+			if (translationPath != null) {
+				onChange(
+					setIn(getLatestData(), translationPath, createDefaultValue(block.translatedFields!)),
+				);
+			}
+		},
+
+		getFieldPath,
 	};
 }
 
@@ -111,8 +226,12 @@ function isFieldOfKind<TField extends Field>(
 }
 
 /** The field at `path` in the value of a block, including the items of arrays, or `undefined` if there is none. */
-export function getBlockField(block: Block, value: unknown, path: Path): Field | undefined {
-	let fields: Fields | undefined = block.fields;
+export function getBlockField(block: AnyBlock, value: unknown, path: Path): Field | undefined {
+	return getField({ ...block.fields, ...block.translatedFields }, value, path);
+}
+
+function getField(allFields: Fields, value: unknown, path: Path): Field | undefined {
+	let fields: Fields | undefined = allFields;
 	let field: Field | undefined;
 
 	for (const [index, key] of path.entries()) {
@@ -123,13 +242,17 @@ export function getBlockField(block: Block, value: unknown, path: Path): Field |
 		} else if (isFieldOfKind<BlocksField>(field, "blocks") && typeof key === "number") {
 			/** Sections are stored as `{ id, type, data }`, so the next key is `data`. */
 			const type = getIn(value, [...path.slice(0, index + 1), "type"]);
-			const section: Block | undefined =
+			const section: AnyBlock | undefined =
 				typeof type === "string" && Object.hasOwn(field.blocks, type)
-					? (field.blocks[type] as Block)
+					? field.blocks[type]
 					: undefined;
 
-			return section != null && path[index + 1] === "data" && path.length > index + 2
-				? getBlockField(section, getIn(value, path.slice(0, index + 2)), path.slice(index + 2))
+			return section != null && path[index + 1] === "data"
+				? getField(
+						section.storedFields,
+						getIn(value, path.slice(0, index + 2)),
+						path.slice(index + 2),
+					)
 				: undefined;
 		} else {
 			return undefined;

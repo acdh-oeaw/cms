@@ -69,6 +69,7 @@ export {
 	type BlockMedia,
 	createBlockForm,
 	getBlockField,
+	isTranslatedField,
 } from "./block-form.ts";
 export {
 	getBlockAttributes,

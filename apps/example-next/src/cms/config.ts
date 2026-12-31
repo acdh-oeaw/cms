@@ -66,7 +66,7 @@ export const imageHotspots = block({
 });
 
 /** Inline, i.e. within a line of text. */
-const button = block({
+export const button = block({
 	label: "Button",
 	fields: {
 		label: fields.text({ label: "Label", validation: [v.minLength(1)] }),
@@ -111,6 +111,7 @@ const sections = {
 		fields: {},
 		translatedFields: { links: fields.array(link, { label: "Links" }) },
 	}),
+	imageHotspots,
 };
 
 /** Routes of the app below `/en` and `/de`, which take precedence over pages with the same id. */

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
 import { createBlockForm, getBlockField } from "../../src/editor/block-form.ts";
 import { block, fields, optional } from "../../src/schema/index.ts";
@@ -25,8 +25,8 @@ function setup(initial: Record<string, unknown>) {
 	const changes: Array<unknown> = [];
 	const form = createBlockForm({
 		block: hotspots,
-		value: initial,
-		getLatestValue: () => value,
+		data: initial,
+		getLatestData: () => value,
 		onChange(next) {
 			value = next;
 			changes.push(next);
@@ -84,4 +84,80 @@ test("finds fields by path", () => {
 	expect(getLabel("image", "x")).toBeUndefined();
 	expect(getLabel("toString")).toBeUndefined();
 	expect(getLabel()).toBeUndefined();
+});
+
+describe("sections with translated fields", () => {
+	const quote = block({
+		label: "Quote",
+		fields: { year: fields.number({ label: "Year" }) },
+		translatedFields: { text: fields.text({ label: "Text" }) },
+	});
+	const initial = { year: 1, translations: { de: { text: "A" }, en: { text: "B" } } };
+
+	function setupQuote(data: unknown, locale?: string) {
+		let latest = data;
+		const form = createBlockForm({
+			block: quote,
+			data,
+			getLatestData: () => latest,
+			onChange(next) {
+				latest = next;
+			},
+			path: ["sections", 0, "data"],
+			locale,
+			issues: new Map([
+				["sections.0.data.year", [{ code: "invalid" as const }]],
+				["sections.0.data.translations.de.text", [{ code: "required" as const }]],
+				["sections.0.data.translations.en.text", [{ code: "required" as const }]],
+				["sections.1.data.year", [{ code: "invalid" as const }]],
+			]) as never,
+			showIssues: true,
+			media: [],
+		});
+
+		return { form, getLatest: () => latest };
+	}
+
+	test("have one value, in the language which is edited", () => {
+		const { form, getLatest } = setupQuote(initial, "de");
+
+		expect(form.value).toEqual({ year: 1, text: "A" });
+
+		form.update((value) => {
+			return { ...value, year: 2, text: "C" };
+		});
+
+		expect(getLatest()).toEqual({
+			year: 2,
+			translations: { de: { text: "C" }, en: { text: "B" } },
+		});
+	});
+
+	test("have issues, and fields, by path in the value", () => {
+		const { form } = setupQuote(initial, "de");
+
+		expect([...form.issues.keys()]).toEqual(["year", "text", "translations.en.text"]);
+		expect(form.getFieldPath(["text"])).toEqual([
+			"sections",
+			0,
+			"data",
+			"translations",
+			"de",
+			"text",
+		]);
+		expect(form.getFieldPath(["year"])).toEqual(["sections", 0, "data", "year"]);
+		expect(getBlockField(quote, form.value, ["text"])?.label).toBe("Text");
+	});
+
+	test("are only translated on request", () => {
+		const { form, getLatest } = setupQuote({ year: 1, translations: { en: { text: "B" } } }, "de");
+
+		expect(form.isTranslationMissing).toBe(true);
+		form.setValue(["text"], "A");
+		expect(getLatest()).toEqual({ year: 1, translations: { en: { text: "B" } } });
+
+		form.addTranslation();
+		form.setValue(["text"], "A");
+		expect(getLatest()).toEqual(initial);
+	});
 });

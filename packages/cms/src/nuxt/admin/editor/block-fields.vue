@@ -1,25 +1,65 @@
 <script setup lang="ts">
-import { getBlockIssues, getIn, setBlockValue } from "../../../editor/public.ts";
-import type { Block } from "../../../schema/public.ts";
+import { computed } from "vue";
+import { getMissingSectionTranslationMessage } from "../../../admin/shared/messages.ts";
+import { Plus } from "@lucide/vue";
+import { Button } from "@ui-sdk/vue/button";
 
-import FieldsControl from "./fields-control.vue";
-import { provideForm } from "./use-entry-editor.ts";
+import { config } from "virtual:acdh-cms/config";
+import { injectBlockForm } from "../../block-form.ts";
+import BlockField from "./block-field.vue";
+import { useEntryEditor } from "./use-entry-editor.ts";
 
-/** The fields of a block in rich text, which is a form of its own. */
-const props = defineProps<{ block: Block; attributes: Record<string, unknown> }>();
-const emit = defineEmits<{ change: [attributes: Record<string, unknown>] }>();
+/** All fields of a custom block, or section, the translated ones in the language which is edited. */
+const { state } = useEntryEditor();
+const form = injectBlockForm();
 
-provideForm({
-	getValue: (path) => getIn(props.attributes, path),
-	setValue(path, value) {
-		emit("change", setBlockValue(props.block, props.attributes, path, value));
-	},
-	getIssues: () => getBlockIssues(props.block, props.attributes),
+const missing = computed(() => {
+	const { isTranslationMissing, locale } = form.value;
+
+	return isTranslationMissing && locale != null
+		? {
+				label: config.locales[locale]!.label,
+				isEntryTranslated: state.value.entryLocales.includes(locale),
+			}
+		: undefined;
 });
+/** Paths stay the same objects, see `fields-control.vue`. */
+const paths = computed(() => {
+	const { block, isTranslationMissing, locale } = form.value;
 
-const path: Array<string> = [];
+	return [
+		...(locale != null && !isTranslationMissing ? Object.keys(block.translatedFields ?? {}) : []),
+		...Object.keys(block.fields),
+	].map((name) => [name]);
+});
 </script>
 
 <template>
-	<FieldsControl :fields="block.fields" :path="path" />
+	<div class="fields">
+		<div v-if="missing != null" class="missing">
+			{{ getMissingSectionTranslationMessage(missing.label, missing.isEntryTranslated) }}
+			<Button v-if="missing.isEntryTranslated" @click="() => form.addTranslation()">
+				<Plus aria-hidden="true" />
+				Add translation
+			</Button>
+		</div>
+		<BlockField v-for="path in paths" :key="path[0]" :path="path" />
+	</div>
 </template>
+
+<style scoped>
+.fields {
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+}
+
+.missing {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	color: var(--muted-fg);
+	font-size: 0.875rem;
+}
+</style>

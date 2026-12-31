@@ -46,7 +46,12 @@ import { Form } from "react-aria-components/Form";
 import { CollapseButton, CollapsibleContent } from "./collapsible.tsx";
 import { getSummary, isCompactField } from "../../editor/items.ts";
 import { getBlockAttributes, getBlockIssues, getBlockText } from "../../editor/rich-text-blocks.ts";
-import { BlockEditor } from "./block-editor.tsx";
+import {
+	BlockEditorForm,
+	BlockEditorPreview,
+	BlockFormProvider,
+	useBlockEditorComponents,
+} from "./block-editor.tsx";
 import { FormContext } from "./field-control.tsx";
 import { TextLanguageContext } from "./text-language-context.ts";
 import { FieldLabel } from "./field-label.tsx";
@@ -100,27 +105,25 @@ function useBlockNode(props: NodeViewProps) {
 	return { block, issues };
 }
 
-function BlockNodeForm(props: NodeViewProps): ReactNode {
-	const { editor, getPos, node, updateAttributes } = props;
+/** A block in rich text is a form of its own, whose data are the attributes of the node. */
+function BlockNodeFormProvider(props: NodeViewProps & { children: ReactNode }): ReactNode {
+	const { children, node, updateAttributes } = props;
 	const { block, issues } = useBlockNode(props);
+	const context = use(FormContext);
 
 	return (
-		<BlockEditor
-			name={node.type.name}
-			block={block}
-			value={node.attrs}
-			getLatestValue={() => {
-				const position = getPos();
-
-				return (
-					(position != null ? editor.state.doc.nodeAt(position) : undefined)?.attrs ?? node.attrs
-				);
-			}}
-			onChange={(value) => {
-				updateAttributes(getBlockAttributes(block, value));
-			}}
-			issues={issues}
-		/>
+		<FormContext value={{ ...context, issues }}>
+			<BlockFormProvider
+				block={block}
+				data={node.attrs}
+				path={[]}
+				onChange={(data) => {
+					updateAttributes(getBlockAttributes(block, data));
+				}}
+			>
+				{children}
+			</BlockFormProvider>
+		</FormContext>
 	);
 }
 
@@ -176,43 +179,47 @@ function InlineBlockNodeView(props: NodeViewProps): ReactNode {
 	}, [storage]);
 
 	const text = getBlockText(block, node.attrs);
+	const hasPreview = useBlockEditorComponents(node.type.name).preview != null;
+	const label = <span className="cms:truncate">{text === "" ? block.label : text}</span>;
 
 	return (
 		<NodeViewWrapper as="span" className="not-prose">
-			<Popover isOpen={isOpen} onOpenChange={setOpen}>
-				<Button
-					intent="outline"
-					size="xs"
-					aria-label={text === "" ? block.label : `${block.label}: ${text}`}
-					data-selected={selected}
-					data-invalid={showIssues && issues.size > 0}
-					className="cms:mx-0.5 cms:py-0 cms:align-baseline cms:max-inline-60 cms:sm:py-0 cms:sm:min-block-6 cms:data-[invalid=true]:border-danger-subtle-fg/70 cms:data-[selected=true]:border-primary cms:data-[selected=true]:ring-3 cms:data-[selected=true]:ring-ring/20"
-				>
-					<span className="cms:truncate">{text === "" ? block.label : text}</span>
-				</Button>
-				<PopoverContent
-					placement="bottom start"
-					className="cms:max-inline-none"
-					/** The toolbar of a rich text field in the form would otherwise leave space for the header of the page. */
-					style={{ "--entry-header-block-size": "calc(var(--spacing) * -14)" } as CSSProperties}
-				>
-					<Dialog aria-label={block.label}>
-						<InlineBlockForm
-							onRemove={() => {
-								deleteNode();
-								editor.commands.focus();
-							}}
-							onClose={() => {
-								setOpen(false);
-								/** Continue to write after the block. */
-								editor.commands.focus((getPos() ?? 0) + node.nodeSize);
-							}}
-						>
-							<BlockNodeForm {...props} />
-						</InlineBlockForm>
-					</Dialog>
-				</PopoverContent>
-			</Popover>
+			<BlockNodeFormProvider {...props}>
+				<Popover isOpen={isOpen} onOpenChange={setOpen}>
+					<Button
+						intent="outline"
+						size="xs"
+						aria-label={text === "" ? block.label : `${block.label}: ${text}`}
+						data-selected={selected}
+						data-invalid={showIssues && issues.size > 0}
+						className={`${hasPreview ? "cms:border-transparent cms:whitespace-normal cms:p-0 cms:[font:inherit] cms:sm:p-0 cms:sm:[font:inherit] cms:sm:min-block-0" : "cms:mx-0.5 cms:py-0 cms:max-inline-60 cms:sm:py-0 cms:sm:min-block-6"} cms:align-baseline cms:data-[invalid=true]:border-danger-subtle-fg/70 cms:data-[selected=true]:border-primary cms:data-[selected=true]:ring-3 cms:data-[selected=true]:ring-ring/20`}
+					>
+						<BlockEditorPreview name={node.type.name} fallback={label} />
+					</Button>
+					<PopoverContent
+						placement="bottom start"
+						className="cms:max-inline-none"
+						/** The toolbar of a rich text field in the form would otherwise leave space for the header of the page. */
+						style={{ "--entry-header-block-size": "calc(var(--spacing) * -14)" } as CSSProperties}
+					>
+						<Dialog aria-label={block.label}>
+							<InlineBlockForm
+								onRemove={() => {
+									deleteNode();
+									editor.commands.focus();
+								}}
+								onClose={() => {
+									setOpen(false);
+									/** Continue to write after the block. */
+									editor.commands.focus((getPos() ?? 0) + node.nodeSize);
+								}}
+							>
+								<BlockEditorForm name={node.type.name} />
+							</InlineBlockForm>
+						</Dialog>
+					</PopoverContent>
+				</Popover>
+			</BlockNodeFormProvider>
 		</NodeViewWrapper>
 	);
 }
@@ -225,6 +232,7 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 	/** Collapsed at first, so that the text around blocks can be read, unless it was just inserted. */
 	const [isCollapsed, setCollapsed] = useState(!storage.openNext);
 	const contentId = useId();
+	const hasPreview = useBlockEditorComponents(node.type.name).preview != null;
 
 	useEffect(() => {
 		storage.openNext = false;
@@ -248,7 +256,9 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 					</span>
 					<CollapseButton
 						label={block.label}
-						summary={getSummary(block.fields, node.attrs, referenceOptions)}
+						summary={
+							hasPreview ? undefined : getSummary(block.fields, node.attrs, referenceOptions)
+						}
 						isCollapsed={isCollapsed}
 						hasErrors={showIssues && issues.size > 0}
 						contentId={contentId}
@@ -265,13 +275,20 @@ function BlockNodeView(props: NodeViewProps): ReactNode {
 						<Trash2 aria-hidden={true} />
 					</Button>
 				</div>
-				<CollapsibleContent
-					id={contentId}
-					isCollapsed={isCollapsed}
-					className="cms:px-2 cms:pbs-4 cms:pbe-2"
-				>
-					<BlockNodeForm {...props} />
-				</CollapsibleContent>
+				<BlockNodeFormProvider {...props}>
+					{isCollapsed && hasPreview && (
+						<div className="cms:px-2 cms:pbs-1 cms:pbe-2">
+							<BlockEditorPreview name={node.type.name} />
+						</div>
+					)}
+					<CollapsibleContent
+						id={contentId}
+						isCollapsed={isCollapsed}
+						className="cms:px-2 cms:pbs-4 cms:pbe-2"
+					>
+						<BlockEditorForm name={node.type.name} />
+					</CollapsibleContent>
+				</BlockNodeFormProvider>
 			</div>
 		</NodeViewWrapper>
 	);

@@ -16,8 +16,8 @@ export interface CmsIntegrationOptions {
 	/** The module which exports the result of `createCms()` as `cms`, relative to the project root. */
 	server: string;
 	/**
-	 * The module which exports components for custom blocks in rich text as `blockEditors`, by name, relative to the project
-	 * root. They replace the default form of the block, and need react.
+	 * The module which exports components for custom blocks, and sections, as `blockEditors`, by name, relative to the
+	 * project root. They need react.
 	 */
 	blockEditors?: string;
 	brand?: Brand;
