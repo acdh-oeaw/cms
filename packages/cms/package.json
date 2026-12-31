@@ -73,6 +73,10 @@
 			"types": "./dist/auth/providers/github.d.ts",
 			"default": "./dist/auth/providers/github.js"
 		},
+		"./deployments/github": {
+			"types": "./dist/deployments/github.d.ts",
+			"default": "./dist/deployments/github.js"
+		},
 		"./images/imgproxy": {
 			"types": "./dist/media/imgproxy.d.ts",
 			"default": "./dist/media/imgproxy.js"

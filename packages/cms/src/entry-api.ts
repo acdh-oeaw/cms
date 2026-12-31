@@ -294,6 +294,7 @@ export function createEntryHandlers(cms: Cms): {
 			return Response.json({
 				revision: draft?.revision ?? result.value.revision,
 				hasDraft: draft != null,
+				publishedRevision: result.value.revision,
 			});
 		},
 

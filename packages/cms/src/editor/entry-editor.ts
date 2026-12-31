@@ -1,3 +1,4 @@
+import type { DeploymentStatus } from "../deployments/types.ts";
 import { type Change, getChanges } from "../schema/changes.ts";
 import type { AnyCollection, AnySingleton, Config } from "../schema/config.ts";
 import { mergeChanges } from "../schema/merge.ts";
@@ -26,7 +27,9 @@ import {
 	type ReviewedDraft,
 	type SavedDraft,
 	createEntryClient,
+	loadDeploymentStatus,
 } from "./client.ts";
+import { createDeploymentTracker } from "./deployment.ts";
 import {
 	type Issue,
 	type IssuesByPath,
@@ -58,6 +61,8 @@ export interface EntryEditorOptions {
 	canPublish: boolean;
 	/** Whether the storage has earlier versions of entries. */
 	hasHistory?: boolean;
+	/** Whether the server knows if published changes are on the site, see the `deployments` option of `createCms()`. */
+	hasDeployments?: boolean;
 	/** Set if someone asked for the draft to be reviewed - and published. */
 	review?: ReviewSummary;
 	/** Where the "back" link, and deleting, lead. Defaults to the collection's entry list. */
@@ -148,6 +153,11 @@ export interface EntryEditorState {
 	collectionLabels: Readonly<Record<string, string>>;
 
 	status: EntryEditorStatus;
+	/**
+	 * Whether the site shows what was last published here. `undefined` before publishing, for sites which show changes
+	 * right away, and if nothing is known.
+	 */
+	deployment: DeploymentStatus | undefined;
 	isBusy: boolean;
 	/** Whether there are unsaved changes. */
 	isDirty: boolean;
@@ -225,7 +235,7 @@ export type EntryEditor = EntryEditorActions & EntryEditorState;
 
 export interface EntryEditorStore extends EntryEditorActions, Store<EntryEditorState> {
 	/**
-	 * Warns before unsaved changes are lost, and saves with Ctrl+S. Call it when the editor is shown, and the function it
+	 * Warns before unsaved changes are lost, saves with Ctrl+S, and keeps `deployment` up to date. Call it when the editor is shown, and the function it
 	 * returns when it is removed.
 	 */
 	connect: () => () => void;
@@ -244,6 +254,7 @@ interface InternalState {
 	publishedData: unknown;
 	review: ReviewSummary | undefined;
 	status: EntryEditorStatus;
+	deployment: DeploymentStatus | undefined;
 	showIssues: boolean;
 	serverIssues: ReadonlyArray<Pick<Issue, "path" | "reason">>;
 	customId: string | undefined;
@@ -292,6 +303,25 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 	const initialData = getInitialData();
 
+	function getEntryKey(id: string | undefined): string {
+		return target.kind === "collection"
+			? `collections/${target.collection}/${id ?? ""}`
+			: `singletons/${target.singleton}`;
+	}
+
+	const deployments =
+		options.hasDeployments === true
+			? createDeploymentTracker({
+					entry: isNew
+						? undefined
+						: getEntryKey(target.kind === "collection" ? target.id : undefined),
+					load: loadDeploymentStatus,
+					onChange(deployment) {
+						update({ deployment });
+					},
+				})
+			: undefined;
+
 	const store = createStore<InternalState>({
 		data: initialData,
 		referenceOptions: options.referenceOptions,
@@ -302,6 +332,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		publishedData: options.publishedData,
 		review: options.review,
 		status: { type: "idle" },
+		deployment: deployments?.initialStatus,
 		showIssues: false,
 		serverIssues: [],
 		customId: undefined,
@@ -405,6 +436,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			collectionLabels,
 
 			status: state.status,
+			deployment: state.deployment,
 			isBusy: state.status.type === "busy",
 			isDirty: toJson(data) !== state.savedJson,
 			isNew,
@@ -522,7 +554,11 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		/** What can still be edited while the action runs must not change what is saved. */
 		const { data, locale, publishedData, revision, hasDraft, isPublished } = store.getState();
 
-		update({ serverIssues: [] });
+		update({
+			serverIssues: [],
+			/** Was seen, and is not about what is done next. */
+			...(store.getState().deployment === "ready" ? { deployment: undefined } : {}),
+		});
 
 		const localeVersion =
 			action === "publish-locale"
@@ -681,6 +717,12 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 				return;
 			}
 
+			if (action === "publish" || action === "publish-locale") {
+				const { publishedRevision } = result.data as PublishedEntry;
+
+				deployments?.start({ entry: getEntryKey(id), revision: publishedRevision });
+			}
+
 			/** New entries are shown again on a page of their own. */
 			if (isNew) {
 				const editUrl = `${defaultListUrl}/entries/${id}`;
@@ -781,10 +823,12 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 			window.addEventListener("beforeunload", onBeforeUnload);
 			window.addEventListener("keydown", onKeyDown);
+			const disconnectDeployments = deployments?.connect();
 
 			return () => {
 				window.removeEventListener("beforeunload", onBeforeUnload);
 				window.removeEventListener("keydown", onKeyDown);
+				disconnectDeployments?.();
 			};
 		},
 
