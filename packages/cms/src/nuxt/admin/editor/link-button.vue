@@ -26,6 +26,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/vue/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/vue/select";
 import { ToolbarButton } from "@ui-sdk/vue/toolbar";
 
+import IconTooltip from "./icon-tooltip.vue";
 import { config } from "virtual:acdh-cms/config";
 import { useEntryEditor } from "./use-entry-editor.ts";
 
@@ -97,13 +98,19 @@ function remove(): void {
 
 <template>
 	<Popover v-model:open="isOpen" :container="container" @open-change="onOpenChange">
-		<ToolbarButton>
-			<template #render="{ props: button }">
-				<PopoverTrigger v-bind="button" aria-label="Link" :data-pressed="isActive ? '' : undefined">
-					<Link aria-hidden="true" />
-				</PopoverTrigger>
-			</template>
-		</ToolbarButton>
+		<IconTooltip v-slot="{ trigger }" label="Link">
+			<ToolbarButton v-bind="trigger">
+				<template #render="{ props: button }">
+					<PopoverTrigger
+						v-bind="button"
+						aria-label="Link"
+						:data-pressed="isActive ? '' : undefined"
+					>
+						<Link aria-hidden="true" />
+					</PopoverTrigger>
+				</template>
+			</ToolbarButton>
+		</IconTooltip>
 		<PopoverContent align="start" aria-label="Link" initial-focus="input" final-focus="none">
 			<form class="popover-form" novalidate @submit.prevent="apply">
 				<Field v-if="linkCollections.length > 0">

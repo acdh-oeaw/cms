@@ -8,6 +8,7 @@ import { useBlockComponents } from "../../block-form.ts";
 import BlockEditorForm from "./block-editor-form.vue";
 import BlockEditorPreview from "./block-editor-preview.vue";
 import CollapsibleItem from "./collapsible-item.vue";
+import IconTooltip from "./icon-tooltip.vue";
 import { useBlock } from "./use-block.ts";
 import { useEntryEditor } from "./use-entry-editor.ts";
 
@@ -46,14 +47,17 @@ const summary = computed(() =>
 					</span>
 				</template>
 				<template #actions>
-					<button
-						type="button"
-						:aria-label="`Remove ${block.label}`"
-						class="icon-button"
-						@click="deleteNode"
-					>
-						<Trash2 aria-hidden="true" />
-					</button>
+					<IconTooltip v-slot="{ trigger }" :label="`Remove ${block.label}`">
+						<button
+							v-bind="trigger"
+							type="button"
+							:aria-label="`Remove ${block.label}`"
+							class="icon-button"
+							@click="deleteNode"
+						>
+							<Trash2 aria-hidden="true" />
+						</button>
+					</IconTooltip>
 				</template>
 				<template v-if="hasPreview" #preview><BlockEditorPreview :name="name" /></template>
 				<BlockEditorForm :name="name" />

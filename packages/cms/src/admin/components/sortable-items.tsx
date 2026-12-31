@@ -16,6 +16,7 @@ import {
 	syncKeys,
 } from "../../editor/items.ts";
 import { getMoveMessage } from "../shared/messages.ts";
+import { IconTooltip } from "./icon-tooltip.tsx";
 import { Button } from "./ui/button.tsx";
 
 export interface SortableItems<T> {
@@ -310,50 +311,58 @@ export function ItemActions(props: {
 
 	return (
 		<div className="cms:flex cms:shrink-0 cms:gap-0.5">
-			<Button
-				ref={upRef}
-				intent="plain"
-				size="sq-sm"
-				aria-label={`Move ${label} up`}
-				isDisabled={index === 0}
-				onPress={() => {
-					moveBy(-1);
-				}}
-			>
-				<ArrowUp aria-hidden={true} />
-			</Button>
-			<Button
-				ref={downRef}
-				intent="plain"
-				size="sq-sm"
-				aria-label={`Move ${label} down`}
-				isDisabled={index === count - 1}
-				onPress={() => {
-					moveBy(1);
-				}}
-			>
-				<ArrowDown aria-hidden={true} />
-			</Button>
-			<Button
-				intent="plain"
-				size="sq-sm"
-				aria-label={`Duplicate ${label}`}
-				onPress={() => {
-					sortable.duplicate(index);
-				}}
-			>
-				<Copy aria-hidden={true} />
-			</Button>
-			<Button
-				intent="plain"
-				size="sq-sm"
-				aria-label={`Remove ${label}`}
-				onPress={() => {
-					sortable.remove(index);
-				}}
-			>
-				<Trash2 aria-hidden={true} />
-			</Button>
+			<IconTooltip label={`Move ${label} up`}>
+				<Button
+					ref={upRef}
+					intent="plain"
+					size="sq-sm"
+					aria-label={`Move ${label} up`}
+					isDisabled={index === 0}
+					onPress={() => {
+						moveBy(-1);
+					}}
+				>
+					<ArrowUp aria-hidden={true} />
+				</Button>
+			</IconTooltip>
+			<IconTooltip label={`Move ${label} down`}>
+				<Button
+					ref={downRef}
+					intent="plain"
+					size="sq-sm"
+					aria-label={`Move ${label} down`}
+					isDisabled={index === count - 1}
+					onPress={() => {
+						moveBy(1);
+					}}
+				>
+					<ArrowDown aria-hidden={true} />
+				</Button>
+			</IconTooltip>
+			<IconTooltip label={`Duplicate ${label}`}>
+				<Button
+					intent="plain"
+					size="sq-sm"
+					aria-label={`Duplicate ${label}`}
+					onPress={() => {
+						sortable.duplicate(index);
+					}}
+				>
+					<Copy aria-hidden={true} />
+				</Button>
+			</IconTooltip>
+			<IconTooltip label={`Remove ${label}`}>
+				<Button
+					intent="plain"
+					size="sq-sm"
+					aria-label={`Remove ${label}`}
+					onPress={() => {
+						sortable.remove(index);
+					}}
+				>
+					<Trash2 aria-hidden={true} />
+				</Button>
+			</IconTooltip>
 		</div>
 	);
 }

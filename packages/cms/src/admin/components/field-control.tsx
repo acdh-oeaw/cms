@@ -6,6 +6,7 @@ import {
 } from "@internationalized/date";
 import { ChevronDown, Copy, Globe, Plus } from "lucide-react";
 import {
+	Fragment,
 	type ReactNode,
 	createContext,
 	memo,
@@ -25,7 +26,13 @@ import {
 	getSummary,
 	hasCollapsibleItems,
 } from "../../editor/items.ts";
-import { type IssuesByPath, type Path, getNestedIssues, toDotPath } from "../../editor/form.ts";
+import {
+	type IssuesByPath,
+	type Path,
+	canStayEmpty,
+	getNestedIssues,
+	toDotPath,
+} from "../../editor/form.ts";
 import {
 	getCopyFieldLabel,
 	getIssueMessage,
@@ -40,7 +47,7 @@ import {
 	BlockFormProvider,
 	useBlockComponents,
 } from "./block-editor.tsx";
-import { FieldLabel } from "./field-label.tsx";
+import { FieldLabel, OptionalMark } from "./field-label.tsx";
 import { ImageControl } from "./image-control.tsx";
 import { getTextLanguage } from "../../editor/language.ts";
 import { TextLanguageContext } from "./text-language-context.ts";
@@ -228,7 +235,11 @@ function FieldInput(props: FieldControlProps): ReactNode {
 	};
 
 	const label = (
-		<FieldLabel label={field.label} description={field.description} isOptional={field.optional} />
+		<FieldLabel
+			label={field.label}
+			description={field.description}
+			isOptional={canStayEmpty(field)}
+		/>
 	);
 	const error = <FieldError>{errors.join(" ")}</FieldError>;
 
@@ -484,11 +495,13 @@ function ReadOnlyValue(props: { label: string; value: unknown }): ReactNode {
 /** Renders a group of fields, e.g. a collection's, an object's, or a block's. */
 export function FieldsControl(props: {
 	fields: Fields;
+	/** Shown after the field with this name. */
+	after?: { name: string; content: ReactNode };
 	path: Path;
 	value: unknown;
 	onChange: (value: unknown) => void;
 }): ReactNode {
-	const { fields, path, value, onChange } = props;
+	const { fields, after, path, value, onChange } = props;
 	const data = value != null && typeof value === "object" ? (value as Record<string, unknown>) : {};
 	const { translation } = use(FormContext);
 	const isTranslated =
@@ -515,10 +528,15 @@ export function FieldsControl(props: {
 					},
 				};
 
-				return isTranslated ? (
-					<TranslatedFieldControl key={name} {...controlProps} />
-				) : (
-					<FieldControl key={name} {...controlProps} />
+				return (
+					<Fragment key={name}>
+						{isTranslated ? (
+							<TranslatedFieldControl {...controlProps} />
+						) : (
+							<FieldControl {...controlProps} />
+						)}
+						{after?.name === name && after.content}
+					</Fragment>
 				);
 			})}
 		</div>
@@ -613,14 +631,18 @@ export function TranslatedFieldControl(props: FieldControlProps): ReactNode {
 function Fieldset(props: {
 	legend: string;
 	description?: string;
+	isOptional: boolean;
 	errors: Array<string>;
 	children: ReactNode;
 }): ReactNode {
-	const { legend, description, errors, children } = props;
+	const { legend, description, isOptional, errors, children } = props;
 
 	return (
 		<FieldsetPrimitive className="cms:flex cms:flex-col cms:gap-4 cms:rounded-lg cms:border cms:border-border cms:bg-muted/50 cms:p-4 cms:min-inline-0">
-			<Legend className="cms:px-1 cms:text-sm/6">{legend}</Legend>
+			<Legend className="cms:px-1 cms:text-sm/6">
+				{legend}
+				{isOptional && <OptionalMark />}
+			</Legend>
 			{description != null && <Text className="cms:-mbs-3">{description}</Text>}
 			{children}
 			{errors.length > 0 && <Text className="cms:text-danger-subtle-fg">{errors.join(" ")}</Text>}
@@ -634,7 +656,12 @@ function ObjectControl(
 	const { field, path, value, onChange, errors } = props;
 
 	return (
-		<Fieldset legend={field.label} description={field.description} errors={errors}>
+		<Fieldset
+			legend={field.label}
+			description={field.description}
+			isOptional={canStayEmpty(field)}
+			errors={errors}
+		>
 			<FieldsControl fields={field.fields} path={path} value={value} onChange={onChange} />
 		</Fieldset>
 	);
@@ -660,7 +687,12 @@ function ArrayControl(
 	const isCollapsible = hasCollapsibleItems(field);
 
 	return (
-		<Fieldset legend={field.label} description={field.description} errors={errors}>
+		<Fieldset
+			legend={field.label}
+			description={field.description}
+			isOptional={canStayEmpty(field)}
+			errors={errors}
+		>
 			{items.length > 0 && (
 				<ol className="cms:flex cms:flex-col cms:gap-3">
 					{items.map((item, index) => {
@@ -937,7 +969,12 @@ function BlocksControl(
 	const collapsed = useCollapsedItems(sortable.keys);
 
 	return (
-		<Fieldset legend={field.label} description={field.description} errors={errors}>
+		<Fieldset
+			legend={field.label}
+			description={field.description}
+			isOptional={canStayEmpty(field)}
+			errors={errors}
+		>
 			{items.length > 0 && (
 				<ol className="cms:flex cms:flex-col cms:gap-3">
 					{items.map((item, index) => {

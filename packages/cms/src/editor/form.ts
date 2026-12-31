@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import type { Field } from "../schema/fields.ts";
 import { isAllowedInDraft } from "../schema/incomplete.ts";
 import { type IssueReason, getIssueReason, issueReasonsLang } from "../schema/messages.ts";
 
@@ -65,6 +66,18 @@ export function moveItem<T>(items: ReadonlyArray<T>, from: number, before: numbe
 	next.splice(before > from ? before - 1 : before, 0, item as T);
 
 	return next;
+}
+
+/**
+ * Whether a field can stay empty, and is marked as optional: also lists without a minimum. Groups are not marked, since
+ * the fields in them are.
+ */
+export function canStayEmpty(field: Field): boolean {
+	return (
+		field.optional === true ||
+		(["array", "blocks", "multiSelect"].includes(field.kind) &&
+			v.safeParse(field.schema, []).success)
+	);
 }
 
 export type IssuesByPath = ReadonlyMap<string, ReadonlyArray<IssueReason>>;

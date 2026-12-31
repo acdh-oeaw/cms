@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { getIssueMessage, getMissingReferenceMessage } from "../../../admin/shared/messages.ts";
-import { type Path, getNestedIssues, toDotPath } from "../../../editor/public.ts";
+import { type Path, canStayEmpty, getNestedIssues, toDotPath } from "../../../editor/public.ts";
 import type {
 	ArrayField,
 	BlocksField,
@@ -125,7 +125,10 @@ const description = computed(() => {
 	</div>
 
 	<FieldSet v-else-if="isGroup" class="group">
-		<FieldLegend>{{ field.label }}</FieldLegend>
+		<FieldLegend>
+			{{ field.label }}
+			<span v-if="canStayEmpty(field)" class="optional">(optional)</span>
+		</FieldLegend>
 		<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
 		<ArrayControl v-if="field.kind === 'array'" :field="field as ArrayField" :path="path" />
 		<BlocksControl v-else-if="field.kind === 'blocks'" :field="field as BlocksField" :path="path" />
@@ -163,7 +166,7 @@ const description = computed(() => {
 	<FieldRoot v-else :invalid="isInvalid">
 		<FieldLabel>
 			{{ field.label }}
-			<span v-if="field.optional === true" class="optional">(optional)</span>
+			<span v-if="canStayEmpty(field)" class="optional">(optional)</span>
 		</FieldLabel>
 		<FieldDescription v-if="description !== ''">{{ description }}</FieldDescription>
 

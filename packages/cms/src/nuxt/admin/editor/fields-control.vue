@@ -14,6 +14,10 @@ const props = defineProps<{
 	/** For translated fields. Also applies to the ones in objects. */
 	language?: TextLanguage;
 }>();
+defineSlots<{
+	/** Shown after each field. */
+	after?: (props: { field: string }) => unknown;
+}>();
 
 if (props.language != null) {
 	provide(
@@ -32,13 +36,14 @@ const items = computed(() =>
 
 <template>
 	<div class="fields">
-		<component
-			:is="language != null ? TranslatedField : FieldControl"
-			v-for="item in items"
-			:key="item.name"
-			:field="item.field"
-			:path="item.path"
-		/>
+		<template v-for="item in items" :key="item.name">
+			<component
+				:is="language != null ? TranslatedField : FieldControl"
+				:field="item.field"
+				:path="item.path"
+			/>
+			<slot name="after" :field="item.name" />
+		</template>
 	</div>
 </template>
 
