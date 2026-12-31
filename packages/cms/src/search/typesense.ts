@@ -72,15 +72,11 @@ export function createTypesenseSearchBackend(params: {
 		},
 
 		async replaceAll({ documents, revision }) {
-			/** Earlier versions named collections differently, so that they are only deleted when asked to. */
-			const previous = await indexClient.aliases.retrieve(alias);
-			const hasPrevious =
-				previous != null && (await indexClient.collections.retrieve(previous)) != null;
-
 			await indexDocuments(collection, documents, {
 				client: indexClient,
 				allowEmpty: true,
-				deletePreviousCollection: hasPrevious,
+				/** Earlier versions named collections differently, so that they are only deleted when asked to. */
+				deletePreviousCollection: true,
 				metadata: { revision },
 				now: now?.(),
 			});
