@@ -543,6 +543,17 @@ test("warns before changes are lost, and saves with the keyboard, while connecte
 	expect(listeners.size).toBe(0);
 });
 
+test("adds uploaded files to the options, unless they are there already", () => {
+	const existing = { id: "map", label: "map.png" };
+	const uploaded = { id: "photo", label: "photo.png" };
+	const editor = editNews({ referenceOptions: { media: [existing] } });
+
+	editor.addMedia(uploaded);
+	editor.addMedia(existing);
+
+	expect(editor.getState().referenceOptions.media).toEqual([uploaded, existing]);
+});
+
 test("edits singletons", () => {
 	const editor = edit({
 		target: { kind: "singleton", singleton: "home" },

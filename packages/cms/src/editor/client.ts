@@ -166,16 +166,38 @@ async function getDimensions(file: File): Promise<{ width: number; height: numbe
 	}
 }
 
-/** Uploads a file: announces it, `PUT`s it - to s3 directly, or through the server - and creates its media entry. */
+/** `undefined` if the browser does not support it, i.e. without https. Duplicates are not detected then. */
+async function getHash(file: File): Promise<string | undefined> {
+	// oxlint-disable-next-line typescript/no-unnecessary-condition
+	if (globalThis.crypto.subtle == null) {
+		return undefined;
+	}
+
+	const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+
+	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Uploads a file: announces it, `PUT`s it - to s3 directly, or through the server - and creates its media entry. Fails
+ * with `file-exists` if the media library has the same file, unless this is allowed.
+ */
 export async function uploadMedia(
 	file: File,
 	contentType: MediaContentType,
+	options: { allowDuplicate?: boolean } = {},
 ): Promise<ApiResult<Option>> {
 	const created = await send<{
 		token: string;
 		url: string;
 		headers: Record<string, string>;
-	}>("/api/cms/media/uploads", "POST", { filename: file.name, contentType, size: file.size });
+	}>("/api/cms/media/uploads", "POST", {
+		filename: file.name,
+		contentType,
+		size: file.size,
+		hash: await getHash(file),
+		allowDuplicate: options.allowDuplicate,
+	});
 
 	if (!created.ok) {
 		return created;

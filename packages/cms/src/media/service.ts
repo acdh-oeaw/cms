@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
+
 import { Result, TaggedError } from "better-result";
 import * as v from "valibot";
 
 import type { SealedCodec } from "../auth/sealed.ts";
 import { type Actor, canPublish, getAuthor } from "../auth/types.ts";
 import type { Drafts } from "../drafts.ts";
+import { createLimiter } from "../concurrency.ts";
 import type { AssetStorage } from "./assets.ts";
 import type { MediaEntryData } from "../shared/media-collection.ts";
 import {
@@ -28,6 +31,12 @@ export class MediaUploadError extends TaggedError("MediaUploadError")<{
 	readonly message: string;
 }> {}
 
+/** There is an entry with the same file. */
+export class MediaFileExistsError extends TaggedError("MediaFileExistsError")<{
+	readonly message: string;
+	readonly id: string;
+}> {}
+
 export class MediaInUseError extends TaggedError("MediaInUseError")<{
 	readonly message: string;
 	readonly usages: ReadonlyArray<MediaUsage>;
@@ -43,6 +52,7 @@ export const UploadTokenSchema = v.object({
 	filename: v.string(),
 	contentType: v.picklist(Object.keys(mediaContentTypes) as Array<MediaContentType>),
 	size: v.number(),
+	hash: v.optional(v.string()),
 	/** The email address of who started the upload, which is also what identifies authors of commits. */
 	uploadedBy: v.string(),
 });
@@ -70,8 +80,12 @@ export interface MediaService {
 		filename: string;
 		contentType: string;
 		size: number;
+		/** The sha-256 of the file, as hex. With it, files which already have an entry are refused. */
+		hash?: string;
+		/** Uploads the file even if it already has an entry, e.g. for another alternative text. */
+		allowDuplicate?: boolean;
 		actor: Actor;
-	}) => Promise<Result<Upload, MediaUploadError>>;
+	}) => Promise<Result<Upload, MediaFileExistsError | MediaUploadError>>;
 	/** Stores a file uploaded through the server, i.e. when the asset storage has no direct upload urls. */
 	receiveUpload: (params: {
 		token: string;
@@ -94,6 +108,10 @@ export interface MediaService {
 		revision: Revision;
 		actor: Actor;
 	}) => Promise<Result<WriteResult | undefined, MediaInUseError | WriteError>>;
+}
+
+function createFileHash(content: Uint8Array): string {
+	return createHash("sha256").update(content).digest("hex");
 }
 
 function formatSize(bytes: number): string {
@@ -160,6 +178,56 @@ export function createMediaService(params: {
 		)) as Partial<MediaEntryData> | undefined;
 	}
 
+	/** Entries without a hash are compared by size first, so that only few files have to be read, if any. */
+	async function hasContent(
+		entry: Partial<MediaEntryData>,
+		{ hash, size }: { hash: string; size: number },
+	): Promise<boolean> {
+		if (entry.hash != null) {
+			return entry.hash === hash;
+		}
+
+		if (entry.size !== size || entry.storage == null || entry.key == null) {
+			return false;
+		}
+
+		try {
+			const file = await assets[entry.storage]?.get(entry.key);
+
+			return file != null && createFileHash(new Uint8Array(await file.arrayBuffer())) === hash;
+		} catch {
+			/** Another file which cannot be read is no reason to refuse this one. */
+			return false;
+		}
+	}
+
+	async function findDuplicate(file: { hash: string; size: number }): Promise<string | undefined> {
+		const revision = await resolvePublished(storage);
+		const limit = createLimiter(50);
+		const ids = await storage.list(revision, mediaCollection!.path);
+
+		const entries = await Promise.all(
+			ids.map(async (id) => {
+				const path = `${mediaCollection!.path}/${id}`;
+				const data = await limit(() => storage.read(revision, path));
+
+				return { id, data: (data ?? {}) as Partial<MediaEntryData> };
+			}),
+		);
+
+		/** Those with a hash first, which do not need to be read. */
+		for (const { id, data } of entries.toSorted(
+			(a, b) => Number(b.data.hash != null) - Number(a.data.hash != null),
+		)) {
+			// oxlint-disable-next-line no-await-in-loop
+			if (await hasContent(data, file)) {
+				return id;
+			}
+		}
+
+		return undefined;
+	}
+
 	/** Uploads are only valid for who started them. */
 	async function unsealUpload(
 		token: string,
@@ -182,7 +250,7 @@ export function createMediaService(params: {
 	}
 
 	return {
-		async createUpload({ filename, contentType, size, actor }) {
+		async createUpload({ filename, contentType, size, hash, allowDuplicate = false, actor }) {
 			if (!isMediaContentType(contentType)) {
 				return Result.err(
 					new MediaUploadError({
@@ -201,6 +269,18 @@ export function createMediaService(params: {
 				);
 			}
 
+			const duplicate =
+				hash != null && !allowDuplicate ? await findDuplicate({ hash, size }) : undefined;
+
+			if (duplicate != null) {
+				return Result.err(
+					new MediaFileExistsError({
+						message: "This file is already in the media library.",
+						id: duplicate,
+					}),
+				);
+			}
+
 			const id = createId(filename);
 			const target = getAssets(uploadTo);
 			const key = target.createKey(id, createFilename(filename, contentType));
@@ -214,6 +294,7 @@ export function createMediaService(params: {
 					filename,
 					contentType,
 					size,
+					hash,
 					uploadedBy: actor.identity.email,
 				},
 				{ maxAge: uploadMaxAge },
@@ -236,7 +317,11 @@ export function createMediaService(params: {
 			const upload = unsealed.value;
 
 			/** Files are cached forever, so they are never replaced once there is an entry. */
-			if (content.byteLength !== upload.size || (await readPublished(upload.id)) !== undefined) {
+			if (
+				content.byteLength !== upload.size ||
+				(upload.hash != null && createFileHash(content) !== upload.hash) ||
+				(await readPublished(upload.id)) !== undefined
+			) {
 				return Result.err(
 					new MediaUploadError({
 						code: "upload-failed",
@@ -262,7 +347,7 @@ export function createMediaService(params: {
 				return unsealed;
 			}
 
-			const { id, key, filename, contentType, size, storage: name } = unsealed.value;
+			const { id, key, filename, contentType, size, hash, storage: name } = unsealed.value;
 
 			/** Before anything else, since the file belongs to the entry then. */
 			if ((await readPublished(id)) !== undefined) {
@@ -314,6 +399,7 @@ export function createMediaService(params: {
 					...(height != null ? { height: Math.round(height) } : {}),
 					storage: name,
 					key,
+					...(hash != null ? { hash } : {}),
 				},
 				expect: { type: "absent" },
 				author: getAuthor(actor),

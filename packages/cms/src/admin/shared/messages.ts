@@ -172,6 +172,10 @@ export function getErrorMessage(
 			return "Someone else deleted this entry in the meantime.";
 		}
 
+		case "file-exists": {
+			return `This file is already in the media library, as “${error.file.label}”.`;
+		}
+
 		case "file-in-use": {
 			return "This file is still used, and cannot be deleted.";
 		}
@@ -564,6 +568,10 @@ export function getUploadMessage(upload: MediaUpload): string {
 	switch (upload.status) {
 		case "done": {
 			return `${upload.name}: uploaded.`;
+		}
+
+		case "duplicate": {
+			return `${upload.name}: already in the media library, as “${upload.existing.label}”.`;
 		}
 
 		case "error": {

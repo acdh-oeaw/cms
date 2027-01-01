@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 
 import { createSealedCodec } from "../../src/auth/sealed.ts";
 import { createDrafts } from "../../src/drafts.ts";
@@ -117,6 +118,59 @@ describe("media", () => {
 			height: 600,
 			storage: "repo",
 			key: `content/media/${created.id}/team-photo-2026.png`,
+		});
+	});
+
+	describe("files which are uploaded again", () => {
+		const hash = createHash("sha256").update(png).digest("hex");
+		const file = { filename: "b.png", contentType: "image/png", size: png.byteLength, actor };
+
+		async function uploadWithHash(media: ReturnType<typeof setup>["media"]) {
+			const { token } = (await media.createUpload({ ...file, hash })).unwrap();
+			(await media.receiveUpload({ token, content: png, actor })).unwrap();
+
+			return (await media.complete({ token, actor })).unwrap();
+		}
+
+		test("are refused, unless allowed", async () => {
+			const { github, media } = setup();
+			const { id } = await uploadWithHash(media);
+
+			expect(JSON.parse(github.file("main", `content/media/${id}/index.json`)!)).toMatchObject({
+				hash,
+			});
+
+			const again = await media.createUpload({ ...file, hash });
+			expect(again.isErr() && again.error).toMatchObject({ _tag: "MediaFileExistsError", id });
+			expect((await media.createUpload({ ...file, hash, allowDuplicate: true })).isOk()).toBe(true);
+		});
+
+		test("are found without a hash in the entry, by reading files of the same size", async () => {
+			const { media } = setup();
+			const { created } = await upload(media);
+
+			const again = await media.createUpload({ ...file, hash });
+			expect(again.isErr() && again.error).toMatchObject({ id: created.id });
+
+			const sameSize = createHash("sha256").update(new Uint8Array(8)).digest("hex");
+			expect((await media.createUpload({ ...file, hash: sameSize })).isOk()).toBe(true);
+		});
+
+		test("are not found once the entry is deleted", async () => {
+			const { storage, media } = setup();
+			const { id } = await uploadWithHash(media);
+
+			(await media.remove({ id, revision: (await storage.resolve("main"))!, actor })).unwrap();
+
+			expect((await media.createUpload({ ...file, hash })).isOk()).toBe(true);
+		});
+
+		test("have to be the announced ones", async () => {
+			const { media } = setup();
+			const { token } = (await media.createUpload({ ...file, hash })).unwrap();
+			const result = await media.receiveUpload({ token, content: new Uint8Array(8), actor });
+
+			expect(result.isErr()).toBe(true);
 		});
 	});
 

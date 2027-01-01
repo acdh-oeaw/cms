@@ -801,11 +801,17 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 		addMedia(option) {
 			const { referenceOptions } = store.getState();
+			const options = referenceOptions[mediaCollectionName] ?? [];
+
+			/** Files which are not uploaded again, since they are in the media library already. */
+			if (options.some(({ id }) => id === option.id)) {
+				return;
+			}
 
 			update({
 				referenceOptions: {
 					...referenceOptions,
-					[mediaCollectionName]: [option, ...(referenceOptions[mediaCollectionName] ?? [])],
+					[mediaCollectionName]: [option, ...options],
 				},
 			});
 		},

@@ -204,8 +204,10 @@ entered. Its second argument renders custom blocks: create the views with tiptap
 Tiptap focuses the editor in the next frame. A popover which closes when it loses focus, e.g. with the form of a new block,
 must be opened after that.
 
-`createMediaUploadsStore()` uploads files, with `useMediaUploads()` for React, and `createEntryClient()` calls the API without
-the store.
+`createMediaUploadsStore()` uploads files, with `useMediaUploads()` for React. Files which are in the media library already have
+the status `duplicate`: `acceptExisting(index)` uses the existing one, and `uploadAnyway(index)` adds a copy.
+
+`createEntryClient()` calls the API without the store.
 
 ## Texts
 
