@@ -150,6 +150,17 @@ sitemap, and a search with [Pagefind](https://pagefind.app): it indexes the buil
 The build reads what is published from the storage, so it needs the same environment variables as the server for it. Pass
 `auth` to `createCms()` as a function, so that the build does not need its secrets too.
 
+**Sitemaps** of `@astrojs/sitemap` include the pages of the admin UI, unless you filter them:
+
+```ts
+// astro.config.ts
+sitemap({
+	filter(page) {
+		return !/^\/admin(?:\/|$)/.test(new URL(page).pathname);
+	},
+});
+```
+
 ## Sites without a server
 
 If the site is hosted as static files, set `static`, and leave out the adapter:

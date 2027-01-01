@@ -12,6 +12,7 @@ import {
 	forEachField,
 	optional,
 } from "../src/schema/index.ts";
+import type { BlocksValue } from "../src/schema/fields.ts";
 import { hasRichTextContent } from "../src/schema/rich-text.ts";
 
 describe("fields", () => {
@@ -173,6 +174,32 @@ describe("rich text", () => {
 		expect(() =>
 			fields.richText({ label: "Content", blocks: { note }, inlineBlocks: { note } }),
 		).toThrow("must not be both a block and an inline block");
+	});
+
+	test("blocks apply additional validation, which knows the type of the sections", () => {
+		const note = block({ label: "Note", fields: { text: fields.text({ label: "Text" }) } });
+		const link = block({ label: "Link", fields: { href: fields.url({ label: "Url" }) } });
+		const field = fields.blocks({
+			label: "Sections",
+			blocks: { note, link },
+			validation: [
+				v.minLength(1),
+				v.check((sections: BlocksValue<{ note: typeof note; link: typeof link }>) =>
+					sections.every((section) => section.type !== "note" || section.data.text !== ""),
+				),
+			],
+		});
+
+		expect(v.is(field.schema, [])).toBe(false);
+		expect(v.is(field.schema, [{ id: "a", type: "note", data: { text: "" } }])).toBe(false);
+		expect(v.is(field.schema, [{ id: "a", type: "note", data: { text: "A" } }])).toBe(true);
+
+		fields.blocks({
+			label: "Sections",
+			blocks: { note },
+			// @ts-expect-error The value is not a string.
+			validation: [v.email()],
+		});
 	});
 
 	test("applies additional validation", () => {

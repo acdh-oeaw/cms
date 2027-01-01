@@ -91,8 +91,8 @@ export interface Cms<TConfig extends Config = Config> {
 	/** The url of a resized and converted image - or of the file as uploaded, for anything but raster images. */
 	getImageUrl: (id: string, data: MediaReference, options?: ImageOptions) => string;
 	/**
-	 * A `srcset` for the given widths - skipping widths above the original's, which would only upscale. An original
-	 * narrower than all of them gets the smallest width, which leaves it as wide as it is.
+	 * A `srcset` for the given widths - skipping widths above the original's, which would only upscale. Except for the
+	 * next larger one, which leaves the original as wide as it is, so that it is also available in full size.
 	 */
 	getImageSrcSet: (
 		id: string,
@@ -335,13 +335,17 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 				return undefined;
 			}
 
-			const available = widths.filter((width) => data.width == null || width <= data.width);
-			const candidates =
-				available.length > 0
-					? available.map((width) => {
-							return { width, descriptor: width };
-						})
-					: [{ width: Math.min(...widths), descriptor: data.width ?? Math.min(...widths) }];
+			const fullWidth = data.width ?? Infinity;
+			const candidates = widths
+				.filter((width) => width <= fullWidth)
+				.map((width) => {
+					return { width, descriptor: width };
+				});
+			const largerWidths = widths.filter((width) => width > fullWidth);
+
+			if (largerWidths.length > 0 && !widths.includes(fullWidth)) {
+				candidates.push({ width: Math.min(...largerWidths), descriptor: fullWidth });
+			}
 
 			return candidates
 				.map(

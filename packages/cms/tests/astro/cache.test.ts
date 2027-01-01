@@ -38,6 +38,18 @@ test("tags reads, without enabling caching", async () => {
 	expect(cache.options).toEqual({ tags: ["cms", "cms:entry:news:a", "cms:collection:news"] });
 });
 
+test("does not use the cache of sites without one, which astro warns about", async () => {
+	const cache = {
+		...createCache(),
+		enabled: false,
+		set() {
+			throw new Error("Caching is not enabled.");
+		},
+	};
+
+	expect(await createTaggedReader(cms, { cache }).entry("news", "a")).toBeDefined();
+});
+
 test("keeps how long the app caches a page, or that it does not", async () => {
 	const cache = createCache({ maxAge: 60, swr: 10 });
 	const reader = createTaggedReader(cms, { cache });

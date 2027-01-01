@@ -601,8 +601,17 @@ export interface BlocksField<TBlocks extends Blocks = Blocks> extends Field<
 	readonly blocks: TBlocks;
 }
 
+/**
+ * While typescript infers the type of e.g. `v.minLength(1)`, it does not know the blocks yet, and uses `never` for them.
+ * The value would then be a list of sections without data, which does not match the one of the field.
+ */
+type ValidatedBlocksValue<TBlocks extends Blocks> = Array<
+	// oxlint-disable-next-line typescript/no-explicit-any
+	[TBlocks] extends [never] ? any : BlocksValue<TBlocks>[number]
+>;
+
 function createBlocksField<const TBlocks extends Blocks>(
-	params: FieldParams<BlocksValue<TBlocks>> & { blocks: TBlocks },
+	params: FieldParams<ValidatedBlocksValue<TBlocks>> & { blocks: TBlocks },
 ): BlocksField<TBlocks> {
 	const { label, description, validation, blocks } = params;
 
