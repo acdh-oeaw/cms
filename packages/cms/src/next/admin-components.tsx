@@ -52,7 +52,12 @@ export function createEntryEditor(
 
 	return function CmsEntryEditor(props) {
 		return (
-			<ClientOnly>{() => <EntryEditor {...props} config={config} blocks={blocks} />}</ClientOnly>
+			<ClientOnly>
+				{() => (
+					/** Next.js keeps the state of pages which were visited before, but the entry can have changed since. */
+					<EntryEditor key={props.revision} {...props} config={config} blocks={blocks} />
+				)}
+			</ClientOnly>
 		);
 	};
 }
