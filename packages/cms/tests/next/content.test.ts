@@ -19,6 +19,10 @@ void mock.module("next/headers.js", () => {
 	};
 });
 
+void mock.module("next/server.js", () => {
+	return { connection: () => Promise.resolve() };
+});
+
 void mock.module("next/cache.js", () => {
 	return {
 		cacheTag: (...values: Array<string>) => tags.push(...values),
