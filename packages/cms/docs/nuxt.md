@@ -1,6 +1,6 @@
 # Nuxt
 
-Needs Nuxt 4 or 5 with Nitro 3, which Nuxt 4 only uses when `nitro` is a dependency of the app. The module adds the API, previews, a
+Needs Nuxt 4 or 5 with Nitro 3, which Nuxt uses when `nitro` is a dependency of the app. The module adds the API, previews, a
 cache for pages, and the [admin UI](#admin-ui). See also
 [the example app](https://github.com/acdh-oeaw/cms/tree/main/apps/example-nuxt).
 
