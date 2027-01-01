@@ -1,10 +1,13 @@
 import {
 	type RichTextDocument,
-	type RichTextMark,
+	type RichTextMarkGroup,
 	type RichTextNode,
 	type RichTextTableCell,
+	type RichTextTextNode,
 	getLinkHref,
+	getListItemContent,
 	getTableRows,
+	groupMarks,
 	isTextNode,
 } from "../schema/public.ts";
 import { type Component, type FunctionalComponent, type VNodeChild, h } from "vue";
@@ -28,17 +31,20 @@ const elements: Readonly<Record<string, string>> = {
 	underline: "u",
 };
 
-/** The first mark is the outermost element. */
-function renderText(text: string, marks: ReadonlyArray<RichTextMark>): VNodeChild {
-	return marks.reduceRight<VNodeChild>((children, mark) => {
-		const element = elements[mark.type];
+function renderText(node: RichTextMarkGroup | RichTextTextNode): VNodeChild {
+	if (!("mark" in node)) {
+		return node.text;
+	}
 
-		if (element == null) {
-			return children;
-		}
+	const { mark, content } = node;
+	const element = elements[mark.type];
+	const children = content.map((child) => renderText(child));
 
-		return h(element, element === "a" ? { href: getLinkHref(mark) } : {}, [children]);
-	}, text);
+	if (element == null) {
+		return children;
+	}
+
+	return h(element, element === "a" ? { href: getLinkHref(mark) } : {}, children);
 }
 
 function renderRow(
@@ -58,9 +64,9 @@ function renderRow(
 	);
 }
 
-function renderNode(node: RichTextNode, blocks: Blocks): VNodeChild {
-	if (isTextNode(node)) {
-		return renderText(node.text, node.marks ?? []);
+function renderNode(node: RichTextMarkGroup | RichTextNode, blocks: Blocks): VNodeChild {
+	if ("mark" in node || isTextNode(node)) {
+		return renderText(node);
 	}
 
 	const content = node.content ?? [];
@@ -85,7 +91,7 @@ function renderNode(node: RichTextNode, blocks: Blocks): VNodeChild {
 		}
 
 		case "listItem": {
-			return h("li", children);
+			return h("li", renderNodes(getListItemContent(node), blocks));
 		}
 
 		case "blockquote": {
@@ -137,7 +143,7 @@ function renderNode(node: RichTextNode, blocks: Blocks): VNodeChild {
 }
 
 function renderNodes(nodes: ReadonlyArray<RichTextNode>, blocks: Blocks): Array<VNodeChild> {
-	return nodes.map((node) => renderNode(node, blocks));
+	return groupMarks(nodes).map((node) => renderNode(node, blocks));
 }
 
 /** Renders rich text without any custom blocks. For content which can have these, use `ContentText`. */

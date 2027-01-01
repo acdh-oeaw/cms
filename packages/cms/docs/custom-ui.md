@@ -61,7 +61,8 @@ which is the smallest adapter:
   is made with Vue instead.
 - To cache pages, keep the tags passed to `onRead` of `cms.createReader()` with each page, and pass a function to the handler
   as `invalidate` which removes the pages with the given tags. Never cache drafts, or pages which depend on the session.
-- Render rich text with `getTableRows()`, `getLinkHref()`, and `isTextNode()` from `@acdh-oeaw/cms/schema`.
+- Render rich text with `groupMarks()`, `getListItemContent()`, `getTableRows()`, `getLinkHref()`, and `isTextNode()` from
+  `@acdh-oeaw/cms/schema`.
 - To allow the sign-in for local development, set `globalThis.__ACDH_CMS_DEV__` to `true`, **in the development server
   only**: it lets anyone in.
 

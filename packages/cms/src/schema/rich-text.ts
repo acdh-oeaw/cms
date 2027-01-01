@@ -2,6 +2,7 @@ import * as v from "valibot";
 
 import { createMessage } from "./messages.ts";
 import { type Block, EntryIdSchema, type Field, type FieldParams, refine } from "./fields.ts";
+import { isEqual } from "./is-equal.ts";
 import { isSafeHref } from "./safe-href.ts";
 
 export { isSafeHref };
@@ -127,6 +128,72 @@ export function getTableRows(table: RichTextElementNode): {
 	const headLength = firstBodyRow === -1 ? rows.length : firstBodyRow;
 
 	return { head: rows.slice(0, headLength), body: rows.slice(headLength) };
+}
+
+/**
+ * For renderers: the content of a list item. Without the paragraph around its text, unless it has several paragraphs, so
+ * that lists have no space between their items.
+ */
+export function getListItemContent(listItem: RichTextElementNode): Array<RichTextNode> {
+	const [first, ...rest] = listItem.content ?? [];
+
+	if (
+		first == null ||
+		isTextNode(first) ||
+		first.type !== "paragraph" ||
+		rest.some((node) => node.type === "paragraph")
+	) {
+		return listItem.content ?? [];
+	}
+
+	return [...(first.content ?? []), ...rest];
+}
+
+/** Text which has the same mark. Text can have other marks inside of it. */
+export interface RichTextMarkGroup {
+	mark: RichTextMark;
+	content: Array<RichTextMarkGroup | RichTextTextNode>;
+}
+
+/**
+ * For renderers: groups adjacent text by its marks, outermost first, so that each mark is a single element, e.g. a link
+ * of which only one word is bold. Links are always the outermost element, so that they are never split.
+ *
+ * The marks of a text are the groups around it, so its own `marks` can be ignored.
+ */
+export function groupMarks(
+	nodes: ReadonlyArray<RichTextNode>,
+): Array<RichTextMarkGroup | RichTextNode> {
+	const groups: Array<RichTextMarkGroup | RichTextNode> = [];
+	let parents: Array<RichTextMarkGroup> = [];
+
+	for (const node of nodes) {
+		if (!isTextNode(node)) {
+			groups.push(node);
+			parents = [];
+			continue;
+		}
+
+		const marks = (node.marks ?? []).toSorted(
+			(a, b) => Number(b.type === "link") - Number(a.type === "link"),
+		);
+		const firstDifference = marks.findIndex(
+			(mark, index) => parents[index] == null || !isEqual(parents[index].mark, mark),
+		);
+
+		parents = parents.slice(0, firstDifference === -1 ? marks.length : firstDifference);
+
+		for (const mark of marks.slice(parents.length)) {
+			const group: RichTextMarkGroup = { mark, content: [] };
+
+			(parents.at(-1)?.content ?? groups).push(group);
+			parents.push(group);
+		}
+
+		(parents.at(-1)?.content ?? groups).push(node);
+	}
+
+	return groups;
 }
 
 const entryLinkPattern = /^entry:([^/]+)\/([^/#]+)(?:#([^\s#]+))?$/;
