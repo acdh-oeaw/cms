@@ -117,6 +117,86 @@ test("inserts blocks with default values, and shows their form", () => {
 	expect((editor.storage as unknown as { quiz: unknown }).quiz).toEqual({ openNext: true });
 });
 
+function getContent(editor: Editor): Array<unknown> {
+	return (editor.getJSON().content ?? []).map(({ type, content }) => [
+		type,
+		...(content ?? []).map((node) => ("text" in node ? node.text : [node.type, node.attrs])),
+	]);
+}
+
+test("selected text becomes the text of an inline block", () => {
+	const editor = createEditor("Read more here");
+
+	/** With the space after the word, which stays. */
+	editor.commands.setTextSelection({ from: 6, to: 11 });
+	insertBlock(editor, field, "note");
+
+	expect(getContent(editor)).toEqual([["paragraph", "Read ", ["note", { text: "more" }], " here"]]);
+});
+
+test("selected text is kept if it does not fit in the block", () => {
+	const answers = block({
+		label: "Answers",
+		fields: {
+			url: fields.url({ label: "Url" }),
+			answers: fields.array(fields.text({ label: "Answer" }), { label: "Answers" }),
+			hint: fields.text({ label: "Hint" }),
+		},
+	});
+	const richText = fields.richText({
+		label: "Content",
+		marks: [],
+		nodes: ["table"],
+		blocks: { quiz },
+		inlineBlocks: { answers, note },
+	}) as unknown as RichTextField;
+
+	const withList = createEditor("Read more here", richText);
+	withList.commands.setTextSelection({ from: 6, to: 10 });
+	insertBlock(withList, richText, "answers");
+	expect(getContent(withList)).toEqual([
+		["paragraph", "Read more", ["answers", answers.defaultValue()], " here"],
+	]);
+
+	const withBlock = createEditor("Read more here", richText);
+	withBlock.commands.selectAll();
+	insertBlock(withBlock, richText, "quiz");
+	expect(getContent(withBlock).slice(0, 2)).toEqual([["paragraph", "Read more here"], ["quiz"]]);
+
+	const paragraphs = createEditor("", richText);
+	paragraphs.commands.setContent({
+		type: "doc",
+		content: ["One", "Two"].map((text) => createDocument(text).content[0]!),
+	});
+	paragraphs.commands.setTextSelection({ from: 2, to: 8 });
+	insertBlock(paragraphs, richText, "note");
+	expect(getContent(paragraphs)).toEqual([
+		["paragraph", "One"],
+		["paragraph", "Tw", ["note", { text: "" }], "o"],
+	]);
+
+	/** Another inline block in the selection would be lost. */
+	const nested = createEditor("One", richText);
+	insertBlock(nested, richText, "note");
+	nested.commands.setTextSelection({ from: 1, to: 5 });
+	insertBlock(nested, richText, "note");
+	expect(JSON.stringify(nested.getJSON()).match(/"note"/g)).toHaveLength(2);
+	expect(nested.getText()).toContain("One");
+
+	const all = createEditor("One", richText);
+	all.commands.selectAll();
+	insertBlock(all, richText, "answers");
+	expect(JSON.stringify(all.getJSON())).toContain('"answers"');
+	expect(all.getText()).toContain("One");
+
+	/** Also if a block itself is selected. */
+	const selected = createEditor("", richText);
+	insertBlock(selected, richText, "quiz");
+	selected.commands.setNodeSelection(0);
+	insertBlock(selected, richText, "quiz");
+	expect(JSON.stringify(selected.getJSON()).match(/"quiz"/g)).toHaveLength(2);
+});
+
 test("says what is wrong with a link, and changes nothing", () => {
 	const editor = createEditor();
 	const draft = getLinkDraft(editor);

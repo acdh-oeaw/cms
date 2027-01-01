@@ -135,7 +135,8 @@ reference. So are the items of `blocks`, and of an `array` of objects with lists
 
 `inlineBlocks` are blocks within a line of text, e.g. a button or a footnote. They are defined like `blocks`, and passed to
 `RichText` the same way, so the names must be unique across both. In the editor, they are shown as a button with their first
-text, which opens the form. Bold, links, and other marks do not apply to them:
+text, which opens the form. Selected text becomes the text of a new inline block, if its first field with text is a `text`, or
+`textarea` field. Bold, links, and other marks do not apply to them:
 
 ```ts
 const button = block({
