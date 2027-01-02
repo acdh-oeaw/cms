@@ -26,10 +26,14 @@ export { type NumberedBlock, numberBlocks } from "./number-blocks.ts";
 export { type EntryReference, collectReferences } from "./references.ts";
 export {
 	getLinkHref,
+	getListItemContent,
 	getTableRows,
+	groupMarks,
 	hasRichTextContent,
 	isSafeHref,
 	isTextNode,
 	type RichTextMark,
+	type RichTextMarkGroup,
 	type RichTextTableCell,
+	type RichTextTextNode,
 } from "./rich-text.ts";

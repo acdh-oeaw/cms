@@ -2,11 +2,14 @@ import { type ComponentType, Fragment, type ReactNode } from "react";
 
 import {
 	type RichTextDocument,
-	type RichTextMark,
+	type RichTextMarkGroup,
 	type RichTextNode,
 	type RichTextTableCell,
+	type RichTextTextNode,
 	getLinkHref,
+	getListItemContent,
 	getTableRows,
+	groupMarks,
 	isTextNode,
 } from "../schema/rich-text.ts";
 
@@ -29,21 +32,27 @@ const marks: Readonly<Record<string, "a" | "code" | "em" | "s" | "strong" | "sub
 		underline: "u",
 	};
 
-/** The first mark is the outermost element. */
-function renderText(text: string, textMarks: ReadonlyArray<RichTextMark>): ReactNode {
-	return textMarks.reduceRight<ReactNode>((children, mark) => {
-		const Element = marks[mark.type];
+function renderText(node: RichTextMarkGroup | RichTextTextNode): ReactNode {
+	if (!("mark" in node)) {
+		return node.text;
+	}
 
-		if (Element == null) {
-			return children;
-		}
+	const { mark, content } = node;
+	const Element = marks[mark.type];
+	const children = content.map((child, index) => (
+		// oxlint-disable-next-line react/no-array-index-key
+		<Fragment key={index}>{renderText(child)}</Fragment>
+	));
 
-		return Element === "a" ? (
-			<a href={getLinkHref(mark)}>{children}</a>
-		) : (
-			<Element>{children}</Element>
-		);
-	}, text);
+	if (Element == null) {
+		return children;
+	}
+
+	return Element === "a" ? (
+		<a href={getLinkHref(mark)}>{children}</a>
+	) : (
+		<Element>{children}</Element>
+	);
 }
 
 function renderRow(
@@ -70,9 +79,12 @@ function renderRow(
 	);
 }
 
-function renderNode(node: RichTextNode, blocks: NonNullable<RichTextProps["blocks"]>): ReactNode {
-	if (isTextNode(node)) {
-		return renderText(node.text, node.marks ?? []);
+function renderNode(
+	node: RichTextMarkGroup | RichTextNode,
+	blocks: NonNullable<RichTextProps["blocks"]>,
+): ReactNode {
+	if ("mark" in node || isTextNode(node)) {
+		return renderText(node);
 	}
 
 	const content = node.content ?? [];
@@ -99,7 +111,11 @@ function renderNode(node: RichTextNode, blocks: NonNullable<RichTextProps["block
 		}
 
 		case "listItem": {
-			return <li>{children}</li>;
+			return (
+				<li>
+					<RichText value={getListItemContent(node)} blocks={blocks} />
+				</li>
+			);
 		}
 
 		case "blockquote": {
@@ -168,5 +184,7 @@ export function RichText(props: RichTextProps): ReactNode {
 
 	/** Nodes have no ids, but are never reordered in the browser. */
 	// oxlint-disable-next-line react/no-array-index-key
-	return nodes.map((node, index) => <Fragment key={index}>{renderNode(node, blocks)}</Fragment>);
+	return groupMarks(nodes).map((node, index) => (
+		<Fragment key={index}>{renderNode(node, blocks)}</Fragment>
+	));
 }
