@@ -1,5 +1,11 @@
 # @acdh-oeaw/cms
 
+## 0.9.0
+
+### Minor Changes
+
+- [#128](https://github.com/acdh-oeaw/cms/pull/128) [`3c68a50`](https://github.com/acdh-oeaw/cms/commit/3c68a5035383e9db426d95b2acedbe54ce9211c3) Thanks [@stefanprobst](https://github.com/stefanprobst)! - allow nuxt 5, including its prereleases
+
 ## 0.8.0
 
 ### Minor Changes
