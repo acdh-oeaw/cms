@@ -5,6 +5,7 @@ import { Result } from "better-result";
 import { createPromiseCache, createSizedPromiseCache } from "../../lru.ts";
 import { assertValidRef } from "../ref.ts";
 import { createBlobLoader } from "./blob-loader.ts";
+import { createFileLoader } from "./file-loader.ts";
 import { GitHubApiError, type GitHubClient } from "../../github/client.ts";
 import {
 	type Author,
@@ -54,6 +55,13 @@ interface GitCommitsResponse extends Array<{
 		committer: { date: string };
 	};
 }> {}
+
+function createRevisionNotFoundError(revision: Revision): RevisionNotFoundError {
+	return new RevisionNotFoundError({
+		message: `Revision "${revision}" does not exist.`,
+		revision,
+	});
+}
 
 /** How git identifies the content of a file, with sha-1, or sha-256 if the repository uses that. */
 function getBlobSha(content: Uint8Array, treeSha: string): string {
@@ -118,6 +126,9 @@ function isRefWriteFailure(error: unknown): error is GitHubApiError {
  * Reads content via the git data api, by revision: a revision's tree is fetched once, with all file paths and blob
  * shas, and blobs are cached by sha. A new revision therefore only costs one tree request, plus requests for the changed
  * files, in batches - which keeps well within rate limits even when every page of the site is re-rendered.
+ *
+ * Of other revisions than the published one, e.g. of drafts, usually only one entry is read, so that is done without the
+ * tree.
  *
  * Commits are created as blobs, tree, and commit, followed by a fast-forward-only ref update, so that concurrent
  * commits conflict instead of overwriting each other.
@@ -201,6 +212,9 @@ export function createGitHubStorage(params: {
 		getSize: (content) => content.byteLength,
 	});
 	const loadBlob = createBlobLoader(client);
+	/** By revision, and path. Only for revisions without a tree. */
+	const texts = createPromiseCache<string | undefined>({ max: maxCachedBlobs });
+	const loadFile = createFileLoader(client);
 
 	assertValidRef(branch);
 
@@ -210,9 +224,7 @@ export function createGitHubStorage(params: {
 
 	function getTree(revision: Revision): Promise<Tree> {
 		if (!shaPattern.test(revision)) {
-			return Promise.reject(
-				new RevisionNotFoundError({ message: `Revision "${revision}" does not exist.`, revision }),
-			);
+			return Promise.reject(createRevisionNotFoundError(revision));
 		}
 
 		return trees.get(revision, async () => {
@@ -221,10 +233,7 @@ export function createGitHubStorage(params: {
 			});
 
 			if (response == null) {
-				throw new RevisionNotFoundError({
-					message: `Revision "${revision}" does not exist.`,
-					revision,
-				});
+				throw createRevisionNotFoundError(revision);
 			}
 
 			/** Only happens for trees with more than 100,000 entries, or 7 mb - far beyond a website's content. */
@@ -243,6 +252,56 @@ export function createGitHubStorage(params: {
 			}
 
 			return { sha: response.sha, files: paths, sizes };
+		});
+	}
+
+	async function readFromTree(revision: Revision, path: string): Promise<string | undefined> {
+		const tree = await getTree(revision);
+		const sha = tree.files.get(path);
+
+		return sha != null ? blobs.get(sha, () => loadBlob(sha, tree.sizes.get(sha) ?? 0)) : undefined;
+	}
+
+	/** Whether many entries are likely to be read, or the tree is there anyway. */
+	async function shouldUseTree(revision: Revision): Promise<boolean> {
+		if (trees.has(revision)) {
+			return true;
+		}
+
+		const published = await refs.get(branch)?.state.catch(() => undefined);
+
+		return published?.revision === revision || trees.has(revision);
+	}
+
+	async function readText(revision: Revision, path: string): Promise<string | undefined> {
+		if (!shaPattern.test(revision)) {
+			throw createRevisionNotFoundError(revision);
+		}
+
+		if (await shouldUseTree(revision)) {
+			return readFromTree(revision, path);
+		}
+
+		return texts.get(`${revision}:${path}`, async () => {
+			const response = await loadFile(revision, path);
+
+			switch (response.status) {
+				case "no-file": {
+					return undefined;
+				}
+
+				case "no-revision": {
+					throw createRevisionNotFoundError(revision);
+				}
+
+				case "ok": {
+					return response.text;
+				}
+
+				case "unreadable": {
+					return readFromTree(revision, path);
+				}
+			}
 		});
 	}
 
@@ -445,16 +504,9 @@ export function createGitHubStorage(params: {
 		},
 
 		async read(revision, path) {
-			const tree = await getTree(revision);
-			const sha = tree.files.get(`${path}/index.json`);
+			const text = await readText(revision, `${path}/index.json`);
 
-			if (sha == null) {
-				return undefined;
-			}
-
-			const text = await blobs.get(sha, () => loadBlob(sha, tree.sizes.get(sha) ?? 0));
-
-			return JSON.parse(text) as unknown;
+			return text != null ? (JSON.parse(text) as unknown) : undefined;
 		},
 
 		async readFile(revision, path) {
