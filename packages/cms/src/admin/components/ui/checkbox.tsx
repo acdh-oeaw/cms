@@ -22,7 +22,7 @@ export function CheckboxGroup({ className, ...props }: CheckboxGroupProps): Reac
 			{...props}
 			data-slot="control"
 			className={cx(
-				"cms:space-y-3 cms:**:[[slot=description]]:block cms:has-[[slot=description]]:**:data-[slot=label]:font-medium cms:has-[[slot=description]]:not-has-[[slot=errorMessage]]:space-y-6",
+				"cms:space-y-3 cms:*:data-[slot=label]:block cms:**:[[slot=description]]:block cms:has-[[slot=description]]:**:data-[slot=label]:font-medium cms:has-[[slot=description]]:not-has-[[slot=errorMessage]]:space-y-6",
 				className,
 			)}
 		/>
