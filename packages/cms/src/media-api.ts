@@ -32,6 +32,8 @@ const CreateUploadBodySchema = v.object({
 	filename: v.pipe(v.string(), v.maxLength(200)),
 	contentType: v.string(),
 	size: v.number(),
+	hash: v.optional(v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/))),
+	allowDuplicate: v.optional(v.boolean()),
 });
 
 /** Starts an upload: responds with where to `PUT` the file - directly to s3, or to `receiveUpload()`. */
@@ -48,7 +50,20 @@ export async function createUpload(
 
 	const result = await cms.getMedia().createUpload({ ...body.data, actor: params.session });
 
-	return result.isOk() ? Response.json(result.value) : toUploadErrorResponse(cms, result.error);
+	if (result.isOk()) {
+		return Response.json(result.value);
+	}
+
+	if (result.error._tag === "MediaFileExistsError") {
+		const file = await getMediaOption(cms, result.error.id, await resolvePublished(cms.storage));
+
+		/** Without it, someone just deleted the entry. */
+		return file != null
+			? createErrorResponse({ code: "file-exists", file }, { status: 409 })
+			: createErrorResponse({ code: "try-again" }, { status: 409 });
+	}
+
+	return toUploadErrorResponse(cms, result.error);
 }
 
 /** Receives the file of an upload through the server, for asset storages without direct uploads. */

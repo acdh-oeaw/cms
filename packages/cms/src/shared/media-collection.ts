@@ -46,6 +46,8 @@ const mediaFileFields = {
 	/** The `name` of an `AssetStorage` - any text, so that storages can be added without changing the schema. */
 	storage: readOnly(text({ label: "Storage" })),
 	key: readOnly(text({ label: "Storage key" })),
+	/** To detect files which are uploaded again. Files which were uploaded before this field was added have none. */
+	hash: optional(readOnly(text({ label: "Checksum (SHA-256)" }))),
 };
 
 const { label, ...fileFields } = mediaFileFields;

@@ -7,6 +7,10 @@ export const prerenderedUrl = "http://localhost:3459";
 export const prerenderedDeployUrl = "http://localhost:3460";
 export const nuxtUrl = "http://localhost:3461";
 
+/** What the simulated platforms report deployments as. */
+export const deploymentStatus = "Platform";
+export const deploymentWorkflow = "deploy.yaml";
+
 export const webhookSecret = "browser-tests-webhook-secret";
 
 /** The logins of the users which can sign in. */
@@ -41,6 +45,7 @@ export const prerenderedEnv = {
 	BASE_URL: prerenderedUrl,
 	CMS_GITHUB_REPOSITORY: "owner/prerendered",
 	DEPLOY_HOOK_URL: prerenderedDeployUrl,
+	CMS_GITHUB_DEPLOYMENT_STATUS: deploymentStatus,
 };
 
 export const nuxtEnv = {
@@ -48,5 +53,6 @@ export const nuxtEnv = {
 	PORT: new URL(nuxtUrl).port,
 	BASE_URL: nuxtUrl,
 	CMS_GITHUB_REPOSITORY: "owner/nuxt",
+	CMS_GITHUB_DEPLOYMENT_WORKFLOW: deploymentWorkflow,
 	CMS_GITHUB_WEBHOOK_SECRET: webhookSecret,
 };

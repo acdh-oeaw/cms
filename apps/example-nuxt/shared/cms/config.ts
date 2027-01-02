@@ -193,7 +193,7 @@ export const config = defineConfig({
 					label: "Summary",
 					validation: [v.minLength(1), v.maxLength(300)],
 				}),
-				publicationDate: fields.date({ label: "Publication date" }),
+				publicationDate: fields.date({ label: "Publication date", defaultValue: "today" }),
 				image: optional(fields.image({ label: "Cover image" })),
 				authors: fields.array(fields.reference({ label: "Author", collection: "people" }), {
 					label: "Authors",

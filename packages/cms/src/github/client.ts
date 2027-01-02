@@ -191,6 +191,8 @@ function getRateLimitStatus(response: Response): RateLimitStatus | undefined {
 	};
 }
 
+const graphqlPath = "/graphql";
+
 export type ConditionalResponse<T> =
 	| { status: "not-found" }
 	| { status: "not-modified" }
@@ -224,6 +226,23 @@ export interface GitHubClient {
 	 * for the graphql api, which have to be requested one by one.
 	 */
 	readBlobs: (shas: ReadonlyArray<string>) => Promise<Map<string, string>>;
+	/** Reads the text of files at a commit with one request, without its tree. In the same order. */
+	readFiles: (
+		files: ReadonlyArray<{ revision: string; path: string }>,
+	) => Promise<Array<FileResponse>>;
+}
+
+export type FileResponse =
+	| { status: "no-file" }
+	| { status: "no-revision" }
+	| { status: "ok"; text: string }
+	/** Binary, or too large for the graphql api. */
+	| { status: "unreadable" };
+
+interface GraphqlObject {
+	oid?: string;
+	text?: string | null;
+	isTruncated?: boolean;
 }
 
 export function createGitHubClient(params: {
@@ -354,6 +373,57 @@ export function createGitHubClient(params: {
 		}
 	}
 
+	/** Reads git objects with one request, in the same order. Objects which do not exist are `null`. */
+	async function queryObjects(
+		queries: ReadonlyArray<{ by: "expression" | "oid"; value: string; fields: string }>,
+	): Promise<{ objects: Array<GraphqlObject | null | undefined>; errors: unknown }> {
+		const response = await send({
+			method: "POST",
+			path: graphqlPath,
+			url: createGraphqlUrl(baseUrl),
+			body: {
+				query: `query ($owner: String!, $repo: String!, ${queries.map(({ by }, index) => `$value${String(index)}: ${by === "oid" ? "GitObjectID" : "String"}!`).join(", ")}) {
+					repository(owner: $owner, name: $repo) {
+						${queries.map(({ by, fields }, index) => `object${String(index)}: object(${by}: $value${String(index)}) { ${fields} }`).join("\n")}
+					}
+				}`,
+				variables: {
+					owner,
+					repo,
+					...Object.fromEntries(
+						queries.map(({ value }, index) => [`value${String(index)}`, value]),
+					),
+				},
+			},
+		});
+		const text = await response.text();
+		const delay = getRateLimitDelay(response, text, now());
+
+		if (delay != null) {
+			throw new RateLimitError({
+				message: "GitHub graphql api request was rate limited.",
+				retryAt: new Date(now() + delay),
+			});
+		}
+
+		const { data, errors } = JSON.parse(text) as {
+			data?: { repository: Record<string, GraphqlObject | null> | null } | null;
+			errors?: unknown;
+		};
+		const repository = data?.repository;
+
+		if (repository == null) {
+			throw new GitHubApiError({
+				message: `GitHub graphql api request failed: ${text}`,
+				method: "POST",
+				path: graphqlPath,
+				status: response.status,
+			});
+		}
+
+		return { objects: queries.map((_, index) => repository[`object${String(index)}`]), errors };
+	}
+
 	return {
 		owner,
 		repo,
@@ -417,53 +487,15 @@ export function createGitHubClient(params: {
 		},
 
 		async readBlobs(shas) {
-			const path = "/graphql";
-			const response = await send({
-				method: "POST",
-				path,
-				url: createGraphqlUrl(baseUrl),
-				body: {
-					query: `query ($owner: String!, $repo: String!, ${shas.map((_, index) => `$sha${String(index)}: GitObjectID!`).join(", ")}) {
-						repository(owner: $owner, name: $repo) {
-							${shas.map((_, index) => `blob${String(index)}: object(oid: $sha${String(index)}) { ... on Blob { text isTruncated } }`).join("\n")}
-						}
-					}`,
-					variables: {
-						owner,
-						repo,
-						...Object.fromEntries(shas.map((sha, index) => [`sha${String(index)}`, sha])),
-					},
-				},
-			});
-			const text = await response.text();
-			const delay = getRateLimitDelay(response, text, now());
-
-			if (delay != null) {
-				throw new RateLimitError({
-					message: "GitHub graphql api request was rate limited.",
-					retryAt: new Date(now() + delay),
-				});
-			}
-
-			const { data } = JSON.parse(text) as {
-				data?: {
-					repository: Record<string, { text?: string | null; isTruncated?: boolean } | null> | null;
-				} | null;
-			};
-
-			if (data?.repository == null) {
-				throw new GitHubApiError({
-					message: `GitHub graphql api request failed: ${text}`,
-					method: "POST",
-					path,
-					status: response.status,
-				});
-			}
-
+			const { objects } = await queryObjects(
+				shas.map((sha) => {
+					return { by: "oid", value: sha, fields: "... on Blob { text isTruncated }" };
+				}),
+			);
 			const blobs = new Map<string, string>();
 
 			for (const [index, sha] of shas.entries()) {
-				const blob = data.repository[`blob${String(index)}`];
+				const blob = objects[index];
 
 				if (blob?.text != null && blob.isTruncated === false) {
 					blobs.set(sha, blob.text);
@@ -471,6 +503,53 @@ export function createGitHubClient(params: {
 			}
 
 			return blobs;
+		},
+
+		async readFiles(files) {
+			const revisions = [...new Set(files.map(({ revision }) => revision))];
+			const { objects, errors } = await queryObjects([
+				...files.map(({ revision, path }) => {
+					return {
+						by: "expression",
+						value: `${revision}:${path}`,
+						fields: "... on Blob { text isTruncated }",
+					} as const;
+				}),
+				/** Otherwise, a missing revision looks like a missing file. */
+				...revisions.map((revision) => {
+					return { by: "oid", value: revision, fields: "oid" } as const;
+				}),
+			]);
+
+			/** What failed is `null` too, and must not look as if it did not exist. */
+			if (errors != null) {
+				throw new GitHubApiError({
+					message: `GitHub graphql api request failed: ${JSON.stringify(errors)}`,
+					method: "POST",
+					path: graphqlPath,
+					status: 200,
+				});
+			}
+
+			const existing = new Set(
+				revisions.filter((_, index) => objects[files.length + index] != null),
+			);
+
+			return files.map(({ revision }, index): FileResponse => {
+				const file = objects[index];
+
+				if (!existing.has(revision)) {
+					return { status: "no-revision" };
+				}
+
+				if (file == null) {
+					return { status: "no-file" };
+				}
+
+				return file.text != null && file.isTruncated === false
+					? { status: "ok", text: file.text }
+					: { status: "unreadable" };
+			});
 		},
 	};
 }

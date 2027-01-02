@@ -3,6 +3,7 @@
  * browser, with any framework: `@acdh-oeaw/cms/react` has hooks for react. The data for all pages is loaded with `@acdh-oeaw/cms/admin/pages`, on the server.
  */
 
+export type { DeploymentStatus } from "../deployments/types.ts";
 export * from "./client.ts";
 export {
 	type Issue,
