@@ -1,5 +1,35 @@
 # @acdh-oeaw/cms
 
+## 0.10.0
+
+### Minor Changes
+
+- [#124](https://github.com/acdh-oeaw/cms/pull/124) [`d785696`](https://github.com/acdh-oeaw/cms/commit/d78569619966c45abdc7da907c064c064be089e5) Thanks [@stefanprobst](https://github.com/stefanprobst)! - send fewer requests to github: the content is not downloaded again after saving or publishing, the list of drafts is reused for `refTtl`, and the dashboard does not read all entries to count them. with several server instances, drafts saved on another one are listed, and previewed, after up to 10 seconds. custom storages which cache `listRefs()` need to support its new `isFresh` option
+
+- [#130](https://github.com/acdh-oeaw/cms/pull/130) [`33c8e1f`](https://github.com/acdh-oeaw/cms/commit/33c8e1f5d557e4828ee98b39cf447b8cf175654b) Thanks [@stefanprobst](https://github.com/stefanprobst)! - keep selected text when inserting a custom block in rich text, which replaced it before. it becomes the text of an inline block, e.g. the label of a button, or stays in front of the block
+
+- [#152](https://github.com/acdh-oeaw/cms/pull/152) [`7aa5da2`](https://github.com/acdh-oeaw/cms/commit/7aa5da24f265ec145176aa92d51a7e5336eb449c) Thanks [@stefanprobst](https://github.com/stefanprobst)! - render rich text with fewer elements: a link with partly formatted text is a single link, instead of several, and items of lists which only have one paragraph are rendered without `<p>`. styles for `li p` may need to be changed. in astro, there are no more spaces around formatted text with `compressHTML: true`
+
+  for custom renderers, there are `groupMarks()` and `getListItemContent()`
+
+- [#160](https://github.com/acdh-oeaw/cms/pull/160) [`cc01834`](https://github.com/acdh-oeaw/cms/commit/cc01834e4362d66f1413709f0e2febf389e918d7) Thanks [@stefanprobst](https://github.com/stefanprobst)! - add a search to the media library, and an optional `label` to media entries, which is shown in the admin ui instead of the file name. files are found by label, file name, alternative text, caption, and credit, also when choosing an image. if you have a page of your own with `MediaGrid` in astro, add `client:load` for the search
+
+- [#123](https://github.com/acdh-oeaw/cms/pull/123) [`9900329`](https://github.com/acdh-oeaw/cms/commit/99003292d8aeb6a4c12028d469a5d3d3c55f6109) Thanks [@stefanprobst](https://github.com/stefanprobst)! - add `defaultValue` to all simple fields, as a value or a function, and `"today"` for dates. **breaking:** `optional()` keeps the default value of a field, so remove it from optional `select` fields, where it is not required anymore, to start without a selection. `loadNewEntry()`, and the loader for singletons without content, do not return `initialData` anymore, since the editor creates the default values in the browser: custom editors which read it need to call `defaultValue()` of the collection, or singleton
+
+- [#122](https://github.com/acdh-oeaw/cms/pull/122) [`4815f7e`](https://github.com/acdh-oeaw/cms/commit/4815f7e30d29c6ac178576fee8fadcf426dd3702) Thanks [@stefanprobst](https://github.com/stefanprobst)! - check the session when drafts are read in next.js, and not only in the proxy. **breaking:** `createGetContent()` needs a function which reads and caches published content as its second argument, see `readContent()` and the setup in the docs. remove `"use cache"` from functions which call `getContent()`, or render `CmsImage`: these fail in previews otherwise. pages are still prerendered. reads of published content are cached one by one, so they can be from different revisions while something is published, use `cms.createReader()` where they have to match.
+
+- [#126](https://github.com/acdh-oeaw/cms/pull/126) [`fa65317`](https://github.com/acdh-oeaw/cms/commit/fa653176fe3350f4a55496d9c1b63e8c20735a92) Thanks [@stefanprobst](https://github.com/stefanprobst)! - show whether published changes are on the site, for sites which have to be deployed to show them. turn it on with the new `deployments` option, for vercel with `createGitHubStatusDeployments()`, and for github actions with `createGitHubActionsDeployments()`
+
+- [#125](https://github.com/acdh-oeaw/cms/pull/125) [`bdd123b`](https://github.com/acdh-oeaw/cms/commit/bdd123b0807a4d1c8cd8128c334e9131a1f216cb) Thanks [@stefanprobst](https://github.com/stefanprobst)! - read drafts, and earlier versions, from github without downloading the list of all files for each. a `GitHubClient` of your own, e.g. a wrapper, needs the new `readFiles()`
+
+- [#159](https://github.com/acdh-oeaw/cms/pull/159) [`faa23d9`](https://github.com/acdh-oeaw/cms/commit/faa23d94136d70cb9efdfd6bffded836ede95e00) Thanks [@stefanprobst](https://github.com/stefanprobst)! - detect files which are already in the media library when uploading, and offer to use the existing one. media entries have an optional `hash` of their file, files uploaded before are compared by size first
+
+### Patch Changes
+
+- [#153](https://github.com/acdh-oeaw/cms/pull/153) [`80c48bc`](https://github.com/acdh-oeaw/cms/commit/80c48bc4673637be547bb55d748a65881540d070) Thanks [@stefanprobst](https://github.com/stefanprobst)! - include the full size of images in the `srcset` when their width is between two of the configured ones, accept e.g. `v.minLength(1)` as `validation` for `fields.blocks()`, export `BlocksValue` to annotate callbacks in it, and do not use astro's cache on sites without one, which logged a warning
+
+- [#127](https://github.com/acdh-oeaw/cms/pull/127) [`4c96d2a`](https://github.com/acdh-oeaw/cms/commit/4c96d2a372b756c39860e1357c4f263a4349c003) Thanks [@stefanprobst](https://github.com/stefanprobst)! - fix links to admin pages with `next/link`: next.js no longer starts requests to the content storage which never complete when it prerenders these pages, and the editor shows the latest version of an entry which was opened before
+
 ## 0.9.0
 
 ### Minor Changes
