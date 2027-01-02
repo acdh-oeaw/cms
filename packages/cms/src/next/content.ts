@@ -55,6 +55,8 @@ export async function readContent<TConfig extends Config>(
 /**
  * Creates the function which pages and components read content with. Published content is read with `read`, which caches
  * it, so pages can be prerendered. It has to be a function of the app, because of its `"use cache"`, see `readContent()`.
+ * Each read is cached on its own, and only invalidated when its content changes, so unlike with `cms.createReader()`,
+ * reads can be from different revisions while something is published.
  *
  * In draft mode, it returns drafts instead, but only to signed-in users: draft mode only says that a preview was started,
  * and not who is asking. The session is in a cookie, so in draft mode this **fails in functions with `"use cache"`**.

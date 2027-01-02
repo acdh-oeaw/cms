@@ -147,6 +147,10 @@ name, and get the block's fields as props: `<RichText value={data.content} block
 - **Do not call `getContent()` in functions with `"use cache"`**, or render `CmsImage` in them. This works for visitors, but
   fails in previews, which need the session, and cached functions cannot read cookies. To cache something expensive, pass
   the content to it.
+- **Reads of published content can be from different revisions**, since each one is cached on its own. If something is
+  published while a page is rendered, it can e.g. have the previous list of entries, but the new version of one of them.
+  Publishing invalidates what changed, so the page is rendered again with the next request. Where reads have to match,
+  e.g. for an export, use a single `cms.createReader()` for all of them.
 - To read the latest published content, without caching, use `cms.createReader()`, below a `<Suspense>`.
 - **For a site in several languages**, call `getContent({ locale })`, see [below](#several-languages).
 - **`generateStaticParams()` is a trade-off**, because of a bug in Next.js 16.5.3, see
