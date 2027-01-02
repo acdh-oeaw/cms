@@ -220,7 +220,8 @@ its `src/i18n`:
 
 - Import a stylesheet in the admin layout, e.g. to set `--palette-primary` or `--cms-font-sans` on `:root`.
 - `navigation` in the options adds links, e.g. to a page of your own below `/admin`, which gets the same layout. Check the
-  session there too, with `getSession(cms)` from `@acdh-oeaw/cms/next`, instead of relying on the proxy alone. See
+  session there too, with `getSession(cms)` from `@acdh-oeaw/cms/next`, instead of relying on the proxy alone. Do so before
+  loading data, since it also keeps Next.js from loading the data when it only prerenders the page for a link. See
   [admin pages of your own](admin-ui.md) for components and styles.
 
 ## Look out for
