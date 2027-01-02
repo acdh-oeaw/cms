@@ -5,6 +5,16 @@ import type { Reader } from "../reader.ts";
 import type { InvalidateTags } from "../request.ts";
 import type { Config } from "../schema/config.ts";
 
+/** Astro warns when the cache is used on a site which has none. */
+export function setCache(
+	context: Pick<APIContext, "cache">,
+	...params: Parameters<APIContext["cache"]["set"]>
+): void {
+	if (context.cache.enabled) {
+		context.cache.set(...params);
+	}
+}
+
 /**
  * Creates a reader which tags the current response with everything it reads.
  *
@@ -18,7 +28,7 @@ export function createTaggedReader<TConfig extends Config>(
 ): Reader<TConfig> {
 	return cms.createReader({
 		onRead(tags) {
-			context.cache.set({ tags });
+			setCache(context, { tags });
 		},
 	});
 }
