@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from "../api-errors.ts";
+import type { DeploymentStatus } from "../deployments/types.ts";
 import type { MediaContentType } from "../shared/content-types.ts";
 import type { CommentSummary, ReviewSummary, UsageSummary, VersionSummary } from "../summaries.ts";
 import type { Option } from "./options.ts";
@@ -30,6 +31,8 @@ export interface PublishedEntry {
 	revision: string;
 	/** Whether changes to other languages remain, after publishing only one. */
 	hasDraft: boolean;
+	/** Of the published content, for `loadDeploymentStatus()`. `revision` is the one of the draft, if one remains. */
+	publishedRevision: string;
 }
 
 export interface EntryVersionsPage {
@@ -141,6 +144,16 @@ export function createEntryClient(target: EditorTarget): EntryClient {
 		loadVersion: (revision) => send(`${url}/history/${encodeURIComponent(revision)}`, "GET"),
 		loadUsages: (signal) => send(`${url}/usages`, "GET", undefined, signal),
 	};
+}
+
+/**
+ * Whether the site shows what was published. Without a `status`, nothing is known. Not found if there is no `deployments`
+ * option.
+ */
+export function loadDeploymentStatus(
+	publishedRevision: string,
+): Promise<ApiResult<{ status?: DeploymentStatus }>> {
+	return send(`/api/cms/deployments/${encodeURIComponent(publishedRevision)}`, "GET");
 }
 
 /** Reads the pixel size of an image in the browser - the server never decodes uploads. */

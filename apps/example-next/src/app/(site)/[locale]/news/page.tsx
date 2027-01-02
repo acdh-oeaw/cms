@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
@@ -15,10 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewsPage(): Promise<ReactNode> {
-	"use cache";
-
-	cacheLife("max");
-
 	const t = await getTranslations("NewsPage");
 	const content = await getContent();
 	/** Only what is translated. */

@@ -68,6 +68,7 @@ import type { IssueField } from "../../editor/issue-fields.ts";
 import type { EntryEditorOptions } from "../../editor/entry-editor.ts";
 import { useEntryEditor } from "../../react/use-entry-editor.ts";
 import {
+	deploymentMessages,
 	entryActionLabels,
 	getChangesDescription,
 	getConfirmationMessage,
@@ -92,6 +93,8 @@ export interface EntryEditorProps extends EntryEditorOptions {
 }
 
 const noBlocks: EditorBlocks = {};
+
+const deploymentIntents = { failed: "danger", pending: "info", ready: "success" } as const;
 
 /** For the inputs in the form: issues are shown by the form itself, not by the browser. */
 const formProps: FormProps = { validationBehavior: "aria" };
@@ -670,6 +673,12 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 									<Note intent="danger">
 										<p role="alert">{getErrorMessage(status.error, config.locales)}</p>
 										{isInvalid && editor.issueFields.length > 0 && issueFields}
+									</Note>
+								)}
+
+								{editor.deployment != null && (
+									<Note intent={deploymentIntents[editor.deployment]}>
+										<p role="status">{deploymentMessages[editor.deployment]}</p>
 									</Note>
 								)}
 

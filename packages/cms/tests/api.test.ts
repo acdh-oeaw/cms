@@ -6,6 +6,7 @@ import { createAllowlistAuthorizer } from "../src/auth/authorizers.ts";
 import type { AuthProvider } from "../src/auth/types.ts";
 import { createCms } from "../src/cms.ts";
 import { createMediaCollection } from "../src/shared/media-collection.ts";
+import type { Deployments } from "../src/deployments/types.ts";
 import type { CookieOptions } from "../src/request.ts";
 import { collection, defineConfig, fields } from "../src/schema/index.ts";
 import type { Logger } from "../src/logger.ts";
@@ -27,7 +28,9 @@ const config = defineConfig({
 	},
 });
 
-function setup(options: { logger?: Logger; storage?: ContentStorage } = {}) {
+function setup(
+	options: { deployments?: Deployments; logger?: Logger; storage?: ContentStorage } = {},
+) {
 	/** Whoever is named in the callback's `code` signs in. */
 	const provider: AuthProvider = {
 		id: "custom",
@@ -51,6 +54,7 @@ function setup(options: { logger?: Logger; storage?: ContentStorage } = {}) {
 		baseUrl: origin,
 		storage: options.storage ?? createMemoryStorage(),
 		logger: options.logger,
+		deployments: options.deployments,
 		auth: {
 			provider,
 			authorizer: createAllowlistAuthorizer({ editors: ["ed"], contributors: ["con"] }),
@@ -414,6 +418,47 @@ test("warns when the content storage is limiting requests, with the logger of th
 		{ level: "warn", message: "The content storage is limiting requests.", error },
 	]);
 	expect(frameworkLogs).toEqual([]);
+});
+
+test("returns whether what was published is on the site", async () => {
+	const error = new Error("No permission.");
+	const { cms, createBrowser, logs } = setup({
+		deployments: {
+			getStatus: (revision) =>
+				revision === "unknown" ? Promise.reject(error) : Promise.resolve("pending"),
+		},
+	});
+	const browser = createBrowser();
+	const { send } = browser;
+
+	expect((await send("GET", "/api/cms/deployments/a")).status).toBe(401);
+	await browser.signIn("ed");
+
+	const { published } = await cms.drafts.load({ kind: "collection", collection: "news", id: "a" });
+	const response = await send("POST", `${entry}/publish`, {
+		data: { title: "A" },
+		revision: published.revision,
+	});
+	const { publishedRevision } = (await response.json()) as { publishedRevision: string };
+
+	expect(publishedRevision).toBe((await cms.storage.resolve(cms.storage.publishedRef))!);
+
+	const status = await send("GET", `/api/cms/deployments/${publishedRevision}`);
+	expect(await status.json()).toEqual({ status: "pending" });
+
+	/** Publishing worked, so this is not shown to the editor. */
+	const unknown = await send("GET", "/api/cms/deployments/unknown");
+	expect(await unknown.json()).toEqual({});
+	expect(logs).toEqual([
+		{ level: "warn", message: "Reading the status of a deployment failed.", error },
+	]);
+});
+
+test("has no deployments without the option", async () => {
+	const { send, signIn } = setup().createBrowser();
+	await signIn("ed");
+
+	expect((await send("GET", "/api/cms/deployments/a")).status).toBe(404);
 });
 
 test("returns the usages of an entry, to signed-in users only", async () => {

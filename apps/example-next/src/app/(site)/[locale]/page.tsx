@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import type { ReactNode } from "react";
 
 import { getContent } from "../../../cms/content.tsx";
@@ -11,11 +10,6 @@ import { getAlternates } from "../../../i18n/metadata.ts";
 export const metadata: Metadata = { alternates: getAlternates("/") };
 
 export default async function HomePage(): Promise<ReactNode> {
-	"use cache";
-
-	/** Invalidated when the content changes, so it can be cached for long. */
-	cacheLife("max");
-
 	const content = await getContent();
 	const home = await content.singleton("home");
 

@@ -22,6 +22,10 @@ export interface FakeGitHub {
 	reset: (branch: string, sha: string) => void;
 	/** Refuses creating, updating, and deleting the branch, like branch protection or a ruleset - with a 422. */
 	protect: (branch: string) => void;
+	/** Reports a commit status, e.g. of a deployment. */
+	setStatus: (sha: string, context: string, state: string) => void;
+	/** Adds a workflow run, or changes the one with the same commit, and event. `state` is its status, or conclusion. */
+	setRun: (workflow: string, sha: string, state: string, event?: string) => void;
 	ref: (branch: string) => string | undefined;
 	commit: (sha: string) => Commit | undefined;
 	file: (branch: string, path: string) => string | undefined;
@@ -50,6 +54,8 @@ export function createFakeGitHub(params: {
 	const protectedBranches = new Set<string>();
 	const requests: Array<string> = [];
 	const statuses: Array<number> = [];
+	const commitStatuses = new Map<string, Map<string, string>>();
+	const runs: Array<{ workflow: string; sha: string; state: string; event: string }> = [];
 
 	function createTree(files: Map<string, string>): string {
 		const sha = hash([...files].toSorted(([a], [b]) => a.localeCompare(b)));
@@ -58,9 +64,12 @@ export function createFakeGitHub(params: {
 	}
 
 	function createBlob(content: Uint8Array | string): string {
-		const sha = hash(
-			typeof content === "string" ? content : Buffer.from(content).toString("base64"),
-		);
+		/** Like git, since the storage calculates these too. */
+		const bytes = Buffer.from(content as string);
+		const sha = createHash("sha1")
+			.update(`blob ${String(bytes.byteLength)}\0`)
+			.update(bytes)
+			.digest("hex");
 		blobs.set(sha, content);
 		return sha;
 	}
@@ -133,6 +142,47 @@ export function createFakeGitHub(params: {
 			}
 		}
 
+		/** Like github, with an etag, since these are polled. */
+		function jsonWithEtag(value: unknown): Response {
+			const etag = `"${hash(value)}"`;
+
+			return headers.get("if-none-match") === etag
+				? new Response(null, { status: 304, headers: { etag } })
+				: Response.json(value, { headers: { etag } });
+		}
+
+		if ((match = /^\/commits\/(?<ref>[^/]+)\/status$/.exec(path)) && method === "GET") {
+			const ref = decodeURIComponent(match.groups!.ref!);
+			const sha = refs.get(ref) ?? ref;
+
+			return jsonWithEtag({
+				sha,
+				statuses: [...(commitStatuses.get(sha) ?? [])].map(([context, state]) => {
+					return { context, state };
+				}),
+			});
+		}
+
+		if ((match = /^\/actions\/workflows\/(?<name>[^/]+)\/runs$/.exec(path)) && method === "GET") {
+			const { name } = match.groups!;
+
+			return jsonWithEtag({
+				workflow_runs: runs
+					.filter(({ workflow }) => workflow === name)
+					.map(({ sha, state, event }) => {
+						const isActive = ["in_progress", "queued"].includes(state);
+
+						return {
+							head_sha: sha,
+							event,
+							status: isActive ? state : "completed",
+							conclusion: isActive ? null : state,
+						};
+					})
+					.toReversed(),
+			});
+		}
+
 		if ((match = /^\/git\/ref\/heads\/(?<ref>.+)$/.exec(path)) && method === "GET") {
 			const sha = refs.get(decodeURIComponent(match.groups!.ref!));
 
@@ -152,13 +202,16 @@ export function createFakeGitHub(params: {
 		if ((match = /^\/git\/matching-refs\/heads\/(?<prefix>.*)$/.exec(path)) && method === "GET") {
 			const prefix = decodeURIComponent(match.groups!.prefix!);
 
-			return json(
-				[...refs]
-					.filter(([branch]) => branch.startsWith(prefix))
-					.map(([branch, sha]) => {
-						return { ref: `refs/heads/${branch}`, object: { sha } };
-					}),
-			);
+			const matching = [...refs]
+				.filter(([branch]) => branch.startsWith(prefix))
+				.map(([branch, sha]) => {
+					return { ref: `refs/heads/${branch}`, object: { sha } };
+				});
+			const etag = `"${hash(matching)}"`;
+
+			return headers.get("if-none-match") === etag
+				? new Response(null, { status: 304, headers: { etag } })
+				: Response.json(matching, { headers: { etag } });
 		}
 
 		if (path === "/git/refs" && method === "POST") {
@@ -248,27 +301,33 @@ export function createFakeGitHub(params: {
 			return blob != null ? new Response(blob as BodyInit) : json({ message: "Not Found" }, 404);
 		}
 
-		/** Only what `readBlobs()` queries. Like github, leaves out the text of large blobs. */
+		/** Only what `readBlobs()`, and `readFiles()`, query. Like github, leaves out the text of large blobs. */
 		if (path === "/graphql" && method === "POST") {
-			const { repo: _repo, owner: _owner, ...shas } = body!.variables as Record<string, string>;
+			const { repo: _repo, owner: _owner, ...values } = body!.variables as Record<string, string>;
+
+			const getObject = (value: string): unknown => {
+				const [revision, file] = value.split(":");
+				const sha =
+					file != null ? trees.get(commits.get(revision!)?.tree ?? "")?.get(file) : revision!;
+				const blob = blobs.get(sha ?? "");
+
+				if (blob == null) {
+					return file == null && commits.has(value) ? { oid: value } : null;
+				}
+
+				return {
+					text: typeof blob === "string" ? blob.slice(0, 500_000) : null,
+					isTruncated: blob.length > 500_000,
+				};
+			};
 
 			return json({
 				data: {
 					repository: Object.fromEntries(
-						Object.entries(shas).map(([name, sha]) => {
-							const blob = blobs.get(sha);
-							const isTruncated = blob != null && blob.length > 500_000;
-
-							return [
-								name.replace("sha", "blob"),
-								blob != null
-									? {
-											text: typeof blob === "string" ? blob.slice(0, 500_000) : null,
-											isTruncated,
-										}
-									: null,
-							];
-						}),
+						Object.entries(values).map(([name, value]) => [
+							name.replace("value", "object"),
+							getObject(value),
+						]),
 					),
 				},
 			});
@@ -342,6 +401,20 @@ export function createFakeGitHub(params: {
 		},
 		protect(branch) {
 			protectedBranches.add(branch);
+		},
+		setStatus(sha, context, state) {
+			commitStatuses.set(sha, (commitStatuses.get(sha) ?? new Map()).set(context, state));
+		},
+		setRun(workflow, sha, state, event = "push") {
+			const run = runs.find((run) => {
+				return run.workflow === workflow && run.sha === sha && run.event === event;
+			});
+
+			if (run != null) {
+				run.state = state;
+			} else {
+				runs.push({ workflow, sha, state, event });
+			}
 		},
 		ref(branch) {
 			return refs.get(branch);

@@ -322,6 +322,37 @@ describe("media", () => {
 		expect(removed.isErr() && MediaInUseError.is(removed.error)).toBe(true);
 	});
 
+	test("does not delete media which was just used in a draft by another process", async () => {
+		const { github, storage, drafts, media } = setup();
+		const { created } = await upload(media);
+		const target = { kind: "collection", collection: "news", id: "a" } as const;
+		const data = { title: "A", content: { type: "doc", content: [] } };
+		const revision = (await storage.resolve("main"))!;
+		const saved = (await drafts.save({ target, data, revision, actor })).unwrap();
+
+		const other = createDrafts({
+			config,
+			storage: createGitHubStorage({
+				client: createGitHubClient({
+					repository: "owner/repo",
+					auth: createStaticTokenProvider("t"),
+					fetch: github.fetch,
+				}),
+			}),
+		});
+		(
+			await other.save({
+				target,
+				data: { ...data, image: created.id },
+				revision: saved.revision,
+				actor,
+			})
+		).unwrap();
+
+		const removed = await media.remove({ id: created.id, revision, actor });
+		expect(removed.isErr() && MediaInUseError.is(removed.error)).toBe(true);
+	});
+
 	test("deletes unused media, together with the file", async () => {
 		const { github, storage, media } = setup();
 		const { created, key } = await upload(media);

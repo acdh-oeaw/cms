@@ -2,7 +2,15 @@ import { createHmac } from "node:crypto";
 import * as path from "node:path";
 
 import { createFakeGitHub } from "../../packages/cms/tests/github/fake-github.ts";
-import { appUrl, githubUrl, nuxtUrl, users, webhookSecret } from "./env.ts";
+import {
+	appUrl,
+	deploymentStatus,
+	deploymentWorkflow,
+	githubUrl,
+	nuxtUrl,
+	users,
+	webhookSecret,
+} from "./env.ts";
 
 /**
  * Stands in for github: its api, on top of the fake used by the unit tests, and its sign-in. Everything is in memory, and
@@ -69,6 +77,30 @@ async function push(request: Request): Promise<Response> {
 	return new Response(await response.text(), { status: response.status });
 }
 
+/** Reports the deployment of the latest commit, as a commit status, or as a workflow run. Returns the commit. */
+async function reportDeployment(request: Request): Promise<Response> {
+	const {
+		repository,
+		type,
+		state,
+		sha = repositories[repository]!.ref("main")!,
+	} = (await request.json()) as {
+		repository: string;
+		type: "run" | "status";
+		state: string;
+		sha?: string;
+	};
+	const target = repositories[repository]!;
+
+	if (type === "run") {
+		target.setRun(deploymentWorkflow, sha, state);
+	} else {
+		target.setStatus(sha, deploymentStatus, state);
+	}
+
+	return Response.json({ sha });
+}
+
 /** Instead of a password, the page asks who to sign in as. */
 function authorize(url: URL): Response {
 	const links = Object.values(users).map((login) => {
@@ -105,6 +137,10 @@ Bun.serve({
 
 			case "/test/push": {
 				return push(request);
+			}
+
+			case "/test/deployment": {
+				return reportDeployment(request);
 			}
 
 			case "/login/oauth/authorize": {
