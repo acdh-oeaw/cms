@@ -11,6 +11,7 @@ import {
 	fields,
 	forEachField,
 	optional,
+	readOnly,
 } from "../src/schema/index.ts";
 import { hasRichTextContent } from "../src/schema/rich-text.ts";
 
@@ -52,6 +53,21 @@ describe("fields", () => {
 		expect(optional(fields.select({ label: "A", options, defaultValue: "a" })).defaultValue()).toBe(
 			"a",
 		);
+	});
+
+	test("read-only fields cannot have a default which may be another one on the server", () => {
+		const id = fields.text({ label: "Id", defaultValue: () => crypto.randomUUID() });
+		const date = fields.date({ label: "Date", defaultValue: "today" });
+
+		for (const field of [id, date, optional(date), fields.object({ label: "A", fields: { id } })]) {
+			expect(() => readOnly(field)).toThrow(`The read-only field "${field.label}"`);
+		}
+
+		const version = readOnly(fields.text({ label: "Version", defaultValue: "1.0.0" }));
+		expect(version.defaultValue()).toBe("1.0.0");
+		/** Starts without a value. */
+		const object = optional(fields.object({ label: "A", fields: { id } }));
+		expect(readOnly(object).defaultValue()).toBeUndefined();
 	});
 
 	test("a select without a default value has to be filled in", () => {

@@ -24,6 +24,8 @@ export interface Field<
 	readonly defaultValue: () => v.InferOutput<TSchema>;
 	/** Whether the default was set in the config, i.e. is not only the empty value of the field. `optional()` keeps it. */
 	readonly hasDefaultValue?: boolean;
+	/** Whether the default is from a function, and may be another one each time. Not allowed for `readOnly()` fields. */
+	readonly hasDynamicDefaultValue?: boolean;
 	/**
 	 * Only set for fields which contain blocks with translated fields: returns the same field, for the locales of the
 	 * config, which are not known when a field is created.
@@ -96,7 +98,7 @@ export interface DefaultValueParams<TValue> {
 function createDefault<TValue>(
 	defaultValue: DefaultValue<TValue> | undefined,
 	emptyValue: TValue,
-): { defaultValue: () => TValue; hasDefaultValue: boolean } {
+): { defaultValue: () => TValue; hasDefaultValue: boolean; hasDynamicDefaultValue: boolean } {
 	return {
 		defaultValue: () => {
 			return typeof defaultValue === "function"
@@ -104,6 +106,7 @@ function createDefault<TValue>(
 				: (defaultValue ?? emptyValue);
 		},
 		hasDefaultValue: defaultValue !== undefined,
+		hasDynamicDefaultValue: typeof defaultValue === "function",
 	};
 }
 
@@ -143,6 +146,7 @@ export function optional<TField extends Field>(
 		optional: true,
 		schema: v.optional(field.schema),
 		defaultValue: () => (field.hasDefaultValue === true ? field.defaultValue() : undefined),
+		hasDynamicDefaultValue: field.hasDefaultValue === true && field.hasDynamicDefaultValue === true,
 		withLocales:
 			field.withLocales != null
 				? (locales) => optional(field.withLocales!(locales) as TField)
@@ -150,9 +154,19 @@ export function optional<TField extends Field>(
 	};
 }
 
+/**
+ * Throws for fields with a function, or `"today"`, as default: the browser fills in the value of a new entry, and the api
+ * only accepts it if its own default is the same.
+ */
 export function readOnly<TField extends Field>(
 	field: TField,
 ): TField & { readonly readOnly: true } {
+	if (field.hasDynamicDefaultValue === true) {
+		throw new Error(
+			`The read-only field "${field.label}" must not have a function, or "today", as default value.`,
+		);
+	}
+
 	return {
 		...field,
 		readOnly: true,
@@ -466,6 +480,9 @@ export function object<const TFields extends Fields>(params: {
 		fields,
 		schema: createFieldsSchema(fields),
 		defaultValue: () => createDefaultValue(fields),
+		hasDynamicDefaultValue: Object.values(fields).some(
+			(field) => field.hasDynamicDefaultValue === true,
+		),
 		withLocales: hasTranslations(fields)
 			? (locales) => object({ ...params, fields: withLocales(fields, locales) })
 			: undefined,

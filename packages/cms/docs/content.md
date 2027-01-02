@@ -109,8 +109,8 @@ fields.date({ label: "Publication date", defaultValue: "today" });
 fields.datetime({ label: "Start", defaultValue: () => new Date().toISOString() });
 ```
 
-Functions run in the browser, so `"today"` is the current day where the editor is. Do not use it, or other values which
-change, for `readOnly()` fields: the API only accepts their default in new entries, and compares it with its own.
+Functions run in the browser, so `"today"` is the current day where the editor is. `readOnly()` fields cannot have it, or a
+function, and throw an error: the API only accepts their default in new entries, and compares it with its own.
 
 For links which may also lead to a page of the site itself, use `fields.url({ label: "Link", allowRelative: true })`. It
 also accepts paths, e.g. `/about`, and fragments, e.g. `#contact`.
