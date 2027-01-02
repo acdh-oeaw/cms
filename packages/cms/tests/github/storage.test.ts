@@ -487,6 +487,76 @@ describe("lists of refs", () => {
 		expect(count(github.requests, matching)).toBe(1);
 	});
 
+	test("include newer changes by another process, if they are fresh", async () => {
+		const { storage, other, main, wait } = setupTwo();
+		const ref = `${prefix}a`;
+		const save = async (target: typeof storage, expectedRevision: string, title: string) =>
+			(
+				await target.commit({
+					ref,
+					expectedRevision,
+					changes: [{ type: "put", path: "content/news/a", data: { title } }],
+					message: "Save",
+					author,
+				})
+			).unwrap();
+
+		await storage.createRef(ref, main);
+		const first = await save(storage, main, "First");
+		const second = await save(other, first, "Second");
+
+		wait(15_000);
+		expect(await storage.listRefs(prefix, { isFresh: true })).toEqual([{ ref, revision: second }]);
+		/** Not the one it wrote itself anymore. */
+		expect(await storage.listRefs(prefix)).toEqual([{ ref, revision: second }]);
+		expect(await storage.resolve(ref)).toBe(second);
+
+		await storage.deleteRef(ref);
+		expect(await storage.listRefs(prefix, { isFresh: true })).toEqual([]);
+		await other.createRef(ref, main);
+		const recreated = await save(other, main, "Again");
+		expect(await storage.listRefs(prefix, { isFresh: true })).toEqual([
+			{ ref, revision: recreated },
+		]);
+	});
+
+	test("are not older than changes by the same process, when github is behind", async () => {
+		const { github, storage, main } = setupTwo();
+		const ref = `${prefix}a`;
+		await storage.createRef(ref, main);
+
+		const revisions = [main];
+		for (const title of ["First", "Second"]) {
+			revisions.push(
+				// oxlint-disable-next-line no-await-in-loop
+				(
+					await storage.commit({
+						ref,
+						expectedRevision: revisions.at(-1)!,
+						changes: [{ type: "put", path: "content/news/a", data: { title } }],
+						message: "Save",
+						author,
+					})
+				).unwrap(),
+			);
+		}
+
+		for (const outdated of revisions.slice(0, -1)) {
+			github.reset(ref, outdated);
+			// oxlint-disable-next-line no-await-in-loop
+			expect(await storage.listRefs(prefix, { isFresh: true })).toEqual([
+				{ ref, revision: revisions.at(-1)! },
+			]);
+		}
+
+		await storage.deleteRef(ref);
+		for (const outdated of revisions) {
+			github.reset(ref, outdated);
+			// oxlint-disable-next-line no-await-in-loop
+			expect(await storage.listRefs(prefix, { isFresh: true })).toEqual([]);
+		}
+	});
+
 	test("are not older than a conflict", async () => {
 		const { github, storage, listNames, main } = setupTwo();
 		expect(await listNames()).toEqual([]);

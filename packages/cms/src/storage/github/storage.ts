@@ -173,15 +173,25 @@ export function createGitHubStorage(params: {
 		state: Promise<RefState>;
 		expiresAt: number;
 		/** Set if this process wrote the ref itself, or learned about it from a webhook. */
-		known?: { revision: Revision | undefined };
+		known?: {
+			revision: Revision | undefined;
+			/** What github may still answer with. */
+			previous: Revision | undefined;
+			/** See `changes`. */
+			change: number;
+		};
 	}
 
 	interface RefListState {
 		revisions: ReadonlyMap<Ref, Revision>;
+		/** The last of `changes` when the list was requested. */
+		change: number;
 		etag?: string;
 	}
 
 	const refs = new Map<Ref, RefEntry>();
+	/** Counts what is set as `known`, to tell whether a list was requested before, or after. */
+	let changes = 0;
 	/** By prefix. */
 	const refLists = new Map<string, { state: Promise<RefListState>; expiresAt: number }>();
 	const trees = createPromiseCache<Tree>({ max: maxCachedTrees });
@@ -243,16 +253,40 @@ export function createGitHubStorage(params: {
 	const knownRefTtl = Math.max(refTtl, 30_000);
 
 	/** Without a revision, the ref was deleted. */
-	function setRevision(ref: Ref, revision: Revision | undefined): void {
+	function setRevision(
+		ref: Ref,
+		revision: Revision | undefined,
+		previous: Revision | undefined,
+	): void {
+		changes += 1;
 		refs.set(ref, {
 			state: Promise.resolve({ revision }),
 			expiresAt: now() + knownRefTtl,
-			known: { revision },
+			known: { revision, previous, change: changes },
 		});
+	}
+
+	/**
+	 * Whether a listed revision is from before the known change of its ref, i.e. github has not caught up yet. Otherwise,
+	 * another process has changed the ref since.
+	 */
+	async function isOutdated(
+		listed: Revision,
+		{ revision, previous }: NonNullable<RefEntry["known"]>,
+	): Promise<boolean> {
+		if (listed === previous) {
+			return true;
+		}
+
+		/** Of a deleted ref, only what it pointed to is known. */
+		const latest = revision ?? previous;
+
+		return latest != null && (await getMergeBase(listed, latest)) === listed;
 	}
 
 	function loadRefList(prefix: string): Promise<RefListState> {
 		const cached = refLists.get(prefix);
+		const change = changes;
 
 		const state = (async (): Promise<RefListState> => {
 			const previous = await cached?.state.catch(() => undefined);
@@ -269,11 +303,11 @@ export function createGitHubStorage(params: {
 
 			switch (response.status) {
 				case "not-modified": {
-					return previous!;
+					return { ...previous!, change };
 				}
 
 				case "not-found": {
-					return { revisions: new Map() };
+					return { revisions: new Map(), change };
 				}
 
 				case "ok": {
@@ -284,6 +318,7 @@ export function createGitHubStorage(params: {
 								item.object.sha,
 							]),
 						),
+						change,
 						etag: response.etag,
 					};
 				}
@@ -364,7 +399,7 @@ export function createGitHubStorage(params: {
 				/** The push itself is still the best guess, and `refTtl` bounds how long a wrong one is used. */
 			}
 
-			setRevision(ref, latest);
+			setRevision(ref, latest, before);
 		},
 
 		resolve(ref) {
@@ -576,21 +611,46 @@ export function createGitHubStorage(params: {
 				throw error;
 			}
 
-			setRevision(ref, commit!.sha);
+			setRevision(ref, commit!.sha, expectedRevision);
 
 			return Result.ok(commit!.sha);
 		},
 
 		async listRefs(prefix, { isFresh = false } = {}) {
 			const cached = refLists.get(prefix);
-			const { revisions } = await (!isFresh && cached != null && cached.expiresAt > now()
+			const { revisions, change } = await (!isFresh && cached != null && cached.expiresAt > now()
 				? cached.state
 				: loadRefList(prefix));
 			const result = new Map(revisions);
 
-			/** Newer than the list, and than what github may answer with for a few seconds, see `knownRefTtl`. */
-			for (const [ref, { known, expiresAt }] of refs) {
+			/** May be newer than the list, and than what github answers with for a few seconds, see `knownRefTtl`. */
+			for (const [ref, entry] of [...refs]) {
+				const { known, expiresAt } = entry;
+
 				if (known == null || expiresAt <= now() || !ref.startsWith(prefix)) {
+					continue;
+				}
+
+				const listed = revisions.get(ref);
+
+				/**
+				 * A ref which is missing in the list may have been deleted by another process, or not be listed yet. It is kept,
+				 * since a draft too many is safer than one too few, e.g. when looking for usages of a file.
+				 */
+				if (
+					listed != null &&
+					listed !== known.revision &&
+					known.change <= change &&
+					// oxlint-disable-next-line no-await-in-loop
+					!(await isOutdated(listed, known))
+				) {
+					if (refs.get(ref) === entry) {
+						refs.set(ref, {
+							state: Promise.resolve({ revision: listed }),
+							expiresAt: now() + refTtl,
+						});
+					}
+
 					continue;
 				}
 
@@ -632,12 +692,14 @@ export function createGitHubStorage(params: {
 				throw error;
 			}
 
-			setRevision(ref, revision);
+			setRevision(ref, revision, undefined);
 
 			return Result.ok(undefined);
 		},
 
 		async deleteRef(ref) {
+			const previous = (await refs.get(ref)?.state.catch(() => undefined))?.revision;
+
 			try {
 				await client.request({ method: "DELETE", path: refPath(ref, "refs") });
 			} catch (error) {
@@ -647,7 +709,7 @@ export function createGitHubStorage(params: {
 				}
 			}
 
-			setRevision(ref, undefined);
+			setRevision(ref, undefined, previous);
 		},
 
 		getMergeBase,
