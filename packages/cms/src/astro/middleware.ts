@@ -4,7 +4,7 @@ import type { Cms } from "../cms.ts";
 import { apiPaths } from "../api.ts";
 import { isPathWithin } from "../request.ts";
 import { getPublicPath } from "../schema/preview.ts";
-import { createTaggedReader } from "./cache.ts";
+import { createTaggedReader, setCache } from "./cache.ts";
 import { createCookieStore } from "./cookies.ts";
 
 /** Set when rendering a public page with drafts, see `?preview`. */
@@ -42,7 +42,7 @@ async function renderUncached(
 ): Promise<Response> {
 	const response = await renderFully(await next());
 
-	context.cache.set(false);
+	setCache(context, false);
 
 	return response;
 }
@@ -58,7 +58,7 @@ async function preview(
 	next: Parameters<MiddlewareHandler>[1],
 ): Promise<Response> {
 	/** Discards `routeRules`, also for the redirect. */
-	context.cache.set(false);
+	setCache(context, false);
 
 	const session = await cms.getAuth().getSession(createCookieStore(context));
 
@@ -110,7 +110,7 @@ export async function handleRequest(
 	 * route rule which matches all paths would keep whole files in the server's memory too.
 	 */
 	if (apiPaths.some((path) => isPathWithin(pathname, path))) {
-		context.cache.set(false);
+		setCache(context, false);
 		context.locals.content = cms.createReader();
 
 		return next();
@@ -120,7 +120,7 @@ export async function handleRequest(
 		/**
 		 * Responses depend on the session, so they must never be cached. Admin pages read the latest content, untagged.
 		 */
-		context.cache.set(false);
+		setCache(context, false);
 		context.locals.content = cms.createReader();
 		context.locals.session = await cms.getAuth().getSession(createCookieStore(context));
 
@@ -149,7 +149,7 @@ export async function handleRequest(
 
 	/** An error may be gone with the next request, but would otherwise be served for as long as the page is cached. */
 	if (response.status >= 500) {
-		context.cache.set(false);
+		setCache(context, false);
 	}
 
 	return response;

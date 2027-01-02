@@ -130,12 +130,30 @@ test("does not change urls unless files are collected", () => {
 	);
 });
 
+test.each([
+	{ width: 200, srcset: "w-320/photo.webp 200w" },
+	{ width: 320, srcset: "w-320/photo.webp 320w" },
+	{ width: 600, srcset: "w-320/photo.webp 320w, w-640/photo.webp 600w" },
+	{ width: 960, srcset: "w-320/photo.webp 320w, w-640/photo.webp 640w, w-960/photo.webp 960w" },
+	{ width: 2000, srcset: "w-320/photo.webp 320w, w-640/photo.webp 640w, w-960/photo.webp 960w" },
+	{
+		width: undefined,
+		srcset: "w-320/photo.webp 320w, w-640/photo.webp 640w, w-960/photo.webp 960w",
+	},
+])("includes the full size of images in the srcset: $width", ({ width, srcset }) => {
+	expect(
+		setup()
+			.getImageSrcSet("photo-1", { ...photo, width }, [320, 640, 960])
+			?.replaceAll("/media/photo-1/", ""),
+	).toBe(srcset);
+});
+
 test("writes exactly the files which were used", async () => {
 	const cms = setup();
 
 	expect(cms.getImageUrl("photo-1", photo, { width: 640 })).toBe("/media/photo-1/w-640/photo.webp");
 	expect(cms.getImageSrcSet("photo-1", photo, [320, 640, 960])).toBe(
-		"/media/photo-1/w-320/photo.webp 320w, /media/photo-1/w-640/photo.webp 640w",
+		"/media/photo-1/w-320/photo.webp 320w, /media/photo-1/w-640/photo.webp 640w, /media/photo-1/w-960/photo.webp 800w",
 	);
 	expect(cms.getMediaUrl("table-1", table)).toBe("/media/table-1/table.csv");
 
@@ -151,12 +169,17 @@ test("writes exactly the files which were used", async () => {
 	).toEqual([
 		"media/photo-1/w-320/photo.webp",
 		"media/photo-1/w-640/photo.webp",
+		"media/photo-1/w-960/photo.webp",
 		"media/table-1/table.csv",
 	]);
 	expect(await readFile(path.join(directory, "media/table-1/table.csv"), "utf-8")).toBe("a,b");
 	expect(
 		await sharp(path.join(directory, "media/photo-1/w-320/photo.webp")).metadata(),
 	).toMatchObject({ format: "webp", width: 320, height: 160 });
+	/** Not enlarged, as the `srcset` says. */
+	expect(
+		await sharp(path.join(directory, "media/photo-1/w-960/photo.webp")).metadata(),
+	).toMatchObject({ width: 800, height: 400 });
 });
 
 test("collects files which rich text links to", async () => {

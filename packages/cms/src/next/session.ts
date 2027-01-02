@@ -1,4 +1,5 @@
 import { cookies } from "next/headers.js";
+import { connection } from "next/server.js";
 
 import type { Session } from "../auth/sessions.ts";
 import type { Cms } from "../cms.ts";
@@ -18,9 +19,15 @@ export function createReadOnlyCookieStore(store: {
 	return { get: (name) => store.get(name)?.value, set: ignore, delete: ignore };
 }
 
-/** The signed-in user, e.g. for pages of the app itself below `/admin`. */
+/** The signed-in user, e.g. for pages of the app itself below `/admin`. Call it before loading any data. */
 export async function getSession(cms: Pick<Cms, "getAuth">): Promise<Session | undefined> {
-	/** First, since this is where prerendering stops: secrets for auth are not needed at build time. */
+	/**
+	 * First, since this is where prerendering stops: secrets for auth are not needed at build time. Next.js also prerenders
+	 * pages for links, where cookies are available, but requests never complete. Others could then wait for these, since the
+	 * storage shares requests.
+	 */
+	await connection();
+
 	const store = await cookies();
 
 	return cms.getAuth().getSession(createReadOnlyCookieStore(store));

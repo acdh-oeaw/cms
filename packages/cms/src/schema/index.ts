@@ -34,7 +34,14 @@ export {
 	type SingletonName,
 } from "./config.ts";
 export { forEachField } from "./field-tree.ts";
-export { block, EntryIdSchema, isReferenceField, optional, readOnly } from "./fields.ts";
+export {
+	block,
+	type BlocksValue,
+	EntryIdSchema,
+	isReferenceField,
+	optional,
+	readOnly,
+} from "./fields.ts";
 export type { RichTextDocument, RichTextElementNode, RichTextNode } from "./rich-text.ts";
 
 export const fields = {

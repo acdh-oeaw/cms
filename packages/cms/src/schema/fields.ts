@@ -664,8 +664,25 @@ export interface BlocksField<TBlocks extends Blocks = Blocks> extends Field<
 	readonly blocks: TBlocks;
 }
 
+/** Sections of any blocks, whose data cannot be read without checking it. */
+type UnknownBlocksValue = Array<{ id: string; type: string; data: unknown }>;
+
+/**
+ * While typescript infers the type of e.g. `v.minLength(1)`, it does not know the blocks yet, and uses `never` for them.
+ * Callbacks which read the data of sections must therefore annotate their parameter, see `BlocksValue`.
+ */
+type BlocksValidation<TBlocks extends Blocks> = [TBlocks] extends [never]
+	? v.GenericPipeItem<UnknownBlocksValue, UnknownBlocksValue>
+	: | v.GenericMetadata<UnknownBlocksValue>
+		| v.GenericPipeItem<BlocksValue<TBlocks>, BlocksValue<TBlocks>>
+		| v.GenericValidation<UnknownBlocksValue, UnknownBlocksValue>;
+
 function createBlocksField<const TBlocks extends Blocks>(
-	params: FieldParams<BlocksValue<TBlocks>> & { blocks: TBlocks },
+	params: Omit<FieldParams<BlocksValue<TBlocks>>, "validation"> & {
+		/** Additional valibot actions, e.g. `v.minLength(1)`, applied after the field's own validation. */
+		validation?: ReadonlyArray<BlocksValidation<TBlocks>>;
+		blocks: TBlocks;
+	},
 ): BlocksField<TBlocks> {
 	const { label, description, validation, blocks } = params;
 
@@ -685,7 +702,8 @@ function createBlocksField<const TBlocks extends Blocks>(
 				unknown,
 				BlocksValue<TBlocks>
 			>,
-			validation,
+			/** Validations of unknown sections do not change them. */
+			validation as FieldParams<BlocksValue<TBlocks>>["validation"],
 		),
 		defaultValue: () => [],
 		withLocales: Object.values(blocks).some(

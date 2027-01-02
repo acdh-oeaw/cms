@@ -203,6 +203,27 @@ import type { InferEntry } from "@acdh-oeaw/cms/schema";
 type News = InferEntry<(typeof config)["collections"]["news"]>;
 ```
 
+### Validating sections
+
+`v.minLength(1)` in the `validation` of `fields.blocks()` requires at least one section. To check the data of sections,
+annotate the parameter, because TypeScript cannot infer which blocks there are:
+
+```ts
+const hero = block({ label: "Hero", fields: { title: fields.text({ label: "Title" }) } });
+const blocks = { hero };
+
+const sections = fields.blocks({
+	label: "Sections",
+	blocks,
+	validation: [
+		v.minLength(1),
+		v.check((sections: BlocksValue<typeof blocks>) => {
+			return sections.every((section) => section.data.title !== "");
+		}, "Sections must have a title."),
+	],
+});
+```
+
 ## Reading content
 
 In Astro, `content` is `Astro.locals.content`. In Next.js, it is `await getContent()`.
