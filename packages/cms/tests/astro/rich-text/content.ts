@@ -27,3 +27,20 @@ export const content: Array<RichTextNode> = [
 		],
 	},
 ];
+
+export const contentWithComponents: Array<RichTextNode> = [
+	{
+		type: "heading",
+		attrs: { level: 2, id: "d" },
+		content: [{ type: "text", text: "D" }],
+	},
+	{
+		type: "codeBlock",
+		attrs: { language: "js" },
+		content: [{ type: "text", text: "e(\n\t1,\n)" }],
+	},
+	{
+		type: "blockquote",
+		content: [{ type: "paragraph", content: [{ type: "text", text: "F", marks: [bold, link] }] }],
+	},
+];

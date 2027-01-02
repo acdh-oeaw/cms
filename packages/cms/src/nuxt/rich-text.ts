@@ -4,6 +4,7 @@ import {
 	type RichTextNode,
 	type RichTextTableCell,
 	type RichTextTextNode,
+	getCodeBlock,
 	getLinkHref,
 	getListItemContent,
 	getTableRows,
@@ -12,13 +13,26 @@ import {
 } from "../schema/public.ts";
 import { type Component, type FunctionalComponent, type VNodeChild, h } from "vue";
 
+/** Rendered instead of the html elements of a node, or mark. The content is passed as the default slot. */
+export interface RichTextComponents {
+	/** Receives `level`, and `id`, which is added with `addHeadingIds()`. */
+	heading?: Component;
+	/** Receives `code`, and `language`, which can be undefined. E.g. for syntax highlighting. */
+	codeBlock?: Component;
+	/** Receives `href`, e.g. `NuxtLink`. */
+	link?: Component;
+}
+
 interface RichTextProps {
 	value: RichTextDocument | ReadonlyArray<RichTextNode>;
 	/** Components for the custom blocks, and inline blocks, of the field, which receive the block's field values as props. */
 	blocks?: Readonly<Record<string, Component>>;
+	/** Components for headings, code blocks, and links. */
+	components?: RichTextComponents;
 }
 
-type Blocks = NonNullable<RichTextProps["blocks"]>;
+/** The same for all nested nodes. */
+type Options = Required<Pick<RichTextProps, "blocks" | "components">>;
 
 const elements: Readonly<Record<string, string>> = {
 	bold: "strong",
@@ -31,26 +45,37 @@ const elements: Readonly<Record<string, string>> = {
 	underline: "u",
 };
 
-function renderText(node: RichTextMarkGroup | RichTextTextNode): VNodeChild {
+function renderText(
+	node: RichTextMarkGroup | RichTextTextNode,
+	components: RichTextComponents,
+): VNodeChild {
 	if (!("mark" in node)) {
 		return node.text;
 	}
 
 	const { mark, content } = node;
 	const element = elements[mark.type];
-	const children = content.map((child) => renderText(child));
+	const children = content.map((child) => renderText(child, components));
 
 	if (element == null) {
 		return children;
 	}
 
-	return h(element, element === "a" ? { href: getLinkHref(mark) } : {}, children);
+	if (element === "a") {
+		const href = getLinkHref(mark);
+
+		return components.link != null
+			? h(components.link, { href }, () => children)
+			: h("a", { href }, children);
+	}
+
+	return h(element, children);
 }
 
 function renderRow(
 	cells: ReadonlyArray<RichTextTableCell>,
 	scope: "col" | "row",
-	blocks: Blocks,
+	options: Options,
 ): VNodeChild {
 	return h(
 		"tr",
@@ -58,19 +83,21 @@ function renderRow(
 			h(
 				cell.isHeader ? "th" : "td",
 				cell.isHeader ? { scope } : {},
-				renderNodes(cell.content, blocks),
+				renderNodes(cell.content, options),
 			),
 		),
 	);
 }
 
-function renderNode(node: RichTextMarkGroup | RichTextNode, blocks: Blocks): VNodeChild {
+function renderNode(node: RichTextMarkGroup | RichTextNode, options: Options): VNodeChild {
+	const { blocks, components } = options;
+
 	if ("mark" in node || isTextNode(node)) {
-		return renderText(node);
+		return renderText(node, components);
 	}
 
 	const content = node.content ?? [];
-	const children = renderNodes(content, blocks);
+	const children = renderNodes(content, options);
 
 	switch (node.type) {
 		case "paragraph": {
@@ -79,7 +106,11 @@ function renderNode(node: RichTextMarkGroup | RichTextNode, blocks: Blocks): VNo
 		}
 
 		case "heading": {
-			return h(`h${String(node.attrs?.level ?? 2)}`, children);
+			const { level = 2, id } = node.attrs ?? {};
+
+			return components.heading != null
+				? h(components.heading, { level, id }, () => children)
+				: h(`h${String(level)}`, { id }, children);
 		}
 
 		case "bulletList": {
@@ -91,7 +122,7 @@ function renderNode(node: RichTextMarkGroup | RichTextNode, blocks: Blocks): VNo
 		}
 
 		case "listItem": {
-			return h("li", renderNodes(getListItemContent(node), blocks));
+			return h("li", renderNodes(getListItemContent(node), options));
 		}
 
 		case "blockquote": {
@@ -99,7 +130,11 @@ function renderNode(node: RichTextMarkGroup | RichTextNode, blocks: Blocks): VNo
 		}
 
 		case "codeBlock": {
-			return h("pre", [h("code", children)]);
+			const { code, language } = getCodeBlock(node);
+
+			return components.codeBlock != null
+				? h(components.codeBlock, { code, language })
+				: h("pre", [h("code", language != null ? { class: `language-${language}` } : {}, code)]);
 		}
 
 		case "horizontalRule": {
@@ -117,13 +152,13 @@ function renderNode(node: RichTextMarkGroup | RichTextNode, blocks: Blocks): VNo
 				head.length > 0
 					? h(
 							"thead",
-							head.map((cells) => renderRow(cells, "col", blocks)),
+							head.map((cells) => renderRow(cells, "col", options)),
 						)
 					: null,
 				body.length > 0
 					? h(
 							"tbody",
-							body.map((cells) => renderRow(cells, "row", blocks)),
+							body.map((cells) => renderRow(cells, "row", options)),
 						)
 					: null,
 			]);
@@ -142,17 +177,17 @@ function renderNode(node: RichTextMarkGroup | RichTextNode, blocks: Blocks): VNo
 	}
 }
 
-function renderNodes(nodes: ReadonlyArray<RichTextNode>, blocks: Blocks): Array<VNodeChild> {
-	return groupMarks(nodes).map((node) => renderNode(node, blocks));
+function renderNodes(nodes: ReadonlyArray<RichTextNode>, options: Options): Array<VNodeChild> {
+	return groupMarks(nodes).map((node) => renderNode(node, options));
 }
 
 /** Renders rich text without any custom blocks. For content which can have these, use `ContentText`. */
 const RichText: FunctionalComponent<RichTextProps> = (props) => {
-	const { value, blocks = {} } = props;
+	const { value, blocks = {}, components = {} } = props;
 
-	return renderNodes("type" in value ? value.content : value, blocks);
+	return renderNodes("type" in value ? value.content : value, { blocks, components });
 };
 
-RichText.props = ["value", "blocks"];
+RichText.props = ["value", "blocks", "components"];
 
 export default RichText;

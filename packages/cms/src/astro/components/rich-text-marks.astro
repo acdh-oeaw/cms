@@ -1,4 +1,6 @@
 ---
+import type { AstroComponentFactory } from "astro/runtime/server/index.js";
+
 import {
 	type RichTextMarkGroup,
 	type RichTextTextNode,
@@ -7,9 +9,11 @@ import {
 
 export interface Props {
 	node: RichTextMarkGroup | RichTextTextNode;
+	/** Rendered instead of `a`. */
+	link?: AstroComponentFactory;
 }
 
-const { node } = Astro.props;
+const { node, link } = Astro.props;
 
 const elements: Record<string, string> = {
 	bold: "strong",
@@ -23,17 +27,17 @@ const elements: Record<string, string> = {
 };
 
 const mark = "mark" in node ? node.mark : undefined;
-const Element = mark != null ? elements[mark.type] : undefined;
+const Element = mark?.type === "link" ? (link ?? "a") : elements[mark?.type ?? ""];
 const attributes = mark?.type === "link" ? { href: getLinkHref(mark) } : {};
 ---
 
 {"mark" in node ? (
 	Element == null ? (
-		node.content.map((child) => <Astro.self node={child} />)
+		node.content.map((child) => <Astro.self node={child} link={link} />)
 	) : (
 		<Element {...attributes}>
 			{node.content.map((child) => (
-				<Astro.self node={child} />
+				<Astro.self node={child} link={link} />
 			))}
 		</Element>
 	)

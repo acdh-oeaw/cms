@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { h } from "vue";
+import { defineComponent, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 
 import { RichText } from "../src/components/rich-text.tsx";
@@ -175,4 +175,70 @@ test("does not change the content when grouping marks", () => {
 	groupMarks(nodes);
 
 	expect(nodes).toEqual([text("a", "bold", "/a")]);
+});
+
+const withComponents: Array<RichTextNode> = [
+	{ type: "heading", attrs: { level: 3, id: "a" }, content: [text("A")] },
+	{ type: "codeBlock", attrs: { language: "js" }, content: [text("b()")] },
+	{ type: "codeBlock", attrs: { language: null }, content: [text("c")] },
+	{
+		type: "bulletList",
+		content: [{ type: "listItem", content: [paragraph(text("d", "/d", "bold"))] }],
+	},
+];
+
+test("renders ids of headings, and the language of code blocks", async () => {
+	const html =
+		'<h3 id="a">A</h3><pre><code class="language-js">b()</code></pre><pre><code>c</code></pre><ul><li><a href="/d"><strong>d</strong></a></li></ul>';
+
+	expect(render(withComponents)).toBe(html);
+	expect(await renderVue(withComponents)).toBe(html);
+});
+
+test("renders headings, code blocks, and links with components", async () => {
+	const html =
+		'<h4 id="a">A</h4><code>js: b()</code><code>none: c</code><ul><li><a href="/d" class="link"><strong>d</strong></a></li></ul>';
+
+	expect(
+		renderToStaticMarkup(
+			<RichText
+				value={withComponents}
+				components={{
+					heading: ({ level, id, children }) => {
+						const Heading = `h${String(level + 1)}` as "h2";
+
+						return <Heading id={id}>{children}</Heading>;
+					},
+					codeBlock: ({ code, language = "none" }) => <code>{`${language}: ${code}`}</code>,
+					link: ({ href, children }) => (
+						<a href={href} className="link">
+							{children}
+						</a>
+					),
+				}}
+			/>,
+		),
+	).toBe(html);
+
+	const components = {
+		heading: defineComponent({
+			props: { level: { type: Number, required: true }, id: String },
+			setup: (props, { slots }) => {
+				return () => h(`h${String(props.level + 1)}`, { id: props.id }, slots.default?.());
+			},
+		}),
+		codeBlock: defineComponent({
+			props: { code: String, language: { type: String, default: "none" } },
+			setup: (props) => () => h("code", `${props.language}: ${String(props.code)}`),
+		}),
+		link: defineComponent({
+			props: { href: String },
+			setup: (props, { slots }) => {
+				return () => h("a", { href: props.href, class: "link" }, slots.default?.());
+			},
+		}),
+	};
+	const vue = await renderToString(h(VueRichText, { value: withComponents, components }));
+
+	expect(vue.replaceAll(/<!--.*?-->/g, "")).toBe(html);
 });

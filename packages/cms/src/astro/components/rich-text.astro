@@ -5,6 +5,7 @@ import RichTextMarks from "./rich-text-marks.astro";
 import {
 	type RichTextDocument,
 	type RichTextNode,
+	getCodeBlock,
 	getListItemContent,
 	getTableRows,
 	groupMarks,
@@ -15,16 +16,25 @@ export interface Props {
 	value: ReadonlyArray<RichTextNode> | RichTextDocument;
 	/** Components for the custom blocks, and inline blocks, of the field, which receive the block's field values as props. */
 	blocks?: Readonly<Record<string, AstroComponentFactory>>;
+	/** Rendered instead of the html elements of a node, or mark. The content is passed as the default slot. */
+	components?: {
+		/** Receives `level`, and `id`, which is added with `addHeadingIds()`. */
+		heading?: AstroComponentFactory;
+		/** Receives `code`, and `language`, which can be undefined. E.g. for syntax highlighting. */
+		codeBlock?: AstroComponentFactory;
+		/** Receives `href`. */
+		link?: AstroComponentFactory;
+	};
 }
 
-const { value, blocks = {} } = Astro.props;
+const { value, blocks = {}, components = {} } = Astro.props;
 
 const nodes = "type" in value ? value.content : value;
 ---
 
 {groupMarks(nodes).map((node) => {
 	if ("mark" in node || isTextNode(node)) {
-		return <RichTextMarks node={node} />;
+		return <RichTextMarks node={node} link={components.link} />;
 	}
 
 	const content = node.content ?? [];
@@ -38,16 +48,19 @@ const nodes = "type" in value ? value.content : value;
 
 			return (
 				<p>
-					<Astro.self value={content} blocks={blocks} />
+					<Astro.self value={content} blocks={blocks} components={components} />
 				</p>
 			);
 		}
 
 		case "heading": {
-			const Heading = `h${String(node.attrs?.level ?? 2)}`;
+			const { level = 2, id } = node.attrs ?? {};
+			const Heading = components.heading ?? `h${String(level)}`;
+			const attributes = components.heading != null ? { level, id } : { id };
+
 			return (
-				<Heading>
-					<Astro.self value={content} blocks={blocks} />
+				<Heading {...attributes}>
+					<Astro.self value={content} blocks={blocks} components={components} />
 				</Heading>
 			);
 		}
@@ -55,7 +68,7 @@ const nodes = "type" in value ? value.content : value;
 		case "bulletList": {
 			return (
 				<ul>
-					<Astro.self value={content} blocks={blocks} />
+					<Astro.self value={content} blocks={blocks} components={components} />
 				</ul>
 			);
 		}
@@ -63,7 +76,7 @@ const nodes = "type" in value ? value.content : value;
 		case "orderedList": {
 			return (
 				<ol start={node.attrs?.start as number | undefined}>
-					<Astro.self value={content} blocks={blocks} />
+					<Astro.self value={content} blocks={blocks} components={components} />
 				</ol>
 			);
 		}
@@ -71,7 +84,7 @@ const nodes = "type" in value ? value.content : value;
 		case "listItem": {
 			return (
 				<li>
-					<Astro.self value={getListItemContent(node)} blocks={blocks} />
+					<Astro.self value={getListItemContent(node)} blocks={blocks} components={components} />
 				</li>
 			);
 		}
@@ -79,13 +92,20 @@ const nodes = "type" in value ? value.content : value;
 		case "blockquote": {
 			return (
 				<blockquote>
-					<Astro.self value={content} blocks={blocks} />
+					<Astro.self value={content} blocks={blocks} components={components} />
 				</blockquote>
 			);
 		}
 
 		case "codeBlock": {
-			return <pre><code>{content.map((child) => (isTextNode(child) ? child.text : "")).join("")}</code></pre>;
+			const { code, language } = getCodeBlock(node);
+			const CodeBlock = components.codeBlock;
+
+			if (CodeBlock != null) {
+				return <CodeBlock code={code} language={language} />;
+			}
+
+			return <pre><code class={language != null ? `language-${language}` : undefined}>{code}</code></pre>;
 		}
 
 		case "horizontalRule": {
@@ -104,11 +124,11 @@ const nodes = "type" in value ? value.content : value;
 								{cells.map((cell) =>
 									cell.isHeader ? (
 										<th scope="col">
-											<Astro.self value={cell.content} blocks={blocks} />
+											<Astro.self value={cell.content} blocks={blocks} components={components} />
 										</th>
 									) : (
 										<td>
-											<Astro.self value={cell.content} blocks={blocks} />
+											<Astro.self value={cell.content} blocks={blocks} components={components} />
 										</td>
 									),
 								)}
@@ -123,11 +143,11 @@ const nodes = "type" in value ? value.content : value;
 								{cells.map((cell) =>
 									cell.isHeader ? (
 										<th scope="row">
-											<Astro.self value={cell.content} blocks={blocks} />
+											<Astro.self value={cell.content} blocks={blocks} components={components} />
 										</th>
 									) : (
 										<td>
-											<Astro.self value={cell.content} blocks={blocks} />
+											<Astro.self value={cell.content} blocks={blocks} components={components} />
 										</td>
 									),
 								)}

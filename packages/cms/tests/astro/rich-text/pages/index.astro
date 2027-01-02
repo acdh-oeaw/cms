@@ -1,6 +1,11 @@
 ---
 import RichText from "../../../../src/astro/components/rich-text.astro";
-import { content } from "../content.ts";
+import CodeBlock from "../components/code-block.astro";
+import Heading from "../components/heading.astro";
+import Link from "../components/link.astro";
+import { content, contentWithComponents } from "../content.ts";
 ---
 
 <main><RichText value={content} /></main>
+<article><RichText value={contentWithComponents} /></article>
+<section><RichText value={contentWithComponents} components={{ codeBlock: CodeBlock, heading: Heading, link: Link }} /></section>

@@ -1,0 +1,9 @@
+---
+import type { RichTextHeading } from "../../../../src/schema/heading-ids.ts";
+
+type Props = Pick<RichTextHeading, "id" | "level">;
+
+const { id, level } = Astro.props;
+---
+
+<div id={id} data-level={level}><slot /></div>
