@@ -4,7 +4,11 @@ import { getSafeReturnTo } from "../auth/return-to.ts";
 import type { Session } from "../auth/sessions.ts";
 import { canPublish } from "../auth/types.ts";
 import type { Cms } from "../cms.ts";
-import { type MediaEntryData, mediaCollectionName } from "../shared/media-collection.ts";
+import {
+	type MediaEntryData,
+	getMediaLabel,
+	mediaCollectionName,
+} from "../shared/media-collection.ts";
 import { EntryIdSchema } from "../schema/index.ts";
 import { getPreviewUrl } from "../schema/preview.ts";
 import { isTranslatable } from "../schema/translations.ts";
@@ -109,18 +113,17 @@ export async function loadDashboard(
 		return redirectToLogin("/admin");
 	}
 
-	const revision = await getLatestRevision(cms);
-	const allDrafts = await cms.drafts.list();
+	const [revision, allDrafts] = await Promise.all([getLatestRevision(cms), cms.drafts.list()]);
 
 	const collections = await Promise.all(
 		Object.entries(cms.config.collections).map(async ([name, collection]) => {
-			const entries = await listEntrySummaries(cms, name, collection, revision, []);
+			const ids = await cms.storage.list(revision, collection.path);
 
 			return {
 				name,
 				href: name === mediaCollectionName ? "/admin/media" : `/admin/collections/${name}`,
 				label: collection.label,
-				count: entries.length,
+				count: ids.length,
 			};
 		}),
 	);
@@ -155,7 +158,10 @@ export async function loadDashboard(
 					target: draft.target,
 					revision: draft.revision,
 					href: getEntryUrl(draft.target),
-					label: getEntryLabel(collection, draft.target.id, data),
+					label:
+						draft.target.collection === mediaCollectionName && data != null
+							? getMediaLabel(data as MediaEntryData)
+							: getEntryLabel(collection, draft.target.id, data),
 					section: collection.label,
 					review: getReviewSummary(review),
 				};
@@ -207,14 +213,8 @@ export async function loadCollection(
 			? params.locale
 			: undefined;
 
-	const entries = await listEntrySummaries(
-		cms,
-		name,
-		collection,
-		await getLatestRevision(cms),
-		await cms.drafts.list(),
-		locale,
-	);
+	const [revision, drafts] = await Promise.all([getLatestRevision(cms), cms.drafts.list()]);
+	const entries = await listEntrySummaries(cms, name, collection, revision, drafts, locale);
 
 	return {
 		type: "ok",
@@ -261,10 +261,12 @@ export async function loadNewEntry(
 		props: {
 			target: { kind: "collection", collection: name },
 			revision,
-			initialData: collection.defaultValue(),
+			/** Created in the browser, because defaults can depend on the timezone. */
+			initialData: undefined,
 			hasDraft: false,
 			isPublished: false,
 			publishedData: undefined,
+			hasDeployments: cms.deployments != null,
 			canPublish: canPublish(session),
 			referenceOptions: await loadReferenceOptions(cms, collection.storedFields, revision),
 		},
@@ -310,6 +312,7 @@ export async function loadEntry(
 			isPublished: published.data !== undefined,
 			publishedData: published.data,
 			hasHistory: cms.storage.listVersions != null,
+			hasDeployments: cms.deployments != null,
 			canPublish: canPublish(session),
 			review: getReviewSummary(draft?.review),
 			referenceOptions: await loadReferenceOptions(
@@ -347,11 +350,12 @@ export async function loadSingleton(
 		props: {
 			target,
 			revision: draft?.revision ?? published.revision,
-			initialData: draft?.data ?? published.data ?? singleton.defaultValue(),
+			initialData: draft?.data ?? published.data,
 			hasDraft: draft != null,
 			isPublished: published.data !== undefined,
 			publishedData: published.data,
 			hasHistory: cms.storage.listVersions != null,
+			hasDeployments: cms.deployments != null,
 			canPublish: canPublish(session),
 			review: getReviewSummary(draft?.review),
 			referenceOptions: await loadReferenceOptions(cms, singleton.storedFields, published.revision),
@@ -407,7 +411,7 @@ export async function loadMediaEntry(
 
 	return {
 		type: "ok",
-		title: { page: "content", label: data.filename },
+		title: { page: "content", label: getMediaLabel(data) },
 		props: {
 			details: {
 				contentType: file.contentType,
@@ -427,6 +431,7 @@ export async function loadMediaEntry(
 				isPublished: published.data !== undefined,
 				publishedData: published.data,
 				hasHistory: cms.storage.listVersions != null,
+				hasDeployments: cms.deployments != null,
 				canPublish: canPublish(session),
 				review: getReviewSummary(draft?.review),
 				referenceOptions: {},

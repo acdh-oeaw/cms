@@ -1,6 +1,7 @@
 import { type Auth, type AuthOptions, createAuth } from "./auth/sessions.ts";
 import { cacheTags, getInvalidationTags, invalidateWithRepeat } from "./cache.ts";
 import { type Comments, createComments } from "./comments.ts";
+import type { Deployments } from "./deployments/types.ts";
 import { type Draft, type Drafts, createDrafts } from "./drafts.ts";
 import { type EventHandler, withEvents } from "./events.ts";
 import { type Logger, getLogger } from "./logger.ts";
@@ -53,6 +54,11 @@ export interface CmsOptions<TConfig extends Config> {
 	 * only logged. In next.js, use `after()` in it, so that it is not cut off once the response is sent.
 	 */
 	onEvent?: EventHandler;
+	/**
+	 * Lets editors see when published changes are on the site, e.g. `createGitHubStatusDeployments()`. Only for sites which
+	 * have to be deployed for this.
+	 */
+	deployments?: Deployments;
 	/** By name, served at `/api/webhooks/<name>`. */
 	webhooks?: Readonly<Record<string, ContentWebhook>>;
 	/** In bytes, 20mb by default. The server's limit for request bodies must not be lower. */
@@ -74,6 +80,7 @@ export interface Cms<TConfig extends Config = Config> {
 	readonly assets: Readonly<Record<string, AssetStorage>>;
 	readonly images: ImageService;
 	readonly webhooks: Readonly<Record<string, ContentWebhook>>;
+	readonly deployments?: Deployments;
 	readonly maxUploadSize: number;
 	/** Only if one was passed, see `getLogger()`. */
 	readonly logger?: Logger;
@@ -84,7 +91,7 @@ export interface Cms<TConfig extends Config = Config> {
 	 * `onRead`, which are invalidated when the content changes.
 	 */
 	createReader: (options?: { onRead?: (tags: Array<string>) => void }) => Reader<TConfig>;
-	/** Reads drafts instead of the published versions of their entries. Must never be cached. */
+	/** Reads drafts instead of the published versions of their entries. Must never be cached. Does not check the session. */
 	createPreviewReader: (drafts: ReadonlyArray<Draft>) => Reader<TConfig>;
 	/** The url of the file as uploaded, served by `/media/[id]/[file]`. */
 	getMediaUrl: (id: string, data: Pick<MediaEntryData, "key">) => string;
@@ -122,6 +129,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		storage,
 		images = createSharpImageService(),
 		webhooks = {},
+		deployments,
 		maxUploadSize = 20 * 1024 * 1024,
 		logger,
 	} = options;
@@ -275,6 +283,7 @@ export function createCms<TConfig extends Config>(options: CmsOptions<TConfig>):
 		assets,
 		images,
 		webhooks,
+		deployments,
 		maxUploadSize,
 		logger,
 		getAuth,

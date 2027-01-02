@@ -2,6 +2,7 @@
 import { computed, onMounted, onScopeDispose, provide, shallowRef, useTemplateRef } from "vue";
 import {
 	type EntryConfirmation,
+	deploymentMessages,
 	entryActionLabels,
 	getConfirmationMessage,
 	getEntryStateLabel,
@@ -61,6 +62,7 @@ const { state, actions } = provideEntryEditor({ ...props.editor, config });
 provide(editorBlocksKey, blocks);
 
 const { locales } = config;
+const deploymentIntents = { failed: "danger", pending: "info", ready: "success" } as const;
 /** Neither changes. */
 const { descriptor } = state.value;
 const { translatedFields } = descriptor;
@@ -292,6 +294,14 @@ const canDiscard = computed(() => state.value.hasDraft && state.value.isPublishe
 		<div v-if="state.status.type === 'error'" class="note" data-intent="danger">
 			<p role="alert">{{ getErrorMessage(state.status.error, locales) }}</p>
 			<IssueFields v-if="isInvalid && state.issueFields.length > 0" :form="form" />
+		</div>
+
+		<div
+			v-if="state.deployment != null"
+			class="note"
+			:data-intent="deploymentIntents[state.deployment]"
+		>
+			<p role="status">{{ deploymentMessages[state.deployment] }}</p>
 		</div>
 
 		<!-- A hint, since saving an incomplete draft is fine. -->

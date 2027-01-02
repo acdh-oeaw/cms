@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 
 import { createSealedCodec } from "../../src/auth/sealed.ts";
 import { createDrafts } from "../../src/drafts.ts";
+import type { AssetStorage } from "../../src/media/assets.ts";
+import { createS3AssetStorage } from "../../src/media/s3.ts";
 import { createRepositoryAssetStorage } from "../../src/media/repository.ts";
 import { getUploadContentType } from "../../src/shared/content-types.ts";
 import { createMediaCollection } from "../../src/shared/media-collection.ts";
@@ -41,7 +44,7 @@ const author = { name: "Jane Doe", email: "jane@example.org" };
 const actor = { role: "editor", identity: author } as const;
 const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 
-function setup() {
+function setup(direct?: AssetStorage) {
 	const github = createFakeGitHub({ files: {} });
 	const client = createGitHubClient({
 		repository: "owner/repo",
@@ -61,8 +64,9 @@ function setup() {
 				path: "content/media",
 				commitMessage: config.commitMessage,
 			}),
+			...(direct != null ? { [direct.name]: direct } : {}),
 		},
-		uploadTo: "repo",
+		uploadTo: direct?.name ?? "repo",
 		uploadTokens: createSealedCodec({
 			secret: "s".repeat(32),
 			purpose: "upload",
@@ -117,6 +121,98 @@ describe("media", () => {
 			height: 600,
 			storage: "repo",
 			key: `content/media/${created.id}/team-photo-2026.png`,
+		});
+	});
+
+	describe("files which are uploaded again", () => {
+		const hash = createHash("sha256").update(png).digest("hex");
+		const file = { filename: "b.png", contentType: "image/png", size: png.byteLength, actor };
+
+		async function uploadWithHash(media: ReturnType<typeof setup>["media"]) {
+			const { token } = (await media.createUpload({ ...file, hash })).unwrap();
+			(await media.receiveUpload({ token, content: png, actor })).unwrap();
+
+			return (await media.complete({ token, actor })).unwrap();
+		}
+
+		test("are refused, unless allowed", async () => {
+			const { github, media } = setup();
+			const { id } = await uploadWithHash(media);
+
+			expect(JSON.parse(github.file("main", `content/media/${id}/index.json`)!)).toMatchObject({
+				hash,
+			});
+
+			const again = await media.createUpload({ ...file, hash });
+			expect(again.isErr() && again.error).toMatchObject({ _tag: "MediaFileExistsError", id });
+			expect((await media.createUpload({ ...file, hash, allowDuplicate: true })).isOk()).toBe(true);
+		});
+
+		test("are found without a hash in the entry, by reading files of the same size", async () => {
+			const { media } = setup();
+			const { created } = await upload(media);
+
+			const again = await media.createUpload({ ...file, hash });
+			expect(again.isErr() && again.error).toMatchObject({ id: created.id });
+
+			const sameSize = createHash("sha256").update(new Uint8Array(8)).digest("hex");
+			expect((await media.createUpload({ ...file, hash: sameSize })).isOk()).toBe(true);
+		});
+
+		test("are not found once the entry is deleted", async () => {
+			const { storage, media } = setup();
+			const { id } = await uploadWithHash(media);
+
+			(await media.remove({ id, revision: (await storage.resolve("main"))!, actor })).unwrap();
+
+			expect((await media.createUpload({ ...file, hash })).isOk()).toBe(true);
+		});
+
+		test("have to be the announced ones, also when uploaded to the storage directly", async () => {
+			const bucket = new Map<string, Uint8Array<ArrayBuffer>>();
+			const { github, media } = setup(
+				createS3AssetStorage({
+					bucket: "bucket",
+					client: {
+						presign: (key) => `https://s3.example.org/${key}`,
+						write: () => Promise.reject(new Error("Not uploaded through the server.")),
+						exists: (key) => Promise.resolve(bucket.has(key)),
+						stat: (key) => Promise.resolve({ size: bucket.get(key)!.byteLength }),
+						file: (key) =>
+							Object.assign(new Blob([bucket.get(key)!]), {
+								exists: () => Promise.resolve(bucket.has(key)),
+							}),
+						delete(key) {
+							bucket.delete(key);
+
+							return Promise.resolve();
+						},
+					},
+				}),
+			);
+
+			const wrong = (await media.createUpload({ ...file, hash })).unwrap();
+			const wrongKey = new URL(wrong.url).pathname.slice(1);
+			bucket.set(wrongKey, new Uint8Array(png.byteLength));
+			const refused = await media.complete({ token: wrong.token, actor });
+			expect(refused.isErr() && refused.error).toMatchObject({ code: "upload-failed" });
+			expect(bucket.size).toBe(0);
+			expect(github.file("main", `content/media/${wrong.id}/index.json`)).toBeUndefined();
+
+			const { id, token, url } = (await media.createUpload({ ...file, hash })).unwrap();
+			bucket.set(new URL(url).pathname.slice(1), png);
+			(await media.complete({ token, actor })).unwrap();
+			expect(JSON.parse(github.file("main", `content/media/${id}/index.json`)!)).toMatchObject({
+				hash,
+			});
+		});
+
+		test("have to be the announced ones", async () => {
+			const { media } = setup();
+			const { token } = (await media.createUpload({ ...file, hash })).unwrap();
+			const result = await media.receiveUpload({ token, content: new Uint8Array(8), actor });
+
+			expect(result.isErr()).toBe(true);
 		});
 	});
 
@@ -223,6 +319,37 @@ describe("media", () => {
 		]);
 
 		const removed = await media.remove({ id, revision: (await storage.resolve("main"))!, actor });
+		expect(removed.isErr() && MediaInUseError.is(removed.error)).toBe(true);
+	});
+
+	test("does not delete media which was just used in a draft by another process", async () => {
+		const { github, storage, drafts, media } = setup();
+		const { created } = await upload(media);
+		const target = { kind: "collection", collection: "news", id: "a" } as const;
+		const data = { title: "A", content: { type: "doc", content: [] } };
+		const revision = (await storage.resolve("main"))!;
+		const saved = (await drafts.save({ target, data, revision, actor })).unwrap();
+
+		const other = createDrafts({
+			config,
+			storage: createGitHubStorage({
+				client: createGitHubClient({
+					repository: "owner/repo",
+					auth: createStaticTokenProvider("t"),
+					fetch: github.fetch,
+				}),
+			}),
+		});
+		(
+			await other.save({
+				target,
+				data: { ...data, image: created.id },
+				revision: saved.revision,
+				actor,
+			})
+		).unwrap();
+
+		const removed = await media.remove({ id: created.id, revision, actor });
 		expect(removed.isErr() && MediaInUseError.is(removed.error)).toBe(true);
 	});
 

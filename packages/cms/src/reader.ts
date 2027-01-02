@@ -259,7 +259,7 @@ export function createReader<TConfig extends Config>(params: {
 		return { collection: name, id, data: data as InferStoredEntry<TConfig["collections"][TName]> };
 	}
 
-	const reader: Reader<TConfig> = {
+	const source: ContentSource<TConfig> = {
 		async entry<TName extends CollectionName<TConfig>>(
 			name: TName,
 			id: string,
@@ -312,6 +312,27 @@ export function createReader<TConfig extends Config>(params: {
 			return (await readAndParse(singleton, singleton.path)) as
 				SingletonData<TConfig, TName> | undefined;
 		},
+	};
+
+	return createReaderFromSource({ config, source, getMediaUrl });
+}
+
+/** What the rest of a reader is based on. */
+export type ContentSource<TConfig extends Config> = Pick<
+	Reader<TConfig>,
+	"entries" | "entry" | "list" | "singleton"
+>;
+
+/** Adds what only depends on content which was read already, e.g. for a source which caches. */
+export function createReaderFromSource<TConfig extends Config>(params: {
+	config: TConfig;
+	source: ContentSource<TConfig>;
+	getMediaUrl: GetMediaUrl;
+}): Reader<TConfig> {
+	const { config, source, getMediaUrl } = params;
+
+	const reader: Reader<TConfig> = {
+		...source,
 
 		resolveLinks(value) {
 			/** Paths differ by locale. */

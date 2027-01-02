@@ -45,16 +45,14 @@ test("prerendered pages have previews, and are built again after publishing", as
 
 	await publish(editor);
 
-	await expect
-		.poll(
-			async () => {
-				const response = await request.get(url).catch(() => undefined);
-
-				return response?.text();
-			},
-			{ timeout: 60_000 },
-		)
-		.toContain(title);
+	/** The editor says when the site shows it. */
+	await expect(editor.getByText("The site is being updated")).toBeVisible();
+	await editor.reload();
+	await expect(editor.getByText("The site is being updated")).toBeVisible();
+	await expect(editor.getByText("The published changes are on the site.")).toBeVisible({
+		timeout: 60_000,
+	});
+	expect(await (await request.get(url)).text()).toContain(title);
 
 	await expect.poll(async () => (await request.get(prerenderedDeployUrl)).status()).toBe(200);
 	await preview.goto(url);

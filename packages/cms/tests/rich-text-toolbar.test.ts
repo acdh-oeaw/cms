@@ -178,3 +178,19 @@ test("an optional field without content has no value", () => {
 	expect(getRichTextValue(createEditor(" ", empty), empty)).toBeUndefined();
 	expect(getRichTextValue(createEditor("a", empty), empty)).toMatchObject(createDocument("a"));
 });
+
+test("cleared optional fields of a block do not get their default value again", () => {
+	const callout = block({
+		label: "Callout",
+		fields: {
+			text: fields.text({ label: "Text" }),
+			note: optional(fields.text({ label: "Note", defaultValue: "Default" })),
+		},
+	});
+	const richText = fields.richText({ label: "Content", blocks: { callout } });
+	const { schema } = createEditor("", richText as unknown as RichTextField);
+	const node = schema.nodeFromJSON({ type: "callout", attrs: { text: "A" } });
+
+	expect(node.attrs.note).toBeUndefined();
+	expect(callout.defaultValue()).toEqual({ text: "", note: "Default" });
+});
