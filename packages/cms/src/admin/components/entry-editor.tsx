@@ -90,6 +90,8 @@ import { isTranslatable } from "../../schema/translations.ts";
 export interface EntryEditorProps extends EntryEditorOptions {
 	/** Components for custom blocks, and sections, by name, see `BlockComponents`. */
 	blocks?: EditorBlocks;
+	/** Called with whether there is something to lose if the editor is unmounted, i.e. changes which are not saved yet. */
+	onUnsavedChange?: (hasUnsavedChanges: boolean) => void;
 }
 
 const noBlocks: EditorBlocks = {};
@@ -100,7 +102,7 @@ const deploymentIntents = { failed: "danger", pending: "info", ready: "success" 
 const formProps: FormProps = { validationBehavior: "aria" };
 
 export function EntryEditor(props: EntryEditorProps): ReactNode {
-	const { blocks = noBlocks, ...options } = props;
+	const { blocks = noBlocks, onUnsavedChange, ...options } = props;
 	const { config, target } = options;
 	const editor = useEntryEditor(options);
 	const {
@@ -128,6 +130,11 @@ export function EntryEditor(props: EntryEditorProps): ReactNode {
 		siteUrl,
 		previewUrl,
 	} = editor;
+
+	const hasUnsavedChanges = isDirty || isBusy;
+	useEffect(() => {
+		onUnsavedChange?.(hasUnsavedChanges);
+	}, [onUnsavedChange, hasUnsavedChanges]);
 
 	const title = getEntryTitle(editor);
 

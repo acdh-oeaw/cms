@@ -78,7 +78,24 @@ In production, use a single GitHub App, both to access the repository, and to si
 2. Set its callback URL to `<baseUrl>/api/cms/auth/callback`.
 3. GitHub enables the webhook of a new app by default, and asks for a URL. To announce pushes, set it to
    `<baseUrl>/api/webhooks/github`, with a secret, subscribe to the "Push" event, and pass the same secret to
-   `createGitHubWebhook()`, added as `github` to the `webhooks` of `createCms()`. Otherwise, disable the webhook.
+   `createGitHubWebhook()`, along with the storage. Otherwise, disable the webhook.
+
+   ```ts
+   import { createGitHubStorage } from "@acdh-oeaw/cms/storage/github";
+   import { createGitHubWebhook } from "@acdh-oeaw/cms/webhooks/github";
+
+   /** For the `client`, see below. */
+   const storage = createGitHubStorage({ client });
+
+   export const cms = createCms({
+   	// ...
+   	storage,
+   	webhooks: {
+   		github: createGitHubWebhook({ storage, secret: process.env.GITHUB_WEBHOOK_SECRET! }),
+   	},
+   });
+   ```
+
 4. Install it on the content repository only.
 5. Create a private key in the settings of the app, under "Credentials", "Key pairs". It is downloaded as a `.pem` file, and
    cannot be downloaded again. The app ID is also in these settings, and the installation ID is the number at the end of the
