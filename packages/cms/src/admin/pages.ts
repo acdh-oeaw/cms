@@ -4,7 +4,11 @@ import { getSafeReturnTo } from "../auth/return-to.ts";
 import type { Session } from "../auth/sessions.ts";
 import { canPublish } from "../auth/types.ts";
 import type { Cms } from "../cms.ts";
-import { type MediaEntryData, mediaCollectionName } from "../shared/media-collection.ts";
+import {
+	type MediaEntryData,
+	getMediaLabel,
+	mediaCollectionName,
+} from "../shared/media-collection.ts";
 import { EntryIdSchema } from "../schema/index.ts";
 import { getPreviewUrl } from "../schema/preview.ts";
 import { isTranslatable } from "../schema/translations.ts";
@@ -155,7 +159,10 @@ export async function loadDashboard(
 					target: draft.target,
 					revision: draft.revision,
 					href: getEntryUrl(draft.target),
-					label: getEntryLabel(collection, draft.target.id, data),
+					label:
+						draft.target.collection === mediaCollectionName && data != null
+							? getMediaLabel(data as MediaEntryData)
+							: getEntryLabel(collection, draft.target.id, data),
 					section: collection.label,
 					review: getReviewSummary(review),
 				};
@@ -407,7 +414,7 @@ export async function loadMediaEntry(
 
 	return {
 		type: "ok",
-		title: { page: "content", label: data.filename },
+		title: { page: "content", label: getMediaLabel(data) },
 		props: {
 			details: {
 				contentType: file.contentType,

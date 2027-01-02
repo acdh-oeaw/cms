@@ -61,7 +61,7 @@ export { type DiffPart, type TextDiffPart, diffItems, diffText } from "../schema
 export type { IssueReason } from "../schema/messages.ts";
 export { type EditorLanguages, type LanguageStatus, getEditorLanguages } from "./languages.ts";
 export { type TextLanguage, getTextLanguage } from "./language.ts";
-export { type Option, filterImages } from "./options.ts";
+export { type Option, filterImages, filterMedia } from "./options.ts";
 export { getContentTypeLabel } from "../shared/content-types.ts";
 export { type ReviewActions, getReviewActions } from "./reviews.ts";
 export { maxReviewNoteLength } from "../shared/review-note.ts";

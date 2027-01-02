@@ -23,6 +23,13 @@ const mediaTextFields = {
 
 /** Describe the file. */
 const mediaFileFields = {
+	label: optional(
+		text({
+			label: "Label",
+			description:
+				"A name to find the file by, which is shown in the admin UI instead of the file name. Not shown on the site.",
+		}),
+	),
 	filename: readOnly(text({ label: "File name" })),
 	contentType: readOnly(
 		select({
@@ -41,13 +48,22 @@ const mediaFileFields = {
 	key: readOnly(text({ label: "Storage key" })),
 };
 
-const mediaFields = { ...mediaTextFields, ...mediaFileFields };
+const { label, ...fileFields } = mediaFileFields;
+
+const mediaFields = { label, ...mediaTextFields, ...fileFields };
 
 export type MediaFields = typeof mediaFields;
 
 export type MediaEntryData = InferEntry<Collection<MediaFields>>;
 
 export { mediaCollectionName } from "./media-collection-name.ts";
+
+/** What a file is called in the admin ui. */
+export function getMediaLabel(data: Pick<MediaEntryData, "filename" | "label">): string {
+	const { label = "", filename } = data;
+
+	return label.trim() !== "" ? label : filename;
+}
 
 /** The url of the file as uploaded, served by `/media/[id]/[file]`. */
 export function getMediaUrl(id: string, data: Pick<MediaEntryData, "key">): string {
