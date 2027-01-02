@@ -4,7 +4,11 @@ import type { Actor } from "./auth/types.ts";
 import type { Cms } from "./cms.ts";
 import { type Comment, canRemoveComment } from "./comments.ts";
 import type { Draft, Review } from "./drafts.ts";
-import { type MediaEntryData, mediaCollectionName } from "./shared/media-collection.ts";
+import {
+	type MediaEntryData,
+	getMediaLabel,
+	mediaCollectionName,
+} from "./shared/media-collection.ts";
 import type { AnyCollection, AnySingleton } from "./schema/config.ts";
 import { type Fields, isReferenceField } from "./schema/fields.ts";
 import { forEachField } from "./schema/index.ts";
@@ -119,6 +123,8 @@ export interface ReferenceOption {
 	/** For media: a small preview, for images. */
 	thumbnailUrl?: string;
 	contentType?: string;
+	/** For media: what the search finds it by, besides the label. */
+	keywords?: string;
 	/** For media: the original file, and its size in pixels, for images. */
 	url?: string;
 	width?: number;
@@ -295,10 +301,29 @@ export async function loadReferenceOptions(
 	return Object.fromEntries(entries);
 }
 
+/** In all languages, if the media collection is translated. */
+function getMediaKeywords(data: MediaEntryData): string {
+	const { translations = {} } = data as {
+		translations?: Record<string, Partial<MediaEntryData>>;
+	};
+
+	return [
+		data.filename,
+		...[data, ...Object.values(translations)].flatMap(({ alt, caption, credit }) => [
+			alt,
+			caption,
+			credit,
+		]),
+	]
+		.filter((text) => text != null && text !== "")
+		.join(" ");
+}
+
 function toMediaOption(cms: Cms, id: string, data: MediaEntryData): ReferenceOption {
 	return {
 		id,
-		label: data.filename,
+		label: getMediaLabel(data),
+		keywords: getMediaKeywords(data),
 		contentType: data.contentType,
 		thumbnailUrl: data.contentType.startsWith("image/")
 			? cms.getImageUrl(id, data, { width: 320, height: 320, resize: "fit" })

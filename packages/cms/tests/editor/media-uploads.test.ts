@@ -61,10 +61,19 @@ test("only accepts images if asked to", async () => {
 test("reloads the page once all files are uploaded, but not if one was rejected", async () => {
 	const originalWindow = globalThis.window;
 	let reloads = 0;
+	let url = "http://localhost/admin/media?q=summer&other=1";
 	globalThis.window = {
 		location: {
+			get href() {
+				return url;
+			},
 			reload() {
 				reloads += 1;
+			},
+		},
+		history: {
+			replaceState(_state: unknown, _title: string, next: URL) {
+				url = next.href;
 			},
 		},
 	} as unknown as typeof globalThis.window;
@@ -82,6 +91,8 @@ test("reloads the page once all files are uploaded, but not if one was rejected"
 		}
 
 		expect(reloads).toBe(1);
+		/** The search may not match the new file. */
+		expect(url).toBe("http://localhost/admin/media?other=1");
 	} finally {
 		globalThis.window = originalWindow;
 	}

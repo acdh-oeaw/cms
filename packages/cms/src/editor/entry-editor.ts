@@ -40,7 +40,11 @@ import {
 	toDotPath,
 	validate,
 } from "./form.ts";
-import { mediaCollectionName } from "../shared/media-collection.ts";
+import {
+	type MediaEntryData,
+	getMediaLabel,
+	mediaCollectionName,
+} from "../shared/media-collection.ts";
 import { type IssueField, getIssueFields } from "./issue-fields.ts";
 import type { Option } from "./options.ts";
 import { type Store, createStore, memoizeLast } from "./store.ts";
@@ -389,6 +393,9 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 	const createGetValue = memoizeLast((data: unknown) => (path: Path) => getIn(data, path));
 
+	const isMedia =
+		target.kind === "collection" && target.collection === mediaCollectionName && !isNew;
+
 	const derive = memoizeLast((state: InternalState): EntryEditorState => {
 		const { data, locale, publishedData, hasDraft, isPublished } = state;
 
@@ -401,11 +408,13 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		const title =
 			descriptor.kind === "singleton"
 				? descriptor.label
-				: typeof slugSource === "string" && slugSource.trim() !== ""
-					? slugSource
-					: isNew
-						? undefined
-						: id;
+				: isMedia
+					? getMediaLabel(data as MediaEntryData)
+					: typeof slugSource === "string" && slugSource.trim() !== ""
+						? slugSource
+						: isNew
+							? undefined
+							: id;
 
 		const entryLocales = parseLocales(JSON.stringify(getEntryLocales(config, descriptor, data)));
 		const publishedLocales = getEntryLocales(config, descriptor, publishedData);

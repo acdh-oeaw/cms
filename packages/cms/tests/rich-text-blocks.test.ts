@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import {
 	filterImages,
+	filterMedia,
 	getBlockIssues,
 	getBlockText,
 	hasHeadings,
@@ -46,6 +47,16 @@ test("only images are offered, by title", () => {
 	expect(filterImages([image, document], "")).toEqual([image]);
 	expect(filterImages([image, document], " photo ")).toEqual([image]);
 	expect(filterImages([image, document], "other")).toEqual([]);
+});
+
+test("files are found by label, and keywords, without accents, and in any order", () => {
+	const map = { id: "a", label: "Karte", keywords: "map.svg Ein Plan von Österreich" };
+	const photo = { id: "b", label: "photo.png" };
+
+	expect(filterMedia([map, photo], "")).toEqual([map, photo]);
+	expect(filterMedia([map, photo], "osterreich KARTE")).toEqual([map]);
+	expect(filterMedia([map, photo], "map.svg")).toEqual([map]);
+	expect(filterMedia([map, photo], "karte photo")).toEqual([]);
 });
 
 test("files have no headings to link to", () => {

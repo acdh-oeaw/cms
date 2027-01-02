@@ -51,6 +51,18 @@ export interface MediaUploadsStore extends Store<MediaUploadsState> {
 	uploadAnyway: (index: number) => Promise<void>;
 }
 
+/** Without the search of the media library, which is kept in the url, and may not match the new files. */
+function reloadWithoutSearch(): void {
+	const url = new URL(window.location.href);
+
+	if (url.searchParams.has("q")) {
+		url.searchParams.delete("q");
+		window.history.replaceState(window.history.state, "", url);
+	}
+
+	window.location.reload();
+}
+
 /** Uploads files to the media library, and keeps track of their status. Without any ui, and for any framework. */
 export function createMediaUploadsStore(): MediaUploadsStore {
 	const { getState, subscribe, update } = createStore<MediaUploadsState>({
@@ -97,7 +109,7 @@ export function createMediaUploadsStore(): MediaUploadsStore {
 			uploads.length > 0 &&
 			uploads.every((upload) => upload.status === "done")
 		) {
-			window.location.reload();
+			reloadWithoutSearch();
 		}
 	}
 
