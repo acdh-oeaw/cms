@@ -9,8 +9,8 @@ import { createReadOnlyCookieStore, draftModeCookie } from "./session.ts";
  *
  * - redirects to the sign-in page, for pages of the admin ui. These also check the session themselves.
  * - starts draft mode for urls with `?preview`, as linked in the admin ui.
- * - ends draft mode for anyone who is not signed in anymore, or has lost access. Components cannot check this, since cached
- *   ones cannot read cookies, so **without the proxy, drafts stay visible to them** until they close their browser.
+ * - ends draft mode for anyone who is not signed in anymore, or has lost access. `getContent()` does not return drafts to
+ *   them either way, but pages are not cached in draft mode.
  *
  * It must run for all pages, but not for api routes, for which next.js would limit the size of uploads.
  */

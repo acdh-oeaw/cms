@@ -22,7 +22,7 @@ export interface CmsImageProps {
 	className?: string;
 }
 
-/** Creates the component which renders images of the media library. Use it in a component with `"use cache"`. */
+/** Creates the component which renders images of the media library. */
 export function createCmsImage<TConfig extends Config>(
 	cms: Pick<Cms<TConfig>, "config" | "getImageSrcSet" | "getImageUrl">,
 	getContent: () => Promise<Reader<TConfig>>,

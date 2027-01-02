@@ -1,12 +1,29 @@
-import { type CmsImageProps, createCmsImage, createGetContent } from "@acdh-oeaw/cms/next";
+import {
+	type CmsImageProps,
+	type ContentQuery,
+	createCmsImage,
+	createGetContent,
+	readContent,
+} from "@acdh-oeaw/cms/next";
+import { cacheLife } from "next/cache";
 import { getLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { cms } from "./server.ts";
 
-const getAllContent = createGetContent(cms);
+/** Only published content, which is invalidated when it changes, so it can be cached for long. */
+async function readCached(query: ContentQuery): Promise<unknown> {
+	"use cache";
 
-/** Content in the language of the page, for functions and components with `"use cache"`. */
+	cacheLife("max");
+
+	return readContent(cms, query);
+}
+
+/** In all languages. */
+export const getAllContent = createGetContent(cms, readCached);
+
+/** Content in the language of the page. */
 export async function getContent() {
 	return getAllContent({ locale: await getLocale() });
 }

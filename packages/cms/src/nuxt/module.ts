@@ -175,7 +175,11 @@ async function addAdminPages(options: CmsAdminOptions, nuxt: Nuxt): Promise<void
 
 /** Adds the api at `/api/cms`, and uploaded files at `/media`, and guards `/admin`, and previews. */
 const cmsModule: NuxtModule<CmsModuleOptions> = defineNuxtModule<CmsModuleOptions>({
-	meta: { name: packageName, configKey: "cms", compatibility: { nuxt: "^4.7.0" } },
+	meta: {
+		name: packageName,
+		configKey: "cms",
+		compatibility: { nuxt: "^4.7.0 || ^5.0.0-alpha.1" },
+	},
 	async setup(options, nuxt) {
 		/** Not typed as optional, but nothing checks the types of the config before it runs. */
 		if ((options.server as string | undefined) == null) {

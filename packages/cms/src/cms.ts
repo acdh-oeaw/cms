@@ -84,7 +84,7 @@ export interface Cms<TConfig extends Config = Config> {
 	 * `onRead`, which are invalidated when the content changes.
 	 */
 	createReader: (options?: { onRead?: (tags: Array<string>) => void }) => Reader<TConfig>;
-	/** Reads drafts instead of the published versions of their entries. Must never be cached. */
+	/** Reads drafts instead of the published versions of their entries. Must never be cached. Does not check the session. */
 	createPreviewReader: (drafts: ReadonlyArray<Draft>) => Reader<TConfig>;
 	/** The url of the file as uploaded, served by `/media/[id]/[file]`. */
 	getMediaUrl: (id: string, data: Pick<MediaEntryData, "key">) => string;

@@ -216,7 +216,8 @@ const home = await content.singleton("home"); // the data itself, or `undefined`
 Entries are `{ collection, id, data }`. There are no filters or pagination: `list()` returns all entries, so use
 `.filter()` and `.slice()`.
 
-All reads of a reader are from the same revision, so create one per request, or per cached function, and never keep it.
+All reads of a reader are from the same revision, so create one per request, or per cached function, and never keep it. The
+exception is `getContent()` in Next.js, see [there](next.md#reading-content).
 
 To check in a test that all references resolve, `collectReferences(fields, data)`, from `@acdh-oeaw/cms/schema`, finds
 them in the data of an entry, including those in nested fields, and rich text. It returns the `collection` and `id` of
