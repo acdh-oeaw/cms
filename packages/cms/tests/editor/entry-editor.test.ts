@@ -665,3 +665,15 @@ test("tells what is left to do in an incomplete draft, and why there is no previ
 		isPreviewIncomplete: false,
 	});
 });
+
+test("new entries start with the default values of the fields", () => {
+	const editor = edit({
+		target: { kind: "collection", collection: "news" },
+		initialData: undefined,
+		isPublished: false,
+		publishedData: undefined,
+	});
+
+	expect(editor.getState().data).toEqual(config.collections.news.defaultValue());
+	expect(editor.getState().isDirty).toBe(false);
+});

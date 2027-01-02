@@ -109,18 +109,17 @@ export async function loadDashboard(
 		return redirectToLogin("/admin");
 	}
 
-	const revision = await getLatestRevision(cms);
-	const allDrafts = await cms.drafts.list();
+	const [revision, allDrafts] = await Promise.all([getLatestRevision(cms), cms.drafts.list()]);
 
 	const collections = await Promise.all(
 		Object.entries(cms.config.collections).map(async ([name, collection]) => {
-			const entries = await listEntrySummaries(cms, name, collection, revision, []);
+			const ids = await cms.storage.list(revision, collection.path);
 
 			return {
 				name,
 				href: name === mediaCollectionName ? "/admin/media" : `/admin/collections/${name}`,
 				label: collection.label,
-				count: entries.length,
+				count: ids.length,
 			};
 		}),
 	);
@@ -207,14 +206,8 @@ export async function loadCollection(
 			? params.locale
 			: undefined;
 
-	const entries = await listEntrySummaries(
-		cms,
-		name,
-		collection,
-		await getLatestRevision(cms),
-		await cms.drafts.list(),
-		locale,
-	);
+	const [revision, drafts] = await Promise.all([getLatestRevision(cms), cms.drafts.list()]);
+	const entries = await listEntrySummaries(cms, name, collection, revision, drafts, locale);
 
 	return {
 		type: "ok",
@@ -261,7 +254,8 @@ export async function loadNewEntry(
 		props: {
 			target: { kind: "collection", collection: name },
 			revision,
-			initialData: collection.defaultValue(),
+			/** Created in the browser, because defaults can depend on the timezone. */
+			initialData: undefined,
 			hasDraft: false,
 			isPublished: false,
 			publishedData: undefined,
@@ -349,7 +343,7 @@ export async function loadSingleton(
 		props: {
 			target,
 			revision: draft?.revision ?? published.revision,
-			initialData: draft?.data ?? published.data ?? singleton.defaultValue(),
+			initialData: draft?.data ?? published.data,
 			hasDraft: draft != null,
 			isPublished: published.data !== undefined,
 			publishedData: published.data,

@@ -1,3 +1,4 @@
+import { getSession } from "@acdh-oeaw/cms/next";
 import type { Metadata } from "next";
 import { draftMode } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
@@ -26,7 +27,8 @@ export function generateStaticParams(): Array<{ locale: Locale }> {
 async function PreviewNote(): Promise<ReactNode> {
 	const { isEnabled } = await draftMode();
 
-	if (!isEnabled) {
+	/** Draft mode stays on after signing out, so it does not say who is asking. */
+	if (!isEnabled || (await getSession(cms)) == null) {
 		return null;
 	}
 

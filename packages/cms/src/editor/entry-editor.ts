@@ -51,7 +51,8 @@ export interface EntryEditorOptions {
 	target: EditorTarget;
 	/** The revision `initialData` was read at - of the draft, if there is one. Saves fail if it changed since. */
 	revision: string;
-	initialData: unknown;
+	/** Defaults to the default values of the fields, for new entries. */
+	initialData?: unknown;
 	hasDraft: boolean;
 	isPublished: boolean;
 	/** `undefined` if the entry is not published. */
@@ -286,7 +287,8 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 	/** New entries start with a translation to the first locale, unless another one is requested. */
 	function getInitialData(): unknown {
-		const [defaultLocale] = getEntryLocales(config, descriptor, options.initialData);
+		const data = options.initialData ?? descriptor.defaultValue();
+		const [defaultLocale] = getEntryLocales(config, descriptor, data);
 
 		return isNew &&
 			isTranslatable(descriptor) &&
@@ -295,10 +297,10 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			requestedLocale !== defaultLocale
 			? removeTranslation(
 					descriptor,
-					addTranslation(descriptor, options.initialData, requestedLocale),
+					addTranslation(descriptor, data, requestedLocale),
 					defaultLocale,
 				)
-			: addSectionIds(descriptor, options.initialData);
+			: addSectionIds(descriptor, data);
 	}
 
 	const initialData = getInitialData();

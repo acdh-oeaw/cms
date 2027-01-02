@@ -64,9 +64,12 @@ export function createFakeGitHub(params: {
 	}
 
 	function createBlob(content: Uint8Array | string): string {
-		const sha = hash(
-			typeof content === "string" ? content : Buffer.from(content).toString("base64"),
-		);
+		/** Like git, since the storage calculates these too. */
+		const bytes = Buffer.from(content as string);
+		const sha = createHash("sha1")
+			.update(`blob ${String(bytes.byteLength)}\0`)
+			.update(bytes)
+			.digest("hex");
 		blobs.set(sha, content);
 		return sha;
 	}
@@ -199,13 +202,16 @@ export function createFakeGitHub(params: {
 		if ((match = /^\/git\/matching-refs\/heads\/(?<prefix>.*)$/.exec(path)) && method === "GET") {
 			const prefix = decodeURIComponent(match.groups!.prefix!);
 
-			return json(
-				[...refs]
-					.filter(([branch]) => branch.startsWith(prefix))
-					.map(([branch, sha]) => {
-						return { ref: `refs/heads/${branch}`, object: { sha } };
-					}),
-			);
+			const matching = [...refs]
+				.filter(([branch]) => branch.startsWith(prefix))
+				.map(([branch, sha]) => {
+					return { ref: `refs/heads/${branch}`, object: { sha } };
+				});
+			const etag = `"${hash(matching)}"`;
+
+			return headers.get("if-none-match") === etag
+				? new Response(null, { status: 304, headers: { etag } })
+				: Response.json(matching, { headers: { etag } });
 		}
 
 		if (path === "/git/refs" && method === "POST") {
@@ -295,27 +301,33 @@ export function createFakeGitHub(params: {
 			return blob != null ? new Response(blob as BodyInit) : json({ message: "Not Found" }, 404);
 		}
 
-		/** Only what `readBlobs()` queries. Like github, leaves out the text of large blobs. */
+		/** Only what `readBlobs()`, and `readFiles()`, query. Like github, leaves out the text of large blobs. */
 		if (path === "/graphql" && method === "POST") {
-			const { repo: _repo, owner: _owner, ...shas } = body!.variables as Record<string, string>;
+			const { repo: _repo, owner: _owner, ...values } = body!.variables as Record<string, string>;
+
+			const getObject = (value: string): unknown => {
+				const [revision, file] = value.split(":");
+				const sha =
+					file != null ? trees.get(commits.get(revision!)?.tree ?? "")?.get(file) : revision!;
+				const blob = blobs.get(sha ?? "");
+
+				if (blob == null) {
+					return file == null && commits.has(value) ? { oid: value } : null;
+				}
+
+				return {
+					text: typeof blob === "string" ? blob.slice(0, 500_000) : null,
+					isTruncated: blob.length > 500_000,
+				};
+			};
 
 			return json({
 				data: {
 					repository: Object.fromEntries(
-						Object.entries(shas).map(([name, sha]) => {
-							const blob = blobs.get(sha);
-							const isTruncated = blob != null && blob.length > 500_000;
-
-							return [
-								name.replace("sha", "blob"),
-								blob != null
-									? {
-											text: typeof blob === "string" ? blob.slice(0, 500_000) : null,
-											isTruncated,
-										}
-									: null,
-							];
-						}),
+						Object.entries(values).map(([name, value]) => [
+							name.replace("value", "object"),
+							getObject(value),
+						]),
 					),
 				},
 			});

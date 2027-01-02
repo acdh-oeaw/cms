@@ -263,6 +263,8 @@ createCms({ logger /* ... */ });
   persistent disk and a single instance.
 - The memory search backend, and the caches of Astro and Next.js by default, are separate for each instance: with more
   than one, use Typesense, and a shared cache.
+- The GitHub storage reuses the list of drafts for `refTtl`, 10 seconds by default. With more than one instance, a draft
+  which was saved on another one is listed, and previewed, after that time.
 - Do not cache pages with search results.
 
 ## Uploads
