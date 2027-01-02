@@ -87,6 +87,19 @@ test("files are found by label, and description", async ({ editor, publishNews }
 	await expect(field).toContainText(added.label);
 });
 
+test("uploaded files are shown, even if the search does not match them", async ({ editor }) => {
+	await addImage(editor, true);
+	await editor.goto("/admin/media?q=map");
+	await editor.waitForLoadState("networkidle");
+	await expect(editor.getByRole("status")).toHaveText(/^\d+ of/);
+
+	const image = { ...createImage(), name: `winter-${randomUUID().slice(0, 8)}.svg` };
+	await editor.locator("input[type=file]").setInputFiles(image);
+
+	await expect(editor.getByRole("link", { name: image.name })).toBeVisible();
+	await expect(editor).not.toHaveURL(/q=/);
+});
+
 test.describe("in vue", () => {
 	test.use({ baseURL: nuxtUrl });
 
