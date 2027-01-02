@@ -22,5 +22,5 @@ const title = getPageTitle(result.title);
 <AdminLayout title={title}>
 	<PageHeader title={title} description={getFileCount(props.media.length)} />
 	<MediaUploader client:load />
-	<MediaGrid media={props.media} />
+	<MediaGrid media={props.media} client:load />
 </AdminLayout>

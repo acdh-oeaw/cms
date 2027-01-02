@@ -8,6 +8,20 @@ function getHint(page: Page): Locator {
 	return page.getByText(/^Before you can publish/).locator("..");
 }
 
+/** It is the current day in new entries. */
+async function clearDate(page: Page): Promise<void> {
+	const segments = page.getByRole("group", { name: "Publication date" }).getByRole("spinbutton");
+	await expect(segments).toHaveCount(3);
+
+	for (const segment of await segments.all()) {
+		await segment.click();
+
+		for (let digit = 0; digit < 4; digit += 1) {
+			await page.keyboard.press("Backspace");
+		}
+	}
+}
+
 async function saveNew(page: Page): Promise<void> {
 	await page.getByRole("button", { name: "Save draft" }).click();
 	await expect(page).not.toHaveURL(/\/new$/);
@@ -26,6 +40,7 @@ for (const [name, baseURL] of [
 		test("lists what is missing in a draft, and leads there", async ({ editor }) => {
 			await editor.goto("/admin/collections/news/new");
 			await getTitle(editor).fill("Incomplete");
+			await clearDate(editor);
 			await expect(getHint(editor)).toHaveCount(0);
 			await saveNew(editor);
 

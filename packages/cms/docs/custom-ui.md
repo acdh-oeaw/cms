@@ -149,6 +149,8 @@ export function Editor(props: EditorProps) {
   draft, or request changes.
 - Comments are separate from the editor: `useComments()`, or `createCommentsStore()`, loads, adds, and resolves them.
   `getCommentFields()` returns what they can be about, with labels.
+- If `editor.deployment` is set, show whether published changes are on the site, see [deployments](layers.md#deployments). It is
+  `pending`, `ready`, or `failed`.
 - If `editor.hasHistory` is set, `useEntryHistory()`, or `createEntryHistoryStore()`, loads the published versions.
   `editor.getRestoreChanges(data)` returns what restoring one would change, and `editor.restore(data)` does so, without saving.
   `editor.getMissingReferences(data)` returns what a version uses, but does not exist anymore.
@@ -205,8 +207,10 @@ entered. Its second argument renders custom blocks: create the views with tiptap
 Tiptap focuses the editor in the next frame. A popover which closes when it loses focus, e.g. with the form of a new block,
 must be opened after that.
 
-`createMediaUploadsStore()` uploads files, with `useMediaUploads()` for React, and `createEntryClient()` calls the API without
-the store.
+`createMediaUploadsStore()` uploads files, with `useMediaUploads()` for React. Files which are in the media library already have
+the status `duplicate`: `acceptExisting(index)` uses the existing one, and `uploadAnyway(index)` adds a copy.
+
+`createEntryClient()` calls the API without the store.
 
 ## Texts
 

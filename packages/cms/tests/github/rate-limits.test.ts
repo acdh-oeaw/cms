@@ -143,6 +143,19 @@ describe("rate limits", () => {
 		expect(await getRejection(client.readBlobs(["a", "b"]))).toBeInstanceOf(GitHubApiError);
 	});
 
+	test("files which could not be read do not look as if they did not exist", async () => {
+		const { client } = setup([
+			() =>
+				Response.json({
+					data: { repository: { object0: null, object1: { oid: "a" } } },
+					errors: [{ message: "Something went wrong" }],
+				}),
+		]);
+
+		const error = await getRejection(client.readFiles([{ revision: "a", path: "b" }]));
+		expect(error).toBeInstanceOf(GitHubApiError);
+	});
+
 	test("limits how many requests are sent at a time", async () => {
 		let running = 0;
 		let max = 0;

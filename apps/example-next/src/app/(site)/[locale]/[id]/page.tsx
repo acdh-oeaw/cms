@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -24,30 +23,9 @@ interface PageProps {
 }
 
 async function getPage(id: string) {
-	"use cache";
-
-	cacheLife("max");
-
 	const content = await getContent();
 
 	return content.entry("pages", id);
-}
-
-/** Images in the content are only cached, and tagged, when they are rendered in a cached component. */
-async function CachedSections(props: { id: string }): Promise<ReactNode> {
-	"use cache";
-
-	cacheLife("max");
-
-	const page = await getPage(props.id);
-
-	if (page?.isTranslated !== true) {
-		return null;
-	}
-
-	const content = await getContent();
-
-	return <Sections sections={await content.resolveLinks(page.data.sections)} />;
 }
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -70,7 +48,8 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
 export default async function Page(props: PageProps): Promise<ReactNode> {
 	const { id } = await props.params;
-	const page = await getPage(id);
+	const content = await getContent();
+	const page = await content.entry("pages", id);
 
 	if (page == null) {
 		notFound();
@@ -83,7 +62,7 @@ export default async function Page(props: PageProps): Promise<ReactNode> {
 	return (
 		<>
 			<h1>{page.data.title}</h1>
-			<CachedSections id={id} />
+			<Sections sections={await content.resolveLinks(page.data.sections)} />
 			<LanguageLinks path={`/${id}`} available={page.locales} />
 		</>
 	);

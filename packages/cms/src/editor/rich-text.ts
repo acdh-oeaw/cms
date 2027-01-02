@@ -14,7 +14,10 @@ import { PastedTables } from "./pasted-tables.ts";
  * Custom blocks are atom nodes - not editable as rich text - whose attributes hold the block's field values.
  */
 function createBlockNode(name: string, block: Block, view: NodeViewRenderer, inline = false): Node {
-	const defaults = block.defaultValue() as Record<string, unknown>;
+	/** For what is missing in the document. Not for optional fields, which are missing because they were cleared. */
+	const defaults = Object.fromEntries(
+		Object.entries(block.defaultValue()).filter(([key]) => block.fields[key]?.optional !== true),
+	);
 	const tag = inline ? "span" : "div";
 
 	return Node.create({

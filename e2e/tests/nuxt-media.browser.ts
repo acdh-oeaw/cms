@@ -16,10 +16,14 @@ function createImage() {
 		file: {
 			name: `${name}.png`,
 			mimeType: "image/png",
-			buffer: Buffer.from(
-				"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-				"base64",
-			),
+			/** With its name at the end, which decoders ignore, since the same file would be a duplicate. */
+			buffer: Buffer.concat([
+				Buffer.from(
+					"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+					"base64",
+				),
+				Buffer.from(name),
+			]),
 		},
 	};
 }
@@ -61,6 +65,39 @@ test("files are uploaded, described, and deleted", async ({ editor }) => {
 	await expect(editor).toHaveURL("/admin/media");
 	await expect(editor.getByRole("link", { name: other.name })).toBeVisible();
 	await expect(editor.getByRole("link", { name: image.name })).toHaveCount(0);
+});
+
+test("files are not uploaded twice by mistake", async ({ editor, request }) => {
+	const image = createImage();
+	const copy = { ...image.file, name: `copy-${image.file.name}` };
+	const entry = await publishNuxtNews(request, { title: `Duplicate ${image.name}` });
+
+	await editor.goto("/admin/media");
+	const input = editor.locator("input[type=file]");
+	await expect(input).toBeEnabled();
+	await input.setInputFiles(image.file);
+	const upload = editor.getByRole("main").locator("ul[aria-live]").getByRole("listitem");
+	await expect(upload).toHaveAttribute("data-status", "done");
+
+	await input.setInputFiles(copy);
+	await expect(upload).toContainText(`already in the media library, as “${image.file.name}”.`);
+	await expect(upload.getByRole("link", { name: "Show existing" })).toHaveAttribute(
+		"href",
+		new RegExp(`^/admin/media/${image.name}-`),
+	);
+	await upload.getByRole("button", { name: "Upload anyway" }).click();
+	await expect(upload).toHaveAttribute("data-status", "done");
+	await expect(editor.getByRole("link", { name: copy.name })).toBeVisible();
+
+	await openEntry(editor, entry);
+	const field = editor.getByRole("group", { name: "Cover image (optional)" });
+	await field.getByRole("button", { name: "Choose" }).click();
+	const picker = editor.getByRole("dialog");
+	await picker.locator("input[type=file]").setInputFiles({ ...copy, name: "again.png" });
+	await expect(picker.getByRole("button", { name: "Use existing" })).toBeVisible();
+	await picker.getByRole("button", { name: "Use existing" }).click();
+	await expect(picker).toBeHidden();
+	await expect(field).toContainText(image.name);
 });
 
 test("files which are used are not deleted", async ({ editor, request }) => {

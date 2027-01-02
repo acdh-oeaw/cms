@@ -6,8 +6,10 @@ import type { Option } from "../../editor/options.ts";
 import { fileTypes, imageTypes } from "../../editor/media-uploads.ts";
 import { useMediaUploads } from "../../react/use-media-uploads.ts";
 import { getFileTypesMessage, getUploadMessage } from "../shared/messages.ts";
+import { Button, buttonStyles } from "./ui/button.tsx";
 import { DropZone } from "./ui/drop-zone.tsx";
 import { FileTrigger } from "./ui/file-trigger.tsx";
+import { Link } from "./ui/link.tsx";
 import { Loader } from "./ui/loader.tsx";
 import { Text } from "./ui/text.tsx";
 
@@ -18,7 +20,10 @@ export function MediaUploader(props: {
 	onlyImages?: boolean;
 }): ReactNode {
 	const { onUploaded, allowsMultiple = true, onlyImages = false } = props;
-	const { uploads, isUploading, upload } = useMediaUploads({ onUploaded, onlyImages });
+	const { uploads, isUploading, upload, acceptExisting, uploadAnyway } = useMediaUploads({
+		onUploaded,
+		onlyImages,
+	});
 
 	/** Hydrated on its own in the media library, so it cannot rely on a provider around it. */
 	return (
@@ -70,7 +75,44 @@ export function MediaUploader(props: {
 								) : (
 									<CircleAlert aria-hidden={true} className="cms:block-4 cms:inline-4" />
 								)}
-								<span className="cms:truncate cms:min-inline-0">{getUploadMessage(item)}</span>
+								<span
+									className={`cms:min-inline-0 ${item.status === "duplicate" ? "cms:wrap-anywhere" : "cms:truncate"}`}
+								>
+									{getUploadMessage(item)}
+								</span>
+								{item.status === "duplicate" && (
+									<span className="cms:ms-auto cms:flex cms:shrink-0 cms:gap-2">
+										{onUploaded != null ? (
+											<Button
+												intent="outline"
+												size="xs"
+												isDisabled={isUploading}
+												onPress={() => {
+													acceptExisting(index);
+												}}
+											>
+												Use existing
+											</Button>
+										) : (
+											<Link
+												href={`/admin/media/${item.existing.id}`}
+												className={buttonStyles({ intent: "outline", size: "xs" })}
+											>
+												Show existing
+											</Link>
+										)}
+										<Button
+											intent="plain"
+											size="xs"
+											isDisabled={isUploading}
+											onPress={() => {
+												void uploadAnyway(index);
+											}}
+										>
+											Upload anyway
+										</Button>
+									</span>
+								)}
 							</li>
 						))}
 					</ul>
