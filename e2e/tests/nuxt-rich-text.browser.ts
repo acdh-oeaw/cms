@@ -285,3 +285,19 @@ test("images are uploaded, and chosen", async ({ editor }) => {
 	await expect(field).toContainText("pixel");
 	await expect(getTitle(editor)).toBeVisible();
 });
+
+test("selected text becomes the label of a button", async ({ editor }) => {
+	await createPage(editor, "Selection", "Register");
+	const text = getText(editor);
+
+	await text.getByText("Register").dblclick();
+	await insert(editor, "Insert", "Button");
+	const form = editor.getByRole("dialog", { name: "Button" });
+	await expect(form.getByRole("textbox", { name: "Label" })).toHaveValue("Register");
+	await editor.keyboard.press("Escape");
+	await expect(text.getByRole("button", { name: "Button: Register" })).toBeVisible();
+
+	await getToolbar(editor).getByRole("button", { name: "Undo" }).click();
+	await expect(text.getByRole("button", { name: "Button: Register" })).toHaveCount(0);
+	await expect(text).toContainText("Register");
+});

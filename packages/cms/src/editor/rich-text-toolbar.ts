@@ -1,5 +1,6 @@
 import { mediaCollectionName } from "../shared/media-collection.ts";
 import type { Editor } from "@tiptap/core";
+import { type EditorState, TextSelection } from "@tiptap/pm/state";
 
 import {
 	type RichTextField,
@@ -9,6 +10,7 @@ import {
 	isSafeHref,
 	parseEntryLink,
 } from "../schema/rich-text.ts";
+import type { Block } from "../schema/fields.ts";
 import { isCompactField } from "./items.ts";
 import type { Option } from "./options.ts";
 import type { BlockStorage } from "./rich-text.ts";
@@ -153,13 +155,66 @@ export function setTextStyle(editor: Editor, style: TextStyle): void {
 	}
 }
 
-/** Inserts an empty custom block, whose view should show its form right away, see `BlockStorage`. */
+/** What can have the text of a block, in contrast to e.g. a url, or an option. */
+const textKinds = new Set(["array", "blocks", "object", "richText", "text", "textarea"]);
+
+/** The field the text of a block starts with, if it takes plain text. */
+function getTextFieldName(block: Block): string | undefined {
+	const [name, field] =
+		Object.entries(block.fields).find(([, { kind }]) => textKinds.has(kind)) ?? [];
+
+	return field != null && field.readOnly !== true && ["text", "textarea"].includes(field.kind)
+		? name
+		: undefined;
+}
+
+/** The selected text, without spaces around it, unless the selection has anything else, or more than one paragraph. */
+function getSelectedText({
+	doc,
+	selection,
+}: EditorState): { from: number; to: number; text?: string } | undefined {
+	const { from, to, $from, $to } = selection;
+
+	if (!(selection instanceof TextSelection) || !$from.sameParent($to)) {
+		return undefined;
+	}
+
+	let isText = true;
+	doc.nodesBetween(from, to, (node) => {
+		isText &&= node.isText || node.isTextblock || !node.isInline;
+	});
+
+	const selected = doc.textBetween(from, to);
+	const text = selected.trim();
+
+	if (!isText || text === "") {
+		return undefined;
+	}
+
+	const start = from + selected.indexOf(text);
+
+	return { from: start, to: start + text.length, text };
+}
+
+/**
+ * Inserts a custom block, whose view should show its form right away, see `BlockStorage`. Selected text becomes the text
+ * of an inline block, e.g. the label of a button. Otherwise it is kept, and the block is inserted after it.
+ */
 export function insertBlock(editor: Editor, field: RichTextField, name: string): void {
 	const block = getCustomNodes(field)[name]!;
+	const { state } = editor;
+	const textField = Object.hasOwn(field.inlineBlocks, name) ? getTextFieldName(block) : undefined;
+	const selected = textField != null ? getSelectedText(state) : undefined;
+	/** Inserting at the whole selection would replace it. */
+	const { from, to, text } = selected ?? { from: state.selection.to, to: state.selection.to };
+	const attrs = {
+		...block.defaultValue(),
+		...(textField != null && text != null ? { [textField]: text } : {}),
+	};
 
 	(editor.storage as unknown as Record<string, BlockStorage>)[name]!.openNext = true;
 
-	editor.chain().focus().insertContent({ type: name, attrs: block.defaultValue() }).run();
+	editor.chain().focus().insertContentAt({ from, to }, { type: name, attrs }).run();
 }
 
 const tableCommands = {
