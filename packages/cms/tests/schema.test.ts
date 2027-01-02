@@ -254,6 +254,21 @@ describe("rich text", () => {
 			// @ts-expect-error The value is not a string.
 			validation: [v.email()],
 		});
+
+		fields.blocks({
+			label: "Sections",
+			blocks: { note },
+			validation: [
+				v.minLength(1),
+				v.check((sections) => sections.some((section) => section.type === "note")),
+				// @ts-expect-error The data is not known without an annotation.
+				v.check((sections) => sections.every((section) => section.data.doesNotExist !== "")),
+				v.check((sections: BlocksValue<{ note: typeof note }>) =>
+					// @ts-expect-error The block does not have this field.
+					sections.every((section) => section.data.doesNotExist !== ""),
+				),
+			],
+		});
 	});
 
 	test("applies additional validation", () => {
