@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { Result } from "better-result";
 
 import { createPromiseCache, createSizedPromiseCache } from "../../lru.ts";
@@ -52,6 +54,14 @@ interface GitCommitsResponse extends Array<{
 		committer: { date: string };
 	};
 }> {}
+
+/** How git identifies the content of a file, with sha-1, or sha-256 if the repository uses that. */
+function getBlobSha(content: Uint8Array, treeSha: string): string {
+	return createHash(treeSha.length === 64 ? "sha256" : "sha1")
+		.update(`blob ${String(content.byteLength)}\0`)
+		.update(content)
+		.digest("hex");
+}
 
 /** How many versions are loaded at once. */
 const versionsPerPage = 20;
@@ -130,6 +140,9 @@ export function createGitHubStorage(params: {
 	 * How long a resolved ref is reused, in milliseconds, before checking it again. Pushes are announced by webhook, so
 	 * this only bounds how stale content can be when a webhook is missed. Checking an unchanged ref is a conditional
 	 * request, which costs no rate limit.
+	 *
+	 * Lists of refs, i.e. of drafts, are reused as long. There are no webhooks for these, so what another process changed
+	 * is listed after this time.
 	 */
 	refTtl?: number;
 	maxCachedTrees?: number;
@@ -156,7 +169,31 @@ export function createGitHubStorage(params: {
 		etag?: string;
 	}
 
-	const refs = new Map<Ref, { state: Promise<RefState>; expiresAt: number }>();
+	interface RefEntry {
+		state: Promise<RefState>;
+		expiresAt: number;
+		/** Set if this process wrote the ref itself, or learned about it from a webhook. */
+		known?: {
+			revision: Revision | undefined;
+			/** What github may still answer with. */
+			previous: Revision | undefined;
+			/** See `changes`. */
+			change: number;
+		};
+	}
+
+	interface RefListState {
+		revisions: ReadonlyMap<Ref, Revision>;
+		/** The last of `changes` when the list was requested. */
+		change: number;
+		etag?: string;
+	}
+
+	const refs = new Map<Ref, RefEntry>();
+	/** Counts what is set as `known`, to tell whether a list was requested before, or after. */
+	let changes = 0;
+	/** By prefix. */
+	const refLists = new Map<string, { state: Promise<RefListState>; expiresAt: number }>();
 	const trees = createPromiseCache<Tree>({ max: maxCachedTrees });
 	const blobs = createPromiseCache<string>({ max: maxCachedBlobs });
 	const files = createSizedPromiseCache<Uint8Array>({
@@ -215,8 +252,90 @@ export function createGitHubStorage(params: {
 	 */
 	const knownRefTtl = Math.max(refTtl, 30_000);
 
-	function setRevision(ref: Ref, revision: Revision): void {
-		refs.set(ref, { state: Promise.resolve({ revision }), expiresAt: now() + knownRefTtl });
+	/** Without a revision, the ref was deleted. */
+	function setRevision(
+		ref: Ref,
+		revision: Revision | undefined,
+		previous: Revision | undefined,
+	): void {
+		changes += 1;
+		refs.set(ref, {
+			state: Promise.resolve({ revision }),
+			expiresAt: now() + knownRefTtl,
+			known: { revision, previous, change: changes },
+		});
+	}
+
+	/**
+	 * Whether a listed revision is from before the known change of its ref, i.e. github has not caught up yet. Otherwise,
+	 * another process has changed the ref since.
+	 */
+	async function isOutdated(
+		listed: Revision,
+		{ revision, previous }: NonNullable<RefEntry["known"]>,
+	): Promise<boolean> {
+		if (listed === previous) {
+			return true;
+		}
+
+		/** Of a deleted ref, only what it pointed to is known. */
+		const latest = revision ?? previous;
+
+		return latest != null && (await getMergeBase(listed, latest)) === listed;
+	}
+
+	function loadRefList(prefix: string): Promise<RefListState> {
+		const cached = refLists.get(prefix);
+		const change = changes;
+
+		const state = (async (): Promise<RefListState> => {
+			const previous = await cached?.state.catch(() => undefined);
+			/** Matches by prefix, unlike `/git/ref/`. Returns an empty array when nothing matches. */
+			const response = await client.requestConditional<
+				Array<{ ref: string; object: { sha: string } }>
+			>({
+				path: `/git/matching-refs/heads/${prefix
+					.split("/")
+					.map((segment) => encodeURIComponent(segment))
+					.join("/")}`,
+				etag: previous?.etag,
+			});
+
+			switch (response.status) {
+				case "not-modified": {
+					return { ...previous!, change };
+				}
+
+				case "not-found": {
+					return { revisions: new Map(), change };
+				}
+
+				case "ok": {
+					return {
+						revisions: new Map(
+							response.data.map((item) => [
+								item.ref.replace(/^refs\/heads\//, ""),
+								item.object.sha,
+							]),
+						),
+						change,
+						etag: response.etag,
+					};
+				}
+			}
+		})();
+
+		const entry = { state, expiresAt: now() + refTtl };
+
+		refLists.set(prefix, entry);
+
+		state.catch(() => {
+			if (refLists.get(prefix) === entry) {
+				refLists.delete(prefix);
+			}
+		});
+
+		return state;
 	}
 
 	async function getMergeBase(a: Revision, b: Revision): Promise<Revision | undefined> {
@@ -231,6 +350,8 @@ export function createGitHubStorage(params: {
 	/** Reads a ref past the cache, which is dropped - e.g. after a failed write. */
 	async function fetchRevision(ref: Ref): Promise<Revision | undefined> {
 		refs.delete(ref);
+		/** These may be older than what was known about the ref. */
+		refLists.clear();
 
 		const response = await client.request<GitRefResponse>({ path: refPath(ref, "ref") });
 
@@ -278,7 +399,7 @@ export function createGitHubStorage(params: {
 				/** The push itself is still the best guess, and `refTtl` bounds how long a wrong one is used. */
 			}
 
-			setRevision(ref, latest);
+			setRevision(ref, latest, before);
 		},
 
 		resolve(ref) {
@@ -380,6 +501,8 @@ export function createGitHubStorage(params: {
 				string,
 				{ path: string; mode: "100644"; type: "blob"; content?: string; sha?: string | null }
 			>();
+			/** Of uploaded files, in bytes. */
+			const fileSizes = new Map<string, number>();
 
 			for (const change of changes) {
 				switch (change.type) {
@@ -404,6 +527,7 @@ export function createGitHubStorage(params: {
 						/** Read again right away, e.g. to complete an upload. */
 						// oxlint-disable-next-line no-await-in-loop
 						await files.get(blob!.sha, () => Promise.resolve(change.content));
+						fileSizes.set(blob!.sha, change.content.byteLength);
 						entries.set(change.path, {
 							path: change.path,
 							mode: "100644",
@@ -437,6 +561,31 @@ export function createGitHubStorage(params: {
 				body: { message, tree: tree!.sha, parents: [expectedRevision], author, committer },
 			});
 
+			/** Read again right away, by the next page. All changes are known, so nothing has to be downloaded. */
+			const next: Tree = {
+				sha: tree!.sha,
+				files: new Map(base.files),
+				sizes: new Map(base.sizes),
+			};
+
+			for (const { path, content, sha } of entries.values()) {
+				if (content != null) {
+					const bytes = Buffer.from(content);
+					const blobSha = getBlobSha(bytes, base.sha);
+
+					next.files.set(path, blobSha);
+					next.sizes.set(blobSha, bytes.byteLength);
+					void blobs.get(blobSha, () => Promise.resolve(content));
+				} else if (sha != null) {
+					next.files.set(path, sha);
+					next.sizes.set(sha, fileSizes.get(sha) ?? 0);
+				} else {
+					next.files.delete(path);
+				}
+			}
+
+			void trees.get(commit!.sha, () => Promise.resolve(next));
+
 			try {
 				const updated = await client.request<GitRefResponse>({
 					method: "PATCH",
@@ -462,23 +611,61 @@ export function createGitHubStorage(params: {
 				throw error;
 			}
 
-			setRevision(ref, commit!.sha);
+			setRevision(ref, commit!.sha, expectedRevision);
 
 			return Result.ok(commit!.sha);
 		},
 
-		async listRefs(prefix) {
-			/** Matches by prefix, unlike `/git/ref/`. Returns an empty array when nothing matches. */
-			const response = await client.request<Array<{ ref: string; object: { sha: string } }>>({
-				path: `/git/matching-refs/heads/${prefix
-					.split("/")
-					.map((segment) => encodeURIComponent(segment))
-					.join("/")}`,
-			});
+		async listRefs(prefix, { isFresh = false } = {}) {
+			const cached = refLists.get(prefix);
+			const { revisions, change } = await (!isFresh && cached != null && cached.expiresAt > now()
+				? cached.state
+				: loadRefList(prefix));
+			const result = new Map(revisions);
 
-			return (response ?? []).map((item) => {
-				return { ref: item.ref.replace(/^refs\/heads\//, ""), revision: item.object.sha };
-			});
+			/** May be newer than the list, and than what github answers with for a few seconds, see `knownRefTtl`. */
+			for (const [ref, entry] of [...refs]) {
+				const { known, expiresAt } = entry;
+
+				if (known == null || expiresAt <= now() || !ref.startsWith(prefix)) {
+					continue;
+				}
+
+				const listed = revisions.get(ref);
+
+				/**
+				 * A ref which is missing in the list may have been deleted by another process, or not be listed yet. It is kept,
+				 * since a draft too many is safer than one too few, e.g. when looking for usages of a file.
+				 */
+				if (
+					listed != null &&
+					listed !== known.revision &&
+					known.change <= change &&
+					// oxlint-disable-next-line no-await-in-loop
+					!(await isOutdated(listed, known))
+				) {
+					if (refs.get(ref) === entry) {
+						refs.set(ref, {
+							state: Promise.resolve({ revision: listed }),
+							expiresAt: now() + refTtl,
+						});
+					}
+
+					continue;
+				}
+
+				if (known.revision != null) {
+					result.set(ref, known.revision);
+				} else {
+					result.delete(ref);
+				}
+			}
+
+			return [...result]
+				.map(([ref, revision]) => {
+					return { ref, revision };
+				})
+				.toSorted((a, b) => (a.ref < b.ref ? -1 : 1));
 		},
 
 		async createRef(ref, revision) {
@@ -505,12 +692,14 @@ export function createGitHubStorage(params: {
 				throw error;
 			}
 
-			setRevision(ref, revision);
+			setRevision(ref, revision, undefined);
 
 			return Result.ok(undefined);
 		},
 
 		async deleteRef(ref) {
+			const previous = (await refs.get(ref)?.state.catch(() => undefined))?.revision;
+
 			try {
 				await client.request({ method: "DELETE", path: refPath(ref, "refs") });
 			} catch (error) {
@@ -520,10 +709,7 @@ export function createGitHubStorage(params: {
 				}
 			}
 
-			refs.set(ref, {
-				state: Promise.resolve({ revision: undefined }),
-				expiresAt: now() + knownRefTtl,
-			});
+			setRevision(ref, undefined, previous);
 		},
 
 		getMergeBase,

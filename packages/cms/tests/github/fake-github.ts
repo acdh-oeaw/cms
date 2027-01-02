@@ -58,9 +58,12 @@ export function createFakeGitHub(params: {
 	}
 
 	function createBlob(content: Uint8Array | string): string {
-		const sha = hash(
-			typeof content === "string" ? content : Buffer.from(content).toString("base64"),
-		);
+		/** Like git, since the storage calculates these too. */
+		const bytes = Buffer.from(content as string);
+		const sha = createHash("sha1")
+			.update(`blob ${String(bytes.byteLength)}\0`)
+			.update(bytes)
+			.digest("hex");
 		blobs.set(sha, content);
 		return sha;
 	}
@@ -152,13 +155,16 @@ export function createFakeGitHub(params: {
 		if ((match = /^\/git\/matching-refs\/heads\/(?<prefix>.*)$/.exec(path)) && method === "GET") {
 			const prefix = decodeURIComponent(match.groups!.prefix!);
 
-			return json(
-				[...refs]
-					.filter(([branch]) => branch.startsWith(prefix))
-					.map(([branch, sha]) => {
-						return { ref: `refs/heads/${branch}`, object: { sha } };
-					}),
-			);
+			const matching = [...refs]
+				.filter(([branch]) => branch.startsWith(prefix))
+				.map(([branch, sha]) => {
+					return { ref: `refs/heads/${branch}`, object: { sha } };
+				});
+			const etag = `"${hash(matching)}"`;
+
+			return headers.get("if-none-match") === etag
+				? new Response(null, { status: 304, headers: { etag } })
+				: Response.json(matching, { headers: { etag } });
 		}
 
 		if (path === "/git/refs" && method === "POST") {
