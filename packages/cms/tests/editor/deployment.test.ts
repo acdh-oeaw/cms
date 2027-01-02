@@ -157,3 +157,16 @@ test("continues on the page a new entry is shown on, but not for others", async 
 	expect(next.changes).toEqual(["ready"]);
 	expect(open().tracker.initialStatus).toBeUndefined();
 });
+
+test("follows a deployment without storage, e.g. when it is full", async () => {
+	const fail = () => {
+		throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+	};
+	Object.assign(window.sessionStorage, { setItem: fail, removeItem: fail });
+
+	const { tracker, changes } = open();
+	tracker.start(start);
+	response = { status: "ready" };
+	await wait(10);
+	expect(changes).toEqual(["pending", "ready"]);
+});

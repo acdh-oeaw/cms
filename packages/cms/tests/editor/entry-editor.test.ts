@@ -368,6 +368,24 @@ test("follows the deployment of what was published, unless the site has none", a
 	});
 });
 
+test("publishes when the deployment cannot be stored", async () => {
+	const setItem = spyOn(window.sessionStorage, "setItem").mockImplementation(() => {
+		throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+	});
+
+	try {
+		const response = { revision: "draft", hasDraft: false, publishedRevision: "b" };
+		fetchSpy.mockResolvedValueOnce(Response.json(response));
+		const editor = edit({ hasDeployments: true });
+		await editor.run("publish");
+
+		expect(editor.getState().status).toMatchObject({ type: "done" });
+		expect(editor.getState().deployment).toBe("pending");
+	} finally {
+		setItem.mockRestore();
+	}
+});
+
 test("shows issues and errors of the server, and when it cannot be reached", async () => {
 	const editor = edit();
 

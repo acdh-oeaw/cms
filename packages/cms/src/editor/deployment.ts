@@ -37,6 +37,20 @@ function readTracked(entry: string, now: number): Tracked | undefined {
 	}
 }
 
+/** Without storage, e.g. when it is full, or blocked, the deployment is only followed until the page is left. */
+function saveTracked(tracked: Tracked | undefined): void {
+	try {
+		/** First, so that nothing outdated is left if the new one cannot be stored. */
+		window.sessionStorage.removeItem(storageKey);
+
+		if (tracked != null) {
+			window.sessionStorage.setItem(storageKey, JSON.stringify(tracked));
+		}
+	} catch {
+		/** Publishing has succeeded, and must not seem to have failed because of this. */
+	}
+}
+
 /**
  * Follows whether the site shows what was published. Continues after the page was loaded again, since new entries are
  * shown on another page once they are published. Pauses while the page is hidden.
@@ -74,7 +88,7 @@ export function createDeploymentTracker(params: {
 
 	function finish(status: DeploymentStatus | undefined): void {
 		tracked = undefined;
-		window.sessionStorage.removeItem(storageKey);
+		saveTracked(undefined);
 		onChange(status);
 	}
 
@@ -107,7 +121,7 @@ export function createDeploymentTracker(params: {
 		start({ entry, revision }) {
 			tracked = { entry, revision, startedAt: Date.now() };
 			isKnown = false;
-			window.sessionStorage.setItem(storageKey, JSON.stringify(tracked));
+			saveTracked(tracked);
 			onChange("pending");
 			schedule();
 		},
