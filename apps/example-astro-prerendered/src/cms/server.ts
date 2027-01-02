@@ -6,6 +6,7 @@ import {
 } from "@acdh-oeaw/cms/auth";
 import { createDevelopmentAuthProvider } from "@acdh-oeaw/cms/auth/development";
 import { createGitHubAuthProvider } from "@acdh-oeaw/cms/auth/github";
+import { createGitHubStatusDeployments } from "@acdh-oeaw/cms/deployments/github";
 import { createFilesystemStorage } from "@acdh-oeaw/cms/storage/filesystem";
 import {
 	createGitHubClient,
@@ -33,16 +34,26 @@ function requireEnv(name: string): string {
 	return value;
 }
 
-const storage =
+const githubClient =
 	env("CMS_STORAGE") === "github"
-		? createGitHubStorage({
-				client: createGitHubClient({
-					repository: requireEnv("CMS_GITHUB_REPOSITORY"),
-					auth: createStaticTokenProvider(requireEnv("CMS_GITHUB_TOKEN")),
-					baseUrl: env("CMS_GITHUB_API_URL"),
-				}),
+		? createGitHubClient({
+				repository: requireEnv("CMS_GITHUB_REPOSITORY"),
+				auth: createStaticTokenProvider(requireEnv("CMS_GITHUB_TOKEN")),
+				baseUrl: env("CMS_GITHUB_API_URL"),
 			})
+		: undefined;
+
+const storage =
+	githubClient != null
+		? createGitHubStorage({ client: githubClient })
 		: createFilesystemStorage({ root: process.cwd() });
+
+/** Tells editors when published changes are on the site, i.e. once it is built again. */
+const deploymentStatus = env("CMS_GITHUB_DEPLOYMENT_STATUS");
+const deployments =
+	githubClient != null && deploymentStatus != null
+		? createGitHubStatusDeployments({ client: githubClient, context: deploymentStatus })
+		: undefined;
 
 /** Called on first use, so the build does not need the secrets. */
 function createAuth(): AuthOptions {
@@ -96,4 +107,5 @@ export const cms = createCms({
 	storage,
 	auth: createAuth,
 	onEvent: deploy,
+	deployments,
 });

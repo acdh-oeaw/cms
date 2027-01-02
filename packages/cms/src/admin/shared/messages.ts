@@ -2,6 +2,7 @@ import type { Change } from "../../schema/changes.ts";
 import type { Locales } from "../../schema/config.ts";
 import type { CommentField } from "../../schema/comment-fields.ts";
 import type { Blocks, Field } from "../../schema/fields.ts";
+import type { DeploymentStatus } from "../../deployments/types.ts";
 import type { IssueReason } from "../../schema/messages.ts";
 import type {
 	EntryAction,
@@ -311,6 +312,15 @@ export const entryActionLabels: Readonly<Record<EntryAction, string>> = {
 	review: "Requesting review…",
 	save: "Saving draft…",
 	"withdraw-review": "Withdrawing review request…",
+};
+
+/** After publishing, for sites which have to be deployed to show it, see `EntryEditorState["deployment"]`. */
+export const deploymentMessages: Readonly<Record<DeploymentStatus, string>> = {
+	failed:
+		"Updating the site failed, so it does not show the published changes yet. They are saved, and part of the next update.",
+	pending:
+		"The site is being updated with the published changes. This can take several minutes, and goes on when you leave this page.",
+	ready: "The published changes are on the site.",
 };
 
 export function getEntryStateLabel(

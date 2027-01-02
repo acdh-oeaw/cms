@@ -202,6 +202,44 @@ All have the `target`, its `label`, the `url` where it is edited, and the `actor
   to a chat, or look up the address by `event.requestedBy.email`. With `commitEmail: "primary"`, they are real addresses, but
   then these are also in commits, and comments, where everyone who can read the repository can read them.
 
+## Deployments
+
+If a site has to be built, and deployed, to show published changes, e.g. because its pages are prerendered, editors can see
+when this is done, or if it failed. Without the option, the admin UI only says "Published". Leave it out if pages are
+rendered on demand, or updated by invalidating the cache, since these show changes right away.
+
+For platforms which report commit statuses, like Vercel, pass the name of the status, as shown next to a commit:
+
+```ts
+import { createGitHubStatusDeployments } from "@acdh-oeaw/cms/deployments/github";
+
+createCms({
+	deployments: createGitHubStatusDeployments({ client, context: "Vercel" }),
+	// ...
+});
+```
+
+For sites which are deployed with GitHub Actions, e.g. to Kubernetes, pass the workflow which is started by a push:
+
+```ts
+import { createGitHubActionsDeployments } from "@acdh-oeaw/cms/deployments/github";
+
+createCms({
+	deployments: createGitHubActionsDeployments({ client, workflow: "validate.yaml" }),
+	// ...
+});
+```
+
+- The GitHub App, or token, also needs the repository permission "Commit statuses: Read-only", or "Actions: Read-only". Someone
+  has to accept a new permission in the settings of the installation.
+- The workflow must only succeed once the new version is online, so it has to wait for the rollout, e.g. with `helm --wait`. If
+  one workflow calls another, pass the first one, which includes the result of the other. If its checks fail, nothing is
+  deployed, so this is shown as failed too.
+- Set `branch` if the published branch is not `main`, like for `createGitHubStorage()`.
+- The editor asks every few seconds, for up to 30 minutes, in the tab where something was published. It stops after a minute if
+  nothing is known about the commit, e.g. because it did not start a deployment.
+- For anything else, implement `Deployments`: `getStatus(revision)` returns `pending`, `ready`, or `failed`.
+
 ## Logging
 
 Problems which are not shown to anyone in detail, e.g. why a sign-in failed, are logged with `console` - or with Astro's

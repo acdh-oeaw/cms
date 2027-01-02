@@ -15,6 +15,7 @@ import {
 } from "@acdh-oeaw/cms/auth";
 import { createDevelopmentAuthProvider } from "@acdh-oeaw/cms/auth/development";
 import { createGitHubAuthProvider } from "@acdh-oeaw/cms/auth/github";
+import { createGitHubActionsDeployments } from "@acdh-oeaw/cms/deployments/github";
 import { extractText } from "@acdh-oeaw/cms/search";
 import { createMemorySearchBackend } from "@acdh-oeaw/cms/search/memory";
 import { createFilesystemStorage } from "@acdh-oeaw/cms/storage/filesystem";
@@ -118,6 +119,13 @@ function createAuth(): AuthOptions {
 	};
 }
 
+/** Only for sites which are prerendered, and deployed again after publishing. */
+const deploymentWorkflow = env("CMS_GITHUB_DEPLOYMENT_WORKFLOW");
+const deployments =
+	githubClient != null && deploymentWorkflow != null
+		? createGitHubActionsDeployments({ client: githubClient, workflow: deploymentWorkflow })
+		: undefined;
+
 const webhookSecret = env("CMS_GITHUB_WEBHOOK_SECRET");
 const webhooks: Record<string, ContentWebhook> =
 	githubStorage != null && webhookSecret != null
@@ -147,4 +155,5 @@ export const cms = createCms({
 		},
 	},
 	webhooks,
+	deployments,
 });

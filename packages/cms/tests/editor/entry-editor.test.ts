@@ -347,6 +347,45 @@ test("compares with the published version, including unsaved changes", async () 
 	expect(getPaths()).toEqual([]);
 });
 
+test("follows the deployment of what was published, unless the site has none", async () => {
+	const response = { revision: "draft", hasDraft: true, publishedRevision: "b" };
+
+	fetchSpy.mockResolvedValueOnce(Response.json(response));
+	const withoutDeployments = edit();
+	await withoutDeployments.run("publish");
+	expect(withoutDeployments.getState().deployment).toBeUndefined();
+	expect(storage.size).toBe(0);
+
+	fetchSpy.mockResolvedValueOnce(Response.json(response));
+	const editor = edit({ hasDeployments: true });
+	expect(editor.getState().deployment).toBeUndefined();
+	await editor.run("publish");
+	expect(editor.getState().deployment).toBe("pending");
+	/** The published revision, not the one of the draft. */
+	expect(JSON.parse(storage.get("cms:deployment")!)).toMatchObject({
+		entry: "collections/people/jane",
+		revision: "b",
+	});
+});
+
+test("publishes when the deployment cannot be stored", async () => {
+	const setItem = spyOn(window.sessionStorage, "setItem").mockImplementation(() => {
+		throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+	});
+
+	try {
+		const response = { revision: "draft", hasDraft: false, publishedRevision: "b" };
+		fetchSpy.mockResolvedValueOnce(Response.json(response));
+		const editor = edit({ hasDeployments: true });
+		await editor.run("publish");
+
+		expect(editor.getState().status).toMatchObject({ type: "done" });
+		expect(editor.getState().deployment).toBe("pending");
+	} finally {
+		setItem.mockRestore();
+	}
+});
+
 test("shows issues and errors of the server, and when it cannot be reached", async () => {
 	const editor = edit();
 
