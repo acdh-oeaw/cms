@@ -149,6 +149,19 @@ export function getListItemContent(listItem: RichTextElementNode): Array<RichTex
 	return [...(first.content ?? []), ...rest];
 }
 
+/** For renderers: the text of a code block, and its language, if it has one. */
+export function getCodeBlock(codeBlock: RichTextElementNode): {
+	code: string;
+	language: string | undefined;
+} {
+	const { language } = codeBlock.attrs ?? {};
+
+	return {
+		code: (codeBlock.content ?? []).map((node) => (isTextNode(node) ? node.text : "")).join(""),
+		language: typeof language === "string" && language !== "" ? language : undefined,
+	};
+}
+
 /** Text which has the same mark. Text can have other marks inside of it. */
 export interface RichTextMarkGroup {
 	mark: RichTextMark;

@@ -1,0 +1,19 @@
+---
+import type { RichTextHeading } from "@acdh-oeaw/cms/schema";
+
+/** Pages create the headings with `addHeadingIds()`. */
+interface Props {
+	headings: Array<RichTextHeading>;
+}
+
+const { headings } = Astro.props;
+---
+
+<ol>
+	{headings.map(({ id, text, children }) => (
+		<li>
+			<a href={`#${id}`}>{text}</a>
+			{children.length > 0 && <Astro.self headings={children} />}
+		</li>
+	))}
+</ol>

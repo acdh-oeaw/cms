@@ -40,5 +40,11 @@ test.each(["jsx", true] as const)(
 			'<strong>A</strong>RIADNE, <a href="/a">the <strong>full</strong> text</a>.<br>B',
 		);
 		expect(html).toMatch(/<li>\s*C\s*<\/li>/);
+
+		expect(html).toMatch(/<h2 id="d">\s*D\s*<\/h2>/);
+		expect(html).toContain('<pre><code class="language-js">e(\n\t1,\n)</code></pre>');
+		expect(html).toMatch(/<div id="d" data-level="2">\s*D\s*<\/div>/);
+		expect(html).toContain('<pre data-language="js">e(\n\t1,\n)</pre>');
+		expect(html).toContain('<a class="link" href="/a"><strong>F</strong></a>');
 	},
 );

@@ -177,8 +177,8 @@ They are stored as `entry:news/hello-world` instead of a URL, so pass the conten
 const value = await content.resolveLinks(entry.data.content);
 ```
 
-Links can lead to a heading, and are stored as `entry:news/hello-world#introduction` then. The IDs of headings are up to
-your site, so the CMS does not check whether there is one with this ID.
+Links can lead to a heading, and are stored as `entry:news/hello-world#introduction` then, see
+[headings](#headings-and-a-table-of-contents). The CMS does not check whether there is a heading with this ID.
 
 The path of an entry is its `preview`, in the locale of the reader. Links to entries which do not exist, or are not
 translated to the locale, are shown as plain text. Before an entry is deleted, the
@@ -194,6 +194,51 @@ const { value, blocks: footnotes } = numberBlocks(entry.data.content, { footnote
 
 [The Astro example](https://github.com/acdh-oeaw/cms/tree/main/apps/example-astro) has footnotes, with links to the notes
 and back.
+
+### Headings, and a table of contents
+
+`addHeadingIds()` adds IDs to headings, which `RichText` renders, and returns the headings for a table of contents, nested
+by their level in `children`. Pass all sections of a page to have unique IDs across the page:
+
+```ts
+import { addHeadingIds } from "@acdh-oeaw/cms/schema";
+
+const { value, headings } = addHeadingIds(entry.data.content);
+// headings: [{ id: "introduction", level: 2, text: "Introduction", children: [] }]
+```
+
+The IDs are created from the text of the heading, with the same rules as on GitHub, and by `rehype-slug`. So links to a
+heading no longer work after its text was changed.
+
+### Code blocks, links, and headings of your own
+
+`RichText` takes `components` for some nodes, in React, Vue, and Astro, e.g. `components={{ codeBlock: CodeBlock }}`:
+
+| Component   | Props                   |                                                                   |
+| ----------- | ----------------------- | ----------------------------------------------------------------- |
+| `heading`   | `level`, `id`, children | `id` is only set after `addHeadingIds()`                          |
+| `codeBlock` | `code`, `language`      | `language` can be `undefined`                                     |
+| `link`      | `href`, children        | e.g. `Link` of Next.js, or `NuxtLink`, for client-side navigation |
+
+Children are passed as the default slot in Vue, and Astro. Without a component, code blocks are rendered as
+`<pre><code class="language-js">`, which most libraries for syntax highlighting in the browser understand. To highlight
+them on the server in Astro, use its `Code` component:
+
+```astro
+---
+import type { CodeLanguage } from "astro";
+import { Code } from "astro:components";
+
+interface Props {
+	code: string;
+	language?: string;
+}
+
+const { code, language = "text" } = Astro.props;
+---
+
+<Code code={code} lang={language as CodeLanguage} />
+```
 
 Use `InferEntry` for the types of props:
 
