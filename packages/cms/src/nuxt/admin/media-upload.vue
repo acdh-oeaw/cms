@@ -7,6 +7,7 @@ import {
 	imageTypes,
 } from "../../editor/public.ts";
 import { CircleAlert, CircleCheck, Upload } from "@lucide/vue";
+import { Button } from "@ui-sdk/vue/button";
 import { FileInput, FileInputDropzone, FileInputTrigger } from "@ui-sdk/vue/file-input";
 
 import { useStore } from "./editor/use-store.ts";
@@ -59,8 +60,23 @@ function add(added: ReadonlyArray<File>): void {
 		<ul aria-live="polite">
 			<li v-for="(item, index) in state.uploads" :key="index" :data-status="item.status">
 				<CircleCheck v-if="item.status === 'done'" aria-hidden="true" />
-				<CircleAlert v-else-if="item.status === 'error'" aria-hidden="true" />
+				<CircleAlert
+					v-else-if="item.status === 'duplicate' || item.status === 'error'"
+					aria-hidden="true"
+				/>
 				{{ getUploadMessage(item) }}
+				<span v-if="item.status === 'duplicate'" class="actions">
+					<Button
+						v-if="onlyImage"
+						:disabled="state.isUploading"
+						@click="store.acceptExisting(index)"
+						>Use existing</Button
+					>
+					<a v-else :href="`/admin/media/${item.existing.id}`">Show existing</a>
+					<Button :disabled="state.isUploading" @click="store.uploadAnyway(index)"
+						>Upload anyway</Button
+					>
+				</span>
 			</li>
 		</ul>
 	</div>
@@ -88,6 +104,18 @@ li {
 	align-items: center;
 	gap: 0.5rem;
 	overflow-wrap: anywhere;
+}
+
+.actions {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 0.5rem;
+	margin-inline-start: auto;
+}
+
+.actions a {
+	text-decoration: underline;
 }
 
 li svg {
