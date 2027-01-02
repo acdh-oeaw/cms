@@ -4,12 +4,16 @@
  */
 export function createPromiseCache<TValue>(params: { max: number }): {
 	get: (key: string, load: () => Promise<TValue>) => Promise<TValue>;
+	/** Also if it is still loading. */
+	has: (key: string) => boolean;
 } {
 	const { max } = params;
 
 	const entries = new Map<string, Promise<TValue>>();
 
 	return {
+		has: (key) => entries.has(key),
+
 		get(key, load) {
 			const cached = entries.get(key);
 

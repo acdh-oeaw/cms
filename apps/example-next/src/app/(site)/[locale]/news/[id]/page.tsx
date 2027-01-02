@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -24,20 +23,12 @@ interface PageProps {
 }
 
 async function getNews(id: string) {
-	"use cache";
-
-	cacheLife("max");
-
 	const content = await getContent();
 
 	return content.entry("news", id);
 }
 
 async function Article(props: { id: string }): Promise<ReactNode> {
-	"use cache";
-
-	cacheLife("max");
-
 	const content = await getContent();
 	const entry = await content.entry("news", props.id);
 

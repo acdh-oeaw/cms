@@ -86,7 +86,7 @@ export const config = defineConfig({
 | `boolean`               | `boolean`                     |                                                                                                                |
 | `date`                  | `string`, e.g. `2026-12-01`   | Not a `Date`. Can be compared as a string                                                                      |
 | `datetime`              | `string`, an ISO timestamp    |                                                                                                                |
-| `select`, `multiSelect` | one, or an array of `options` | `select` needs a `defaultValue`                                                                                |
+| `select`, `multiSelect` | one, or an array of `options` |                                                                                                                |
 | `reference`             | `string`, the entry's ID      | Resolve it with `entry()`, or `entries()` for an array                                                         |
 | `image`                 | `string`, a media entry's ID  | Render it with the `CmsImage` component                                                                        |
 | `object`                | an object                     | Takes `fields`                                                                                                 |
@@ -98,6 +98,19 @@ Fields are required, unless wrapped in `optional()`, and then `undefined` when e
 stay empty, and are marked as optional in the editor, unless their `validation` has a minimum, e.g. `v.minLength(1)`. `readOnly()` shows a field without
 letting editors change it: the API refuses changes too, and only code with the role `system` can make them. All fields take a `label`, and a `description`. `validation` takes additional
 [Valibot](https://valibot.dev) actions, applied after the field's own.
+
+Fields of new entries are empty, unless they have a `defaultValue`: a value, or a function which returns one, for all
+fields up to `multiSelect` in the table. It also applies to new blocks, and items of lists, and to `optional()` fields.
+Existing entries do not change.
+
+```ts
+fields.text({ label: "Version", defaultValue: "1.0.0" });
+fields.date({ label: "Publication date", defaultValue: "today" });
+fields.datetime({ label: "Start", defaultValue: () => new Date().toISOString() });
+```
+
+Functions run in the browser, so `"today"` is the current day where the editor is. `readOnly()` fields cannot have it, or a
+function, and throw an error: the API only accepts their default in new entries, and compares it with its own.
 
 For links which may also lead to a page of the site itself, use `fields.url({ label: "Link", allowRelative: true })`. It
 also accepts paths, e.g. `/about`, and fragments, e.g. `#contact`.
@@ -204,7 +217,8 @@ const home = await content.singleton("home"); // the data itself, or `undefined`
 Entries are `{ collection, id, data }`. There are no filters or pagination: `list()` returns all entries, so use
 `.filter()` and `.slice()`.
 
-All reads of a reader are from the same revision, so create one per request, or per cached function, and never keep it.
+All reads of a reader are from the same revision, so create one per request, or per cached function, and never keep it. The
+exception is `getContent()` in Next.js, see [there](next.md#reading-content).
 
 To check in a test that all references resolve, `collectReferences(fields, data)`, from `@acdh-oeaw/cms/schema`, finds
 them in the data of an entry, including those in nested fields, and rich text. It returns the `collection` and `id` of

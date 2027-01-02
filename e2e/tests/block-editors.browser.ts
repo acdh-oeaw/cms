@@ -1,14 +1,19 @@
+import { randomUUID } from "node:crypto";
+
 import type { Locator, Page } from "@playwright/test";
 
 import { createNews, expect, openEntry, test } from "./fixtures.ts";
 
-const image = {
-	name: "map.svg",
-	mimeType: "image/svg+xml",
-	buffer: Buffer.from(
-		'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="silver"/></svg>',
-	),
-};
+/** A file of its own for each test, since the same file is only uploaded once. */
+function createImage() {
+	return {
+		name: "map.svg",
+		mimeType: "image/svg+xml",
+		buffer: Buffer.from(
+			`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><title>${randomUUID()}</title><rect width="400" height="200" fill="silver"/></svg>`,
+		),
+	};
+}
 
 async function insertHotspots(page: Page): Promise<Locator> {
 	const text = page.getByRole("textbox", { name: "Content" });
@@ -31,7 +36,7 @@ test("custom blocks are edited with a component of the app", async ({ editor, pu
 
 	/** A file which was just uploaded is available right away. */
 	await text.getByRole("button", { name: "Choose" }).click();
-	await editor.getByRole("dialog").locator("input[type=file]").setInputFiles(image);
+	await editor.getByRole("dialog").locator("input[type=file]").setInputFiles(createImage());
 	const picture = text.locator('img[src^="/media/"][width="400"]');
 	await expect(picture).toBeVisible();
 	const box = (await picture.boundingBox())!;
@@ -93,7 +98,7 @@ test("sections are edited with the same component", async ({ editor }) => {
 	const sections = editor.getByRole("group", { name: "Sections" });
 
 	await sections.getByRole("button", { name: "Choose" }).click();
-	await editor.getByRole("dialog").locator("input[type=file]").setInputFiles(image);
+	await editor.getByRole("dialog").locator("input[type=file]").setInputFiles(createImage());
 	await expect(sections.locator('img[src^="/media/"][width="400"]')).toBeVisible();
 	await sections.getByRole("button", { name: "Add hotspot" }).click();
 	await expect(sections.getByRole("textbox", { name: "Position from the left (%)" })).toHaveValue(

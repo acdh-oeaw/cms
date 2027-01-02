@@ -52,10 +52,12 @@ export const imageHotspots = block({
 					text: fields.textarea({ label: "Text" }),
 					x: fields.number({
 						label: "Position from the left (%)",
+						defaultValue: 50,
 						validation: [v.minValue(0), v.maxValue(100)],
 					}),
 					y: fields.number({
 						label: "Position from the top (%)",
+						defaultValue: 50,
 						validation: [v.minValue(0), v.maxValue(100)],
 					}),
 				},
@@ -139,7 +141,7 @@ export const config = defineConfig({
 			sort: { field: "publicationDate", direction: "desc" },
 			contentField: "content",
 			fields: {
-				publicationDate: fields.date({ label: "Publication date" }),
+				publicationDate: fields.date({ label: "Publication date", defaultValue: "today" }),
 				image: optional(fields.image({ label: "Cover image" })),
 				authors: fields.array(fields.reference({ label: "Author", collection: "people" }), {
 					label: "Authors",
