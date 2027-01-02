@@ -3,6 +3,7 @@ import { createErrorResponse } from "./api-errors.ts";
 import type { Session } from "./auth/sessions.ts";
 import type { Cms } from "./cms.ts";
 import { createCommentHandlers } from "./comment-api.ts";
+import { getDeploymentStatus } from "./deployment-api.ts";
 import { createEntryHandlers, getEntryUsages } from "./entry-api.ts";
 import { createHistoryHandlers } from "./history-api.ts";
 import { handleRateLimits } from "./http.ts";
@@ -192,6 +193,9 @@ export function createApiHandler(cms: Cms): (context: RequestContext) => Promise
 		[`${collectionEntry}/usages`]: {
 			GET: (_context, params) =>
 				getEntryUsages(cms, { collection: params.collection!, id: params.id! }),
+		},
+		"/api/cms/deployments/:revision": {
+			GET: (context, params) => getDeploymentStatus(cms, context, { revision: params.revision! }),
 		},
 		"/api/cms/media": {
 			POST: (context, _params, session) => completeUpload(cms, context, { session }),

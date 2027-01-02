@@ -1,3 +1,4 @@
+import type { DeploymentStatus } from "../deployments/types.ts";
 import { type Change, getChanges } from "../schema/changes.ts";
 import type { AnyCollection, AnySingleton, Config } from "../schema/config.ts";
 import { mergeChanges } from "../schema/merge.ts";
@@ -26,7 +27,9 @@ import {
 	type ReviewedDraft,
 	type SavedDraft,
 	createEntryClient,
+	loadDeploymentStatus,
 } from "./client.ts";
+import { createDeploymentTracker } from "./deployment.ts";
 import {
 	type Issue,
 	type IssuesByPath,
@@ -37,7 +40,11 @@ import {
 	toDotPath,
 	validate,
 } from "./form.ts";
-import { mediaCollectionName } from "../shared/media-collection.ts";
+import {
+	type MediaEntryData,
+	getMediaLabel,
+	mediaCollectionName,
+} from "../shared/media-collection.ts";
 import { type IssueField, getIssueFields } from "./issue-fields.ts";
 import type { Option } from "./options.ts";
 import { type Store, createStore, memoizeLast } from "./store.ts";
@@ -48,7 +55,8 @@ export interface EntryEditorOptions {
 	target: EditorTarget;
 	/** The revision `initialData` was read at - of the draft, if there is one. Saves fail if it changed since. */
 	revision: string;
-	initialData: unknown;
+	/** Defaults to the default values of the fields, for new entries. */
+	initialData?: unknown;
 	hasDraft: boolean;
 	isPublished: boolean;
 	/** `undefined` if the entry is not published. */
@@ -58,6 +66,8 @@ export interface EntryEditorOptions {
 	canPublish: boolean;
 	/** Whether the storage has earlier versions of entries. */
 	hasHistory?: boolean;
+	/** Whether the server knows if published changes are on the site, see the `deployments` option of `createCms()`. */
+	hasDeployments?: boolean;
 	/** Set if someone asked for the draft to be reviewed - and published. */
 	review?: ReviewSummary;
 	/** Where the "back" link, and deleting, lead. Defaults to the collection's entry list. */
@@ -148,6 +158,11 @@ export interface EntryEditorState {
 	collectionLabels: Readonly<Record<string, string>>;
 
 	status: EntryEditorStatus;
+	/**
+	 * Whether the site shows what was last published here. `undefined` before publishing, for sites which show changes
+	 * right away, and if nothing is known.
+	 */
+	deployment: DeploymentStatus | undefined;
 	isBusy: boolean;
 	/** Whether there are unsaved changes. */
 	isDirty: boolean;
@@ -225,7 +240,7 @@ export type EntryEditor = EntryEditorActions & EntryEditorState;
 
 export interface EntryEditorStore extends EntryEditorActions, Store<EntryEditorState> {
 	/**
-	 * Warns before unsaved changes are lost, and saves with Ctrl+S. Call it when the editor is shown, and the function it
+	 * Warns before unsaved changes are lost, saves with Ctrl+S, and keeps `deployment` up to date. Call it when the editor is shown, and the function it
 	 * returns when it is removed.
 	 */
 	connect: () => () => void;
@@ -244,6 +259,7 @@ interface InternalState {
 	publishedData: unknown;
 	review: ReviewSummary | undefined;
 	status: EntryEditorStatus;
+	deployment: DeploymentStatus | undefined;
 	showIssues: boolean;
 	serverIssues: ReadonlyArray<Pick<Issue, "path" | "reason">>;
 	customId: string | undefined;
@@ -275,7 +291,8 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 	/** New entries start with a translation to the first locale, unless another one is requested. */
 	function getInitialData(): unknown {
-		const [defaultLocale] = getEntryLocales(config, descriptor, options.initialData);
+		const data = options.initialData ?? descriptor.defaultValue();
+		const [defaultLocale] = getEntryLocales(config, descriptor, data);
 
 		return isNew &&
 			isTranslatable(descriptor) &&
@@ -284,13 +301,32 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			requestedLocale !== defaultLocale
 			? removeTranslation(
 					descriptor,
-					addTranslation(descriptor, options.initialData, requestedLocale),
+					addTranslation(descriptor, data, requestedLocale),
 					defaultLocale,
 				)
-			: addSectionIds(descriptor, options.initialData);
+			: addSectionIds(descriptor, data);
 	}
 
 	const initialData = getInitialData();
+
+	function getEntryKey(id: string | undefined): string {
+		return target.kind === "collection"
+			? `collections/${target.collection}/${id ?? ""}`
+			: `singletons/${target.singleton}`;
+	}
+
+	const deployments =
+		options.hasDeployments === true
+			? createDeploymentTracker({
+					entry: isNew
+						? undefined
+						: getEntryKey(target.kind === "collection" ? target.id : undefined),
+					load: loadDeploymentStatus,
+					onChange(deployment) {
+						update({ deployment });
+					},
+				})
+			: undefined;
 
 	const store = createStore<InternalState>({
 		data: initialData,
@@ -302,6 +338,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		publishedData: options.publishedData,
 		review: options.review,
 		status: { type: "idle" },
+		deployment: deployments?.initialStatus,
 		showIssues: false,
 		serverIssues: [],
 		customId: undefined,
@@ -356,6 +393,9 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 	const createGetValue = memoizeLast((data: unknown) => (path: Path) => getIn(data, path));
 
+	const isMedia =
+		target.kind === "collection" && target.collection === mediaCollectionName && !isNew;
+
 	const derive = memoizeLast((state: InternalState): EntryEditorState => {
 		const { data, locale, publishedData, hasDraft, isPublished } = state;
 
@@ -368,11 +408,13 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		const title =
 			descriptor.kind === "singleton"
 				? descriptor.label
-				: typeof slugSource === "string" && slugSource.trim() !== ""
-					? slugSource
-					: isNew
-						? undefined
-						: id;
+				: isMedia
+					? getMediaLabel(data as MediaEntryData)
+					: typeof slugSource === "string" && slugSource.trim() !== ""
+						? slugSource
+						: isNew
+							? undefined
+							: id;
 
 		const entryLocales = parseLocales(JSON.stringify(getEntryLocales(config, descriptor, data)));
 		const publishedLocales = getEntryLocales(config, descriptor, publishedData);
@@ -405,6 +447,7 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 			collectionLabels,
 
 			status: state.status,
+			deployment: state.deployment,
 			isBusy: state.status.type === "busy",
 			isDirty: toJson(data) !== state.savedJson,
 			isNew,
@@ -522,7 +565,11 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 		/** What can still be edited while the action runs must not change what is saved. */
 		const { data, locale, publishedData, revision, hasDraft, isPublished } = store.getState();
 
-		update({ serverIssues: [] });
+		update({
+			serverIssues: [],
+			/** Was seen, and is not about what is done next. */
+			...(store.getState().deployment === "ready" ? { deployment: undefined } : {}),
+		});
 
 		const localeVersion =
 			action === "publish-locale"
@@ -681,6 +728,12 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 				return;
 			}
 
+			if (action === "publish" || action === "publish-locale") {
+				const { publishedRevision } = result.data as PublishedEntry;
+
+				deployments?.start({ entry: getEntryKey(id), revision: publishedRevision });
+			}
+
 			/** New entries are shown again on a page of their own. */
 			if (isNew) {
 				const editUrl = `${defaultListUrl}/entries/${id}`;
@@ -781,10 +834,12 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 			window.addEventListener("beforeunload", onBeforeUnload);
 			window.addEventListener("keydown", onKeyDown);
+			const disconnectDeployments = deployments?.connect();
 
 			return () => {
 				window.removeEventListener("beforeunload", onBeforeUnload);
 				window.removeEventListener("keydown", onKeyDown);
+				disconnectDeployments?.();
 			};
 		},
 
@@ -801,11 +856,17 @@ export function createEntryEditorStore(options: EntryEditorOptions): EntryEditor
 
 		addMedia(option) {
 			const { referenceOptions } = store.getState();
+			const options = referenceOptions[mediaCollectionName] ?? [];
+
+			/** Files which are not uploaded again, since they are in the media library already. */
+			if (options.some(({ id }) => id === option.id)) {
+				return;
+			}
 
 			update({
 				referenceOptions: {
 					...referenceOptions,
-					[mediaCollectionName]: [option, ...(referenceOptions[mediaCollectionName] ?? [])],
+					[mediaCollectionName]: [option, ...options],
 				},
 			});
 		},

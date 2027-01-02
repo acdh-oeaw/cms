@@ -188,7 +188,8 @@ export interface PublishResult extends WriteResult {
 }
 
 export interface Drafts {
-	list: () => Promise<Array<Draft>>;
+	/** With `isFresh`, includes what other processes changed in the last seconds, see `ContentStorage["listRefs"]`. */
+	list: (options?: { isFresh?: boolean }) => Promise<Array<Draft>>;
 	/** The published version, and the draft if there is one. `data` is `undefined` for versions without the entry. */
 	load: (target: EntryTarget) => Promise<EntryVersions>;
 	/**
@@ -377,9 +378,12 @@ export function createDrafts(params: {
 
 	/** `path` is the one of the entry. */
 	async function loadReview(revision: Revision, path: string): Promise<Review | undefined> {
-		const stored = await readStoredReview(revision);
+		const [stored, data] = await Promise.all([
+			readStoredReview(revision),
+			storage.read(revision, path),
+		]);
 
-		return stored != null ? toReview(stored, await storage.read(revision, path)) : undefined;
+		return stored != null ? toReview(stored, data) : undefined;
 	}
 
 	/** Adds a decision to the review which was requested. */
@@ -613,8 +617,8 @@ export function createDrafts(params: {
 	}
 
 	const drafts: Drafts = {
-		async list() {
-			const refs = await storage.listRefs(draftRefPrefix);
+		async list(options) {
+			const refs = await storage.listRefs(draftRefPrefix, options);
 			const drafts: Array<Draft> = [];
 
 			for (const { ref, revision } of refs) {
@@ -643,16 +647,15 @@ export function createDrafts(params: {
 				storage.resolve(getDraftRef(draftRefPrefix, resolved.value)),
 			]);
 
+			const [publishedData, draftData, review] = await Promise.all([
+				storage.read(published, path),
+				draft != null ? storage.read(draft, path) : undefined,
+				draft != null ? loadReview(draft, path) : undefined,
+			]);
+
 			return {
-				published: { revision: published, data: await storage.read(published, path) },
-				draft:
-					draft != null
-						? {
-								revision: draft,
-								data: await storage.read(draft, path),
-								review: await loadReview(draft, path),
-							}
-						: undefined,
+				published: { revision: published, data: publishedData },
+				draft: draft != null ? { revision: draft, data: draftData, review } : undefined,
 			};
 		},
 

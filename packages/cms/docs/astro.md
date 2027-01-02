@@ -138,7 +138,8 @@ Pages below `previewPath` always show drafts, and need a session, also without `
 the URL of the public page. Links in the content lead to public pages, i.e. out of the preview.
 
 **Publishing has to trigger a build.** Until it is done, the site shows the previous version, although the admin UI says
-"Published". Two ways to do this:
+"Published". With the [`deployments`](layers.md#deployments) option, it also says when the site is up to date. Two ways to
+trigger a build:
 
 - Build on every push to the main branch of the content repository. This includes changes which are not made in the admin UI.
 - Call a deploy hook in [`onEvent`](layers.md#notifications), for the events `published`, and `deleted`.

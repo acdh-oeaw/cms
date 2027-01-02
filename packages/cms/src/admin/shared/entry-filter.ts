@@ -1,3 +1,4 @@
+import { createTextFilter } from "../../shared/text-filter.ts";
 import type { EntrySummary } from "../../summaries.ts";
 
 /** What the list of entries can be limited to. `invalid` entries do not match the schema, e.g. incomplete drafts. */
@@ -9,11 +10,6 @@ export interface EntryFilter {
 	query: string;
 	/** All entries without it. */
 	status?: EntryFilterStatus;
-}
-
-/** Without accents, so that e.g. "osterreich" finds "Österreich". */
-function normalize(value: string): string {
-	return value.normalize("NFKD").replaceAll(/\p{M}/gu, "").toLowerCase();
 }
 
 /** The label of the `language` the list is shown in, if any: entries count as translated if they are in that language. */
@@ -51,16 +47,14 @@ export function filterEntries(
 	language?: string,
 ): Array<EntrySummary> {
 	const { status } = filter;
-	const words = normalize(filter.query).split(/\s+/).filter(Boolean);
+	const matches = createTextFilter(filter.query);
 
 	return entries.filter((entry) => {
 		if (status != null && !hasStatus(entry, status, language)) {
 			return false;
 		}
 
-		const text = normalize(`${entry.label} ${entry.id}`);
-
-		return words.every((word) => text.includes(word));
+		return matches(`${entry.label} ${entry.id}`);
 	});
 }
 

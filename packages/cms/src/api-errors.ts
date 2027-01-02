@@ -1,3 +1,4 @@
+import type { ReferenceOption } from "./summaries.ts";
 import type { EntryUsage } from "./usages.ts";
 import type { ValidationIssue } from "./writer.ts";
 import type { MergeConflict } from "./schema/merge.ts";
@@ -8,6 +9,8 @@ export type ApiErrorBody =
 	/** Someone else changed the entry, which should be loaded again. */
 	| { code: "entry-changed" }
 	| { code: "entry-deleted" }
+	/** The file to upload already is in the media library. Set `allowDuplicate` to upload it anyway. */
+	| { code: "file-exists"; file: ReferenceOption }
 	/** An asset has to be used nowhere to be deleted. */
 	| { code: "file-in-use"; usages: ReadonlyArray<EntryUsage> }
 	| { code: "file-too-large"; maxSize: number }

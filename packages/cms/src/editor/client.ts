@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from "../api-errors.ts";
+import type { DeploymentStatus } from "../deployments/types.ts";
 import type { MediaContentType } from "../shared/content-types.ts";
 import type { CommentSummary, ReviewSummary, UsageSummary, VersionSummary } from "../summaries.ts";
 import type { Option } from "./options.ts";
@@ -30,6 +31,8 @@ export interface PublishedEntry {
 	revision: string;
 	/** Whether changes to other languages remain, after publishing only one. */
 	hasDraft: boolean;
+	/** Of the published content, for `loadDeploymentStatus()`. `revision` is the one of the draft, if one remains. */
+	publishedRevision: string;
 }
 
 export interface EntryVersionsPage {
@@ -143,6 +146,16 @@ export function createEntryClient(target: EditorTarget): EntryClient {
 	};
 }
 
+/**
+ * Whether the site shows what was published. Without a `status`, nothing is known. Not found if there is no `deployments`
+ * option.
+ */
+export function loadDeploymentStatus(
+	publishedRevision: string,
+): Promise<ApiResult<{ status?: DeploymentStatus }>> {
+	return send(`/api/cms/deployments/${encodeURIComponent(publishedRevision)}`, "GET");
+}
+
 /** Reads the pixel size of an image in the browser - the server never decodes uploads. */
 async function getDimensions(file: File): Promise<{ width: number; height: number } | undefined> {
 	if (!file.type.startsWith("image/")) {
@@ -166,16 +179,38 @@ async function getDimensions(file: File): Promise<{ width: number; height: numbe
 	}
 }
 
-/** Uploads a file: announces it, `PUT`s it - to s3 directly, or through the server - and creates its media entry. */
+/** `undefined` if the browser does not support it, i.e. without https. Duplicates are not detected then. */
+async function getHash(file: File): Promise<string | undefined> {
+	// oxlint-disable-next-line typescript/no-unnecessary-condition
+	if (globalThis.crypto.subtle == null) {
+		return undefined;
+	}
+
+	const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+
+	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Uploads a file: announces it, `PUT`s it - to s3 directly, or through the server - and creates its media entry. Fails
+ * with `file-exists` if the media library has the same file, unless this is allowed.
+ */
 export async function uploadMedia(
 	file: File,
 	contentType: MediaContentType,
+	options: { allowDuplicate?: boolean } = {},
 ): Promise<ApiResult<Option>> {
 	const created = await send<{
 		token: string;
 		url: string;
 		headers: Record<string, string>;
-	}>("/api/cms/media/uploads", "POST", { filename: file.name, contentType, size: file.size });
+	}>("/api/cms/media/uploads", "POST", {
+		filename: file.name,
+		contentType,
+		size: file.size,
+		hash: await getHash(file),
+		allowDuplicate: options.allowDuplicate,
+	});
 
 	if (!created.ok) {
 		return created;

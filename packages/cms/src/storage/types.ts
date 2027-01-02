@@ -93,8 +93,14 @@ export interface ContentStorage {
 		message: string;
 		author: Author;
 	}) => Promise<Result<Revision, ConflictError>>;
-	/** Refs starting with `prefix`, e.g. all drafts. */
-	listRefs: (prefix: string) => Promise<Array<{ ref: Ref; revision: Revision }>>;
+	/**
+	 * Refs starting with `prefix`, e.g. all drafts. May be a few seconds old, except for changes by the same process. Not
+	 * with `isFresh`, which storages without a cache can ignore.
+	 */
+	listRefs: (
+		prefix: string,
+		options?: { isFresh?: boolean },
+	) => Promise<Array<{ ref: Ref; revision: Revision }>>;
 	/** Creates a ref pointing to `revision`. Fails with a `ConflictError` if the ref already exists. */
 	createRef: (ref: Ref, revision: Revision) => Promise<Result<void, ConflictError>>;
 	/** Deletes a ref - the revisions it pointed to stay in the history. Does nothing if the ref does not exist. */

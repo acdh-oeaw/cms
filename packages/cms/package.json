@@ -1,7 +1,7 @@
 {
 	"$schema": "https://www.schemastore.org/package.json",
 	"name": "@acdh-oeaw/cms",
-	"version": "0.8.0",
+	"version": "0.9.0",
 	"description": "A modular CMS, with interchangeable content storage, asset storage, and auth.",
 	"license": "MIT",
 	"repository": {
@@ -72,6 +72,10 @@
 		"./auth/github": {
 			"types": "./dist/auth/providers/github.d.ts",
 			"default": "./dist/auth/providers/github.js"
+		},
+		"./deployments/github": {
+			"types": "./dist/deployments/github.d.ts",
+			"default": "./dist/deployments/github.js"
 		},
 		"./images/imgproxy": {
 			"types": "./dist/media/imgproxy.d.ts",
@@ -269,7 +273,7 @@
 		"lucide-react": "^1.94.0",
 		"next": "^16.5.3",
 		"nitro": "^3.0.26122300",
-		"nuxt": "^4.7.1",
+		"nuxt": "^4.7.1 || ^5.0.0-alpha.1",
 		"react": "^19.3.0",
 		"react-aria-components": "^1.23.0",
 		"react-dom": "^19.3.0",

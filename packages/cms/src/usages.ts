@@ -39,8 +39,11 @@ export async function findUsages(
 	const { config, storage, drafts } = params;
 	const { collection, id } = entry;
 
-	const revision = await resolvePublished(storage);
-	const draftList = await drafts.list();
+	const [revision, draftList] = await Promise.all([
+		resolvePublished(storage),
+		/** Files, and entries, are deleted if nothing uses them. */
+		drafts.list({ isFresh: true }),
+	]);
 	const usages: Array<EntryUsage> = [];
 
 	const check = async (target: EntryTarget, fields: Fields, path: string): Promise<void> => {
