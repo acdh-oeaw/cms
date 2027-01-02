@@ -53,6 +53,8 @@ export const UploadTokenSchema = v.object({
 	contentType: v.picklist(Object.keys(mediaContentTypes) as Array<MediaContentType>),
 	size: v.number(),
 	hash: v.optional(v.string()),
+	/** Whether the browser uploads to the asset storage itself, so that the server has not seen the file. */
+	isDirect: v.optional(v.boolean()),
 	/** The email address of who started the upload, which is also what identifies authors of commits. */
 	uploadedBy: v.string(),
 });
@@ -112,6 +114,17 @@ export interface MediaService {
 
 function createFileHash(content: Uint8Array): string {
 	return createHash("sha256").update(content).digest("hex");
+}
+
+/** In chunks, since direct uploads can be large. */
+async function createBlobHash(file: Blob): Promise<string> {
+	const hash = createHash("sha256");
+
+	for await (const chunk of file.stream()) {
+		hash.update(chunk);
+	}
+
+	return hash.digest("hex");
 }
 
 function formatSize(bytes: number): string {
@@ -194,7 +207,7 @@ export function createMediaService(params: {
 		try {
 			const file = await assets[entry.storage]?.get(entry.key);
 
-			return file != null && createFileHash(new Uint8Array(await file.arrayBuffer())) === hash;
+			return file != null && (await createBlobHash(file)) === hash;
 		} catch {
 			/** Another file which cannot be read is no reason to refuse this one. */
 			return false;
@@ -285,6 +298,11 @@ export function createMediaService(params: {
 			const target = getAssets(uploadTo);
 			const key = target.createKey(id, createFilename(filename, contentType));
 			const headers = { "content-type": contentType };
+			const directUrl = await target.createUploadUrl({
+				key,
+				contentType,
+				expiresIn: uploadUrlMaxAge,
+			});
 
 			const token = await uploadTokens.seal(
 				{
@@ -295,16 +313,18 @@ export function createMediaService(params: {
 					contentType,
 					size,
 					hash,
+					isDirect: directUrl != null,
 					uploadedBy: actor.identity.email,
 				},
 				{ maxAge: uploadMaxAge },
 			);
 
-			const url =
-				(await target.createUploadUrl({ key, contentType, expiresIn: uploadUrlMaxAge })) ??
-				`/api/cms/media/uploads/${token}`;
-
-			return Result.ok({ id, token, url, headers });
+			return Result.ok({
+				id,
+				token,
+				url: directUrl ?? `/api/cms/media/uploads/${token}`,
+				headers,
+			});
 		},
 
 		async receiveUpload({ token, content, actor }) {
@@ -347,7 +367,16 @@ export function createMediaService(params: {
 				return unsealed;
 			}
 
-			const { id, key, filename, contentType, size, hash, storage: name } = unsealed.value;
+			const {
+				id,
+				key,
+				filename,
+				contentType,
+				size,
+				hash,
+				isDirect,
+				storage: name,
+			} = unsealed.value;
 
 			/** Before anything else, since the file belongs to the entry then. */
 			if ((await readPublished(id)) !== undefined) {
@@ -381,6 +410,22 @@ export function createMediaService(params: {
 								message: "The file does not match the announced upload.",
 							}),
 				);
+			}
+
+			/** `receiveUpload()` has checked it otherwise. Entries must not have a wrong one, which finds the wrong file. */
+			if (hash != null && isDirect === true) {
+				const file = await target.get(key);
+
+				if (file == null || (await createBlobHash(file)) !== hash) {
+					await target.delete(key);
+
+					return Result.err(
+						new MediaUploadError({
+							code: "upload-failed",
+							message: "The file does not match the announced upload.",
+						}),
+					);
+				}
 			}
 
 			const [defaultLocale] = mediaCollection.translationLocales;
